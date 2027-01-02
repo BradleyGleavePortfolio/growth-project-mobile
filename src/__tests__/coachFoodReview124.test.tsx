@@ -71,7 +71,7 @@ describe('FOOD-COACH-124 normal-day regressions', () => {
       [meal('older-meal', '2026-10-04')],
     ]);
     await render(<FoodLogReviewSection {...reviewProps} />);
-    await waitFor(() => expect(screen.getByText('Food older-meal')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('33.3 g food older-meal')).toBeTruthy());
     expect(api.get).toHaveBeenLastCalledWith('/coach/clients/client-a/timeline?days=7&mealsCursor=new-99');
   });
 
@@ -91,13 +91,12 @@ describe('FOOD-COACH-124 normal-day regressions', () => {
       ],
     ]);
     await render(<FoodLogReviewSection {...reviewProps} />);
-    await waitFor(() => expect(screen.getByText('Food c-0')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('33.3 g food c-0')).toBeTruthy());
     expect(api.get).toHaveBeenLastCalledWith('/coach/clients/client-a/timeline?days=7&mealsCursor=b-2');
-    expect(screen.getAllByText('Food b-1')).toHaveLength(1);
-    expect(screen.getAllByText('Food b-2')).toHaveLength(1);
+    expect(screen.getByText('33.3 g food b-0, 33.3 g food b-1, 33.3 g food b-2, 33.3 g food b-3, 33.3 g food b-4')).toBeTruthy();
     // Day totals equal what the client logged: 97, 5 and 1 entries of 100 kcal.
-    expect(screen.getByText('9,700 kcal')).toBeTruthy();
-    expect(screen.getByText('500 kcal')).toBeTruthy();
+    expect(screen.getAllByText('9,700 kcal')).toHaveLength(2); // the day's and its lunch's
+    expect(screen.getAllByText('500 kcal')).toHaveLength(2);
     expect(screen.queryByText('700 kcal')).toBeNull();
     expect(screen.getByText('Logged 3 of 7 days. Average 3,433 kcal and 343 g protein.')).toBeTruthy();
   });
@@ -115,7 +114,8 @@ describe('FOOD-COACH-124 normal-day regressions', () => {
     });
     await render(<FoodLogReviewSection {...reviewProps} />);
     await waitFor(() => expect(screen.getByText('Monday, October 5')).toBeTruthy());
-    expect(screen.getByText('33.3 g · 3.3 g protein, 6.7 g carbs, 1.7 g fat')).toBeTruthy();
+    expect(screen.getByText('33.3 g food one')).toBeTruthy();
+    expect(screen.getByText('3.3 g protein, 6.7 g carbs, 1.7 g fat')).toBeTruthy();
     expect(screen.getByText('Client note: Before training')).toBeTruthy();
   });
 
@@ -126,8 +126,8 @@ describe('FOOD-COACH-124 normal-day regressions', () => {
       at('oats', 'breakfast', '11:00'), at('other', 'brunch', '10:00'), at('milk', 'breakfast', '10:55'),
     ]]);
     await render(<FoodLogReviewSection {...reviewProps} />);
-    await waitFor(() => expect(screen.getByText('Food oats')).toBeTruthy());
-    expect(screen.getAllByText(/^Food (?!log)/).map((n) => n.props.children)).toEqual(['milk', 'oats', 'soup', 'rice', 'fish', 'nuts', 'other'].map((id) => `Food ${id}`));
+    await waitFor(() => expect(screen.getByText(/food oats/)).toBeTruthy());
+    expect(screen.getAllByText(/^33\.3.g food/).map((n) => n.props.children.match(/food \w+/g))).toEqual([['food milk', 'food oats'], ['food soup'], ['food rice', 'food fish'], ['food nuts'], ['food other']]);
   });
 
   it('names the goal in whole words, and counts the last seven days of the client, not the eighth the server sends with them', async () => {
@@ -136,8 +136,8 @@ describe('FOOD-COACH-124 normal-day regressions', () => {
     await render(<FoodLogReviewSection {...reviewProps} />);
     await waitFor(() => expect(screen.getByText('Goal: 2,200 kcal and 160 g protein a day')).toBeTruthy());
     expect(screen.getByText(/^Logged 7 of 7 days\./)).toBeTruthy();
-    expect(screen.getByText('Food sep-29')).toBeTruthy();
-    expect(screen.queryByText('Food sep-28')).toBeNull();
+    expect(screen.getByText('33.3 g food sep-29')).toBeTruthy();
+    expect(screen.queryByText(/food sep-28/)).toBeNull();
   });
 
   it('labels current-target comparisons and does not clamp over-target intake to 100%', async () => {
@@ -173,7 +173,7 @@ describe('FOOD-COACH-124 normal-day regressions', () => {
       await render(<SummaryTab {...summaryProps} />);
     } else {
       await render(<FoodLogReviewSection {...reviewProps} onOpenMessages={onOpenMessages} />);
-      await waitFor(() => expect(screen.getByText(state === 'error' ? /could not be loaded/ : 'Food one')).toBeTruthy());
+      await waitFor(() => expect(screen.getByText(state === 'error' ? /could not be loaded/ : '33.3 g food one')).toBeTruthy());
     }
     const button = screen.getByRole('button', { name });
     expect(StyleSheet.flatten(button.props.style).minHeight).toBe(layout.touchMin);
@@ -183,7 +183,7 @@ describe('FOOD-COACH-124 normal-day regressions', () => {
     if (name === 'Retry target') expect(refetch).toHaveBeenCalledTimes(1);
     if (name === 'Retry') {
       expect((api.get as jest.Mock).mock.calls.length).toBeGreaterThan(reads);
-      await waitFor(() => expect(screen.getByText('Food one')).toBeTruthy());
+      await waitFor(() => expect(screen.getByText('33.3 g food one')).toBeTruthy());
     }
     spy.mockRestore();
   });
@@ -202,17 +202,17 @@ describe('FOOD-COACH-124 normal-day regressions', () => {
     const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
     await render(<FoodLogReviewSection {...reviewProps} />);
     await waitFor(() => expect(screen.getByText(/Food logs could not be loaded/)).toBeTruthy());
-    expect(screen.queryByText('Food 0')).toBeNull();
+    expect(screen.queryByText(/food 0\b/)).toBeNull();
     respondWithPages([[meal('retry')]]);
     await fireEvent.press(screen.getByText('Retry'));
-    await waitFor(() => expect(screen.getByText('Food retry')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('33.3 g food retry')).toBeTruthy());
     spy.mockRestore();
   });
 
   it('changing the review period sends the selected days to the backend', async () => {
     respondWithPages([[meal('one')]]);
     await render(<FoodLogReviewSection {...reviewProps} />);
-    await waitFor(() => expect(screen.getByText('Food one')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('33.3 g food one')).toBeTruthy());
     await fireEvent.press(screen.getByText('30d'));
     await waitFor(() => expect(api.get).toHaveBeenLastCalledWith('/coach/clients/client-a/timeline?days=30'));
   });
@@ -228,7 +228,7 @@ describe('FOOD-COACH-124 normal-day regressions', () => {
     macroQuery.mockReturnValue({ data: null, isLoading: false, isError: true, refetch: jest.fn() });
     respondWithPages([[meal('one')]]);
     await render(<FoodLogReviewSection {...reviewProps} />);
-    await waitFor(() => expect(screen.getByText('Food one')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('33.3 g food one')).toBeTruthy());
     expect(screen.getByText('Target unavailable. Pull down to try again.')).toBeTruthy();
     expect(screen.queryByText(/% of the goal/)).toBeNull();
   });
@@ -238,7 +238,7 @@ describe('FOOD-COACH-124 normal-day regressions', () => {
     await render(<FoodLogReviewSection {...reviewProps} />);
     // Client daily endpoint: round(100 * .333 + 100 * .333) = 67,
     // not round(33.3) + round(33.3) = 66.
-    await waitFor(() => expect(screen.getByText('67 kcal')).toBeTruthy());
+    await waitFor(() => expect(screen.getAllByText('67 kcal')).toHaveLength(2)); // the day's and its lunch's
   });
 
   it('B3: summary uses the live prescription rather than missing camel-case profile targets', async () => {

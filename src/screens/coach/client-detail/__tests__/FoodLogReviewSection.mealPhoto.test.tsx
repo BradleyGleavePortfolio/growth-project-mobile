@@ -100,7 +100,7 @@ describe('COACH-MEAL-PHOTO-M: the meal photo on the coach\'s food review', () =>
   it('a meal with no photo (null, or an older server without the field) draws none', async () => {
     answer([meal('m1', null), meal('m2')]);
     await render(<FoodLogReviewSection {...props} />);
-    await waitFor(() => expect(screen.getByText('Food m2')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Food m1, Food m2')).toBeTruthy());
     expect(screen.queryByTestId(/^coach-meal-photo/, H)).toBeNull();
     expect(screen.queryByLabelText('Photo')).toBeNull();
   });
@@ -133,11 +133,12 @@ describe('COACH-MEAL-PHOTO-M: the meal photo on the coach\'s food review', () =>
   it('two pictures failing together re-read once, and a failed re-read keeps the rows on screen', async () => {
     answer([meal('m1', photo(OLD)), meal('m2', photo(OLD))], new Error('offline'));
     await render(<FoodLogReviewSection {...props} />);
-    await waitFor(() => expect(screen.getByText('Food m2')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Food m1, Food m2')).toBeTruthy());
+    expect(screen.getByRole('button', { name: /^Lunch, 1,000 kcal\. Food m1, Food m2\. Photo\. 60 g protein/ })).toBeTruthy();
     fireEvent(screen.getByTestId('coach-meal-photo-image-m1', H), 'error');
     fireEvent(screen.getByTestId('coach-meal-photo-image-m2', H), 'error');
     await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
-    expect(screen.getByText('Food m1')).toBeTruthy();
+    expect(screen.getByText('Food m1, Food m2')).toBeTruthy();
     expect(screen.getAllByTestId('icon-image-outline', H)).toHaveLength(2);
     expect(screen.queryByText(/could not be loaded/)).toBeNull();
     expect(screen.queryByText('Loading meals…')).toBeNull();

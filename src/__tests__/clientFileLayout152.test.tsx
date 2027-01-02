@@ -37,7 +37,7 @@ jest.mock('../screens/coach/client-detail/ConsultationSummaryCard', () => ({
 }));
 jest.mock('../api/coachFoodReviewApi', () => ({
   ...jest.requireActual('../api/coachFoodReviewApi'),
-  loadCoachFoodReview: jest.fn(async () => ({ meals: [] })),
+  loadCoachFoodReview: jest.fn(async () => ({ meals: [], fasts: [] })),
 }));
 jest.mock('../api/coachAi', () => ({
   __esModule: true,

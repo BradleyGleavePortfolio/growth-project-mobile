@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import api from '../../../../services/api';
 import { FoodLogReviewSection } from '../FoodLogReviewSection';
 import { makeStyles } from '../styles';
@@ -36,8 +36,8 @@ const lunch = () => ate(D2, 'lunch', '2027-01-02T21:05:00.000Z', 'Soup', '1 cup 
 const night: ClientFast = { id: 'night', start_time: '2027-01-02T03:10:00.000Z', end_time: '2027-01-02T16:58:00.000Z', day: D2 };
 
 const answer = (data: object) => get.mockResolvedValue({ data });
-/** Every text of the page from the first day on, in the order it stands there. */
-const page = () => screen.getAllByText(/./).map((t) => [t.props.children].flat().filter((c) => typeof c === 'string').join('').replace(/\u00A0/g, ' '));
+/** Every text of the page, in the order it stands there. */
+const page = () => screen.getAllByText(/./).map((t) => [t.props.children].flat().filter((c) => typeof c === 'string' || typeof c === 'number').join('').replace(/\u00A0/g, ' '));
 const order = (...wanted: string[]) => page().filter((t) => wanted.includes(t));
 const settled = async () => { await render(<FoodLogReviewSection {...props} />); await act(async () => undefined); };
 
@@ -96,12 +96,11 @@ it('a tap on a meal opens its foods, each with its own numbers, and a second one
   expect(row.props.accessibilityState).toMatchObject({ expanded: false });
   expect(screen.queryByText('2 large eggs')).toBeNull();
   await fireEvent.press(row);
-  expect(order('2 large eggs', '144 kcal', '12.6 g protein, 0.8 g carbs, 9.6 g fat', '1 slice turkey bacon', '35 kcal'))
-    .toEqual(['2 large eggs', '144 kcal', '12.6 g protein, 0.8 g carbs, 9.6 g fat', '1 slice turkey bacon', '35 kcal']);
+  expect(order('2 large eggs', '144 kcal', '12.6 g protein, 0.8 g carbs, 9.6 g fat', '1 slice turkey bacon', '35 kcal', '6.3 g protein, 0.4 g carbs, 4.8 g fat', 'Lunch'))
+    .toEqual(['2 large eggs', '144 kcal', '12.6 g protein, 0.8 g carbs, 9.6 g fat', '1 slice turkey bacon', '35 kcal', '6.3 g protein, 0.4 g carbs, 4.8 g fat', 'Lunch', '12.6 g protein, 0.8 g carbs, 9.6 g fat']); // the last: the soup's own
   await fireEvent.press(screen.getByRole('button', { name: /^Breakfast/ }));
   expect(screen.queryByText('2 large eggs')).toBeNull();
   expect(screen.queryByRole('button', { name: /^Lunch/ })).toBeNull();
-  expect(within(screen.root).getByText('12.6 g protein, 0.8 g carbs, 9.6 g fat')).toBeTruthy(); // the soup: its own numbers, as they were
 });
 
 it('a pull reads the fasts again: one the client removed is gone', async () => {
