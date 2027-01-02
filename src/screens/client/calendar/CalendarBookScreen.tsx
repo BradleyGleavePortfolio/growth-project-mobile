@@ -404,7 +404,8 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
             {done.status === 'scheduled' ? <SideAction label="Add to phone calendar" icon="calendar-outline" onPress={() => void addToPhone(done)} testID="calendar-add-phone" /> : null}
             <PrimaryButton wrap
               label="Done"
-              onPress={() => navigation.navigate('CalendarSession', { sessionId: done.id })}
+              // The session takes the place of this page, or Back would lead here again and Done to the session.
+              onPress={() => navigation.popTo('CalendarSession', { sessionId: done.id })}
               testID="calendar-book-finish"
             />
           </>
