@@ -19,6 +19,8 @@ import { layout, radius, schemeCard, schemeCardOutline, spacing, typography, typ
 import { PrimaryButton, Screen, useWindowInsets } from '../../../ui';
 import { noteExample, noteRoom, noteToSave, readRowNote, type RowNote } from '../../../utils/coach/exerciseNote';
 import { clientLine, restSpoken, restTrained, restWords, setsWords, weightWords, type NameOf, type Words } from '../../../utils/workout/changeLine';
+import type { ExerciseUnit } from '../../../utils/workout/exerciseUnit';
+import { otherCount } from '../../../utils/workout/startingCount';
 import { useCoachItalic } from '../../client/workouts/workoutStyleC';
 import ExerciseFindSheet from './ExerciseFindSheet';
 import { canMove, canRemove, changeRow, moveRow, removeRow, roundsOf, SETS_MAX, swapRow, wasOf, type DraftRow, type PlanDraft, type RowChange, type Way } from './planDraft';
@@ -165,6 +167,18 @@ export function ExercisePageLook({ id, title, under, call, letter, name, row, ro
     if (Platform.OS !== 'ios') onClose(); // an iPhone closes a page only once the sheet over it has gone (onGone)
   };
   const find = () => { Keyboard.dismiss(); setFinding(true); };
+  // COACH-BUILDS: 8 reps are not 8 seconds. Each unit keeps its own number for this visit, so a tap on the other one and back changes nothing.
+  const counts = useRef<Partial<Record<ExerciseUnit, number>>>({});
+  const counted = useRef({ unit: row.unit, count: row.reps_or_duration_seconds });
+  counted.current = { unit: row.unit, count: row.reps_or_duration_seconds };
+  const countBy = (unit: ExerciseUnit) => {
+    const now = counted.current; // a second tap can come before the first one is drawn
+    if (unit === now.unit) return;
+    counts.current[now.unit] = now.count;
+    const count = counts.current[unit] ?? otherCount(unit, now.count);
+    counted.current = { unit, count };
+    onChange({ unit, reps_or_duration_seconds: count });
+  };
 
   const s = makeStyles(sc);
   const [ink, muted, forest] = [{ color: sc.textPrimary }, { color: sc.textMuted }, { color: sc.accentText }];
@@ -249,7 +263,7 @@ export function ExercisePageLook({ id, title, under, call, letter, name, row, ro
             <Text style={[typography.bodyMd, s.grow, ink]}>Count by</Text>
             <View testID={part('count-by')} style={[s.segments, dim && s.off]}>
               {(['reps', 'seconds'] as const).map((unit, i) => (
-                <HapticPressable key={unit} testID={part(`count-${unit}`)} accessibilityRole="button" accessibilityState={{ selected: row.unit === unit }} disabled={off} onPress={() => onChange({ unit })}
+                <HapticPressable key={unit} testID={part(`count-${unit}`)} accessibilityRole="button" accessibilityState={{ selected: row.unit === unit }} disabled={off} onPress={() => countBy(unit)}
                   style={[s.segment, i === 0 ? s.segmentFirst : s.segmentLast, row.unit === unit && { backgroundColor: sc.accent }]}>
                   <Text style={[typography.bodyMd, s.strong, { color: row.unit === unit ? sc.textOnAccent : drawn ? sc.accentText : sc.textPrimary }]}>{i === 0 ? 'Reps' : 'Seconds'}</Text>
                 </HapticPressable>
