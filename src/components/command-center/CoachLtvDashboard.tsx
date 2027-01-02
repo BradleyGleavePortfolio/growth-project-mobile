@@ -554,13 +554,9 @@ export default function CoachLtvDashboard({
   const content = loading ? (
     <SkeletonLtvDashboard />
   ) : error && !metrics ? (
-    <View
-      style={errorStyles.container}
-      accessible
-      accessibilityRole="alert"
-      accessibilityLabel={error}
-    >
-      <Text style={errorStyles.message}>{error}</Text>
+    // The words alone are the alert: in an accessible box VoiceOver does not reach Retry (SPEAK-13).
+    <View style={errorStyles.container}>
+      <Text style={errorStyles.message} accessibilityRole="alert">{error}</Text>
       <TouchableOpacity
         style={errorStyles.retryBtn}
         onPress={() => load(false)}

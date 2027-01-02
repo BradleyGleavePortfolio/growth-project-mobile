@@ -4,6 +4,7 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
+import { profileApi } from '../../services/api';
 import { setHapticsEnabled } from '../../ui/haptics/haptics.service';
 import { DEFAULT_SETTINGS, resetSettingsAtSignOut, SETTINGS_KEY, useSettings, type ClientSettings } from '../useSettings';
 
@@ -41,7 +42,7 @@ it('switches of the first person answered after the sign-out change nothing: nob
   const again = await opens({ ...FIRST, mealsPerDay: 5 });
   await late();
   await answers(() => again.result.current.updateSetting('unit', 'lbs'));
-  expect(await onPhone()).toEqual({ ...FIRST, mealsPerDay: 5, unit: 'lbs' });
+  expect(await onPhone()).toEqual({ ...FIRST, mealsPerDay: 5, unit: 'lbs', answersOnly: true });
 });
 
 it('the read of a page opened just before the sign-out touches neither the haptics switch nor the phone', async () => {
@@ -66,7 +67,7 @@ it('one person: a switch waits for the server, the water goal is changed and the
   await page.unmount();
   await answers(() => tapped.updateSetting('weeklySummary', false));
   expect(home.result.current.settings).toEqual({ ...FIRST, waterGoalOz: 90, weeklySummary: false });
-  expect(await onPhone()).toEqual({ ...FIRST, waterGoalOz: 90, weeklySummary: false });
+  expect(await onPhone()).toEqual({ ...FIRST, waterGoalOz: 90, weeklySummary: false, answersOnly: true });
 });
 
 it('one person: three switches turned at once are all kept, on a phone with no settings yet too', async () => {
@@ -74,7 +75,31 @@ it('one person: three switches turned at once are all kept, on a phone with no s
     await signsOut();
     const { updateSetting } = (await opens(saved)).result.current;
     await answers(() => { updateSetting('weeklySummary', false); updateSetting('dailyCheckin', false); updateSetting('hapticsEnabled', false); });
-    expect(await onPhone()).toEqual({ ...(saved ?? DEFAULT_SETTINGS), weeklySummary: false, dailyCheckin: false, hapticsEnabled: false });
+    // On a phone with no settings yet, meals and water have no answer and none is kept (useSettings.test.ts).
+    const before = saved ?? { ...DEFAULT_SETTINGS, mealsPerDay: undefined, waterGoalOz: undefined };
+    expect(await onPhone()).toEqual({ ...before, weeklySummary: false, dailyCheckin: false, hapticsEnabled: false, answersOnly: true });
     expect(setHapticsEnabled).toHaveBeenLastCalledWith(false);
   }
+});
+
+it('the meals one person answered in the consultation never reach the next person, early or late', async () => {
+  let late: (v: unknown) => void = () => undefined;
+  const reads = jest.mocked(profileApi.get);
+  reads.mockResolvedValueOnce({ data: { meals_per_day: 6 } } as never);
+  await signsOut();
+  const first = await opens();
+  await waitFor(() => expect(first.result.current.settings.mealsPerDay).toBe(6));
+  await first.unmount();
+  await signsOut();
+  reads.mockImplementationOnce((() => new Promise((ok) => { late = ok; })) as never);
+  const second = await opens();
+  expect(second.result.current.settings.mealsPerDay).toBe(DEFAULT_SETTINGS.mealsPerDay);
+  await second.unmount();
+  await signsOut(); // her answer is still on its way
+  reads.mockResolvedValueOnce({ data: { meals_per_day: 3 } } as never);
+  const third = await opens();
+  await waitFor(() => expect(third.result.current.settings.mealsPerDay).toBe(3));
+  await answers(() => late({ data: { meals_per_day: 5 } }));
+  expect(third.result.current.settings.mealsPerDay).toBe(3);
+  expect((await onPhone())?.mealsPerDay).toBe(3);
 });

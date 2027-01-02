@@ -23,7 +23,8 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { CormorantGaramond_400Regular_Italic, useFonts } from '@expo-google-fonts/cormorant-garamond';
+import { CormorantGaramond_400Regular_Italic } from '@expo-google-fonts/cormorant-garamond/400Regular_Italic';
+import { useFonts } from '@expo-google-fonts/cormorant-garamond/useFonts';
 import type { AssignmentExercise, ClientWorkoutAssignmentWithPlan } from '../../../api/workoutBuilderApi';
 import { useStatusBarBand } from '../../../components/StatusBarBand';
 import { PhysicianStart } from '../../../components/workout/PhysicianStart';
@@ -42,7 +43,7 @@ import { prettifyExerciseName } from '../../../utils/workout/buildActiveWorkout'
 import { clientLine, clientRoundsLine, clientStartedLine, clientTakenOutLine, restWords, type NameOf, type Words } from '../../../utils/workout/changeLine';
 import type { CoachChanges } from '../../../utils/workout/coachChanges';
 import { assignmentDay, dayInWords, dayStart } from '../../../utils/workout/workoutDay';
-import { isTimedRow } from '../../../utils/workout/exerciseUnit';
+import { isTimedRow, timeText } from '../../../utils/workout/exerciseUnit';
 import { isMissedThisWeek, weekStartOf } from '../../../utils/workout/missedDay';
 import { dayPlan } from '../../../utils/workout/nextAssignment';
 import { assignmentPlanName } from '../../../utils/workout/assignmentPrescription';
@@ -154,9 +155,9 @@ export const roundsOf = (rows: ReadonlyArray<{ sets: number }>) => Math.max(...r
 const blockLine = (b: Block, { marks }: CoachChanges) => {
   const r = b.rows[0];
   if (b.rows.length > 1) return `${c.superset} · ${c.rounds(roundsOf(b.rows))}`;
-  // TIMED-SETS-M: a timed row reads "3 × 60 sec"; a reps row as before. A rest shows only where the coach changed it.
+  // TIMED-SETS-M: a timed row reads "1 × 20 min"; a reps row as before. A rest shows only where the coach changed it.
   const rest = marks.get(r.order)?.was?.rest_seconds !== undefined ? ` · ${restWords(r.rest_seconds)}` : '';
-  return `${r.sets} × ${r.reps_or_duration_seconds}${isTimedRow(r) ? ' sec' : ''}${r.weight_lbs ? ` · ${r.weight_lbs} lb` : ''}${rest}`;
+  return `${r.sets} × ${isTimedRow(r) ? timeText(r.reps_or_duration_seconds) : r.reps_or_duration_seconds}${r.weight_lbs ? ` · ${r.weight_lbs} lb` : ''}${rest}`;
 };
 
 /** The words on one changed exercise; a set count saved without the one before it keeps today's line. Null: not changed. */

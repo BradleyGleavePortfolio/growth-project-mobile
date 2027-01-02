@@ -636,11 +636,11 @@ describe("5: Home's tile Weight says what Progress says", () => {
   const NEW = { at: '2026-12-23T16:58:00.000Z', lbs: 169.4 };
 
   it.each<[string, () => void, string, string]>([
-    ['typed only', () => { scale = []; }, 'Weight, 170.2 lb, Down 0.3 lb in 30 days', 'Down 0.3 lb in 30 days.'],
-    ['a scale only', () => { rows = []; scale = [{ at: '2026-12-16T15:00:00.000Z', lbs: 176.4 }, { at: '2026-12-20T15:00:00.000Z', lbs: 171.4 }]; }, 'Weight, 171.4 lb, Down 0.5 lb in 30 days', 'Down 0.5 lb in 30 days.'],
-    ['both, the newest one typed', () => undefined, 'Weight, 170.2 lb, Down 0.4 lb in 30 days', 'Down 0.4 lb in 30 days.'],
-    ['both, the newest one from the scale', () => { scale.push(NEW); }, 'Weight, 169.4 lb, Down 0.6 lb in 30 days', 'Down 0.6 lb in 30 days.'],
-    ['a whole number', () => { scale = []; rows[2].weight_lbs = 170; }, 'Weight, 170.0 lb, Down 0.3 lb in 30 days', 'Down 0.3 lb in 30 days.'],
+    ['typed only', () => { scale = []; }, 'Weight, 170.2 lb, Trend down 0.3 lb in 30 days', 'Down 0.3 lb in 30 days.'],
+    ['a scale only', () => { rows = []; scale = [{ at: '2026-12-16T15:00:00.000Z', lbs: 176.4 }, { at: '2026-12-20T15:00:00.000Z', lbs: 171.4 }]; }, 'Weight, 171.4 lb, Trend down 0.5 lb in 30 days', 'Down 0.5 lb in 30 days.'],
+    ['both, the newest one typed', () => undefined, 'Weight, 170.2 lb, Trend down 0.4 lb in 30 days', 'Down 0.4 lb in 30 days.'],
+    ['both, the newest one from the scale', () => { scale.push(NEW); }, 'Weight, 169.4 lb, Trend down 0.6 lb in 30 days', 'Down 0.6 lb in 30 days.'],
+    ['a whole number', () => { scale = []; rows[2].weight_lbs = 170; }, 'Weight, 170.0 lb, Trend down 0.3 lb in 30 days', 'Down 0.3 lb in 30 days.'],
   ])('5: %s: the newest weigh-in of the line and the words of its trend', async (_which, has, home, sentence) => {
     has();
     await open('Home');
@@ -662,7 +662,7 @@ describe("5: Home's tile Weight says what Progress says", () => {
   it("5: the unit is the client's own, as on Progress", async () => {
     mockUnit = 'kg';
     await open('Home');
-    expect(tile()).toBe('Weight, 77.2 kg, Down 0.2 kg in 30 days');
+    expect(tile()).toBe('Weight, 77.2 kg, Trend down 0.2 kg in 30 days');
   });
 
   it('5: a trend that went up, or stood still, has its number and its line, and no words, as Home was drawn', async () => {
@@ -677,7 +677,7 @@ describe("5: Home's tile Weight says what Progress says", () => {
     scale = [];
     rows = [['12-10', 180], ['12-12', 172], ['12-14', 172], ['12-22', 180.6]].map(([d, lbs]) => ({ id: `${d}`, date: `2026-${d}`, weight_lbs: Number(lbs) }));
     await open('Home');
-    expect(tile()).toBe('Weight, 180.6 lb, Down 1.3 lb in 30 days');
+    expect(tile()).toBe('Weight, 180.6 lb, Trend down 1.3 lb in 30 days');
     const y = small() ?? [];
     expect(y.length).toBe(14); // each day from the first weigh-in to today, as the chart has them
     expect(y.at(-1)).toBeGreaterThan(y[0]); // down on the page is a larger number
@@ -700,7 +700,7 @@ describe("5: Home's tile Weight says what Progress says", () => {
     await press('Save weight log entry');
     await act(async () => { await notifyPendingFoodLogs(); });
     await wait(20);
-    expect(tile()).toBe('Weight, 168.8 lb, Down 0.7 lb in 30 days');
+    expect(tile()).toBe('Weight, 168.8 lb, Trend down 0.7 lb in 30 days');
   });
 
   it('5: one that waited is sent under Home: Home reads it back for Body weight too, also without a signal again', async () => {
@@ -738,7 +738,7 @@ describe("5: Home's tile Weight says what Progress says", () => {
     await press('December 23, 168.0 pounds');
     await press('Remove weigh-in');
     await wait(9 * SECOND);
-    expect(tile()).toBe('Weight, 170.2 lb, Down 0.4 lb in 30 days');
+    expect(tile()).toBe('Weight, 170.2 lb, Trend down 0.4 lb in 30 days');
   });
 
   describe('as fast as it was', () => {
@@ -751,7 +751,7 @@ describe("5: Home's tile Weight says what Progress says", () => {
       expect(small()).toBeNull();
       await act(async () => { let_go(); });
       await wait(60);
-      expect(tile()).toBe('Weight, 169.4 lb, Down 0.6 lb in 30 days');
+      expect(tile()).toBe('Weight, 169.4 lb, Trend down 0.6 lb in 30 days');
       expect(small()).not.toBeNull();
     });
 
@@ -761,22 +761,22 @@ describe("5: Home's tile Weight says what Progress says", () => {
       hold = new Promise(() => undefined);
       await wait(2 * 60 * SECOND);
       v = await render(tree(['Home']));
-      expect(tile()).toBe('Weight, 170.2 lb, Down 0.4 lb in 30 days');
+      expect(tile()).toBe('Weight, 170.2 lb, Trend down 0.4 lb in 30 days');
       down = 'all';
       await wait(60);
-      expect(tile()).toBe('Weight, 170.2 lb, Down 0.4 lb in 30 days');
+      expect(tile()).toBe('Weight, 170.2 lb, Trend down 0.4 lb in 30 days');
     });
 
     it('5: the device does not answer: the typed line has its words from the first failed try on, and the next opening asks again', async () => {
       down = 'scale';
       cache = new QueryClient(); // tries again by itself, later
       await open('Home');
-      expect(tile()).toBe('Weight, 170.2 lb, Down 0.3 lb in 30 days');
+      expect(tile()).toBe('Weight, 170.2 lb, Trend down 0.3 lb in 30 days');
       await wait(20 * SECOND);
       down = 'no';
       await leave();
       await back();
-      expect(tile()).toBe('Weight, 170.2 lb, Down 0.4 lb in 30 days');
+      expect(tile()).toBe('Weight, 170.2 lb, Trend down 0.4 lb in 30 days');
     });
 
     it('5: the typed ones do not come: a dash and no number of half a line, until they do', async () => {
@@ -786,7 +786,7 @@ describe("5: Home's tile Weight says what Progress says", () => {
       down = 'no';
       await leave();
       await back();
-      expect(tile()).toBe('Weight, 170.2 lb, Down 0.4 lb in 30 days');
+      expect(tile()).toBe('Weight, 170.2 lb, Trend down 0.4 lb in 30 days');
     });
 
     it('5: an opening asks for the typed ones once, as before, and for the devices only when there can be something new', async () => {
@@ -822,13 +822,13 @@ describe("5: Home's tile Weight says what Progress says", () => {
       await wait(61 * 60 * SECOND);
       await back();
       expect(questions()).toEqual([1, 3]);
-      expect(tile()).toBe('Weight, 170.2 lb, Down 7.8 lb in 30 days');
+      expect(tile()).toBe('Weight, 170.2 lb, Trend down 7.8 lb in 30 days');
       scale.pop();
       pulled = true;
       await v.rerender(tree(['Home']));
       await wait(60);
       expect(questions()).toEqual([1, 3]);
-      expect(tile()).toBe('Weight, 170.2 lb, Down 0.4 lb in 30 days');
+      expect(tile()).toBe('Weight, 170.2 lb, Trend down 0.4 lb in 30 days');
     });
 
     it('5: the devices did not answer the last time: the kept line stays, and the next opening asks again', async () => {
@@ -837,7 +837,7 @@ describe("5: Home's tile Weight says what Progress says", () => {
       pulled = true;
       await v.rerender(tree(['Home']));
       await wait(60);
-      expect(tile()).toBe('Weight, 170.2 lb, Down 0.4 lb in 30 days');
+      expect(tile()).toBe('Weight, 170.2 lb, Trend down 0.4 lb in 30 days');
       down = 'no';
       questions();
       await leave();
@@ -875,9 +875,9 @@ describe("5: Home's tile Weight says what Progress says", () => {
       const second = await start();
       expect(second.was).toBe('restored');
       v = await render(tree(['Home']));
-      expect(tile()).toBe('Weight, 169.4 lb, Down 0.6 lb in 30 days');
+      expect(tile()).toBe('Weight, 169.4 lb, Trend down 0.6 lb in 30 days');
       await wait(30 * SECOND);
-      expect(tile()).toBe('Weight, 169.4 lb, Down 0.6 lb in 30 days');
+      expect(tile()).toBe('Weight, 169.4 lb, Trend down 0.6 lb in 30 days');
       await v.unmount();
       await end(second.file);
     });
@@ -892,7 +892,7 @@ describe("5: Home's tile Weight says what Progress says", () => {
       [mockUser, down, rows, scale] = ['u3', 'no', [{ id: 'z', date: '2026-12-21', weight_lbs: 142 }], [{ at: '2026-12-22T16:00:00.000Z', lbs: 140 }]];
       await v.rerender(tree(['Home'])); // the devices of the new one are asked for at once too
       await wait(60);
-      expect(tile()).toBe('Weight, 140.0 lb, Down 0.2 lb in 30 days');
+      expect(tile()).toBe('Weight, 140.0 lb, Trend down 0.2 lb in 30 days');
     });
   });
 });

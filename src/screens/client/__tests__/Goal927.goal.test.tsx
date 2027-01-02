@@ -394,7 +394,7 @@ describe.each(SIZES)('Fasting toward C8 C_fasting, %s', (_size, dims) => {
     await ready();
     const side = screen.getByTestId('fasting-side');
     const end = new Date(start.getTime() + 16 * H);
-    expect(within(side).getByText(`Ends ${at(end)}`)).toHaveStyle({ fontFamily: 'Inter_600SemiBold', fontSize: 17 });
+    expect(within(side).getByText(`Ends ${end.toLocaleDateString('en-US', { weekday: 'long' })}, ${at(end)}`)).toHaveStyle({ fontFamily: 'Inter_600SemiBold', fontSize: 17 });
     const weekday = start.toLocaleDateString('en-US', { weekday: 'long' });
     expect(within(side).getByText(`Started ${weekday}, ${at(start)}`)).toHaveStyle({ fontSize: 16, color: sc.textMuted });
     expect(within(side).getByText('Started')).toHaveStyle({ fontFamily: 'Inter_400Regular' });

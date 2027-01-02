@@ -3,17 +3,14 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { PostHogProvider } from 'posthog-react-native';
-import {
-  useFonts,
-  CormorantGaramond_400Regular,
-  CormorantGaramond_500Medium,
-  CormorantGaramond_600SemiBold,
-} from '@expo-google-fonts/cormorant-garamond';
-import {
-  Inter_400Regular,
-  Inter_500Medium,
-  Inter_600SemiBold,
-} from '@expo-google-fonts/inter';
+// Each face by its own path: the package's index pulls every weight (10 and 18 files) into the app.
+import { useFonts } from '@expo-google-fonts/cormorant-garamond/useFonts';
+import { CormorantGaramond_400Regular } from '@expo-google-fonts/cormorant-garamond/400Regular';
+import { CormorantGaramond_500Medium } from '@expo-google-fonts/cormorant-garamond/500Medium';
+import { CormorantGaramond_600SemiBold } from '@expo-google-fonts/cormorant-garamond/600SemiBold';
+import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
+import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
+import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
 import * as SplashScreen from 'expo-splash-screen';
 import RootNavigator from './src/navigation/RootNavigator';
 import AppSplash from './src/components/AppSplash';
@@ -25,6 +22,7 @@ import { installForegroundHandler, installNotificationResponseHandler } from './
 import { keepPushAddressSent } from './src/services/pushAddress';
 import { installTimezoneResyncOnForeground, syncDeviceTimezone } from './src/services/timezoneSync';
 import { routePushTap } from './src/services/pushTapRouter';
+import { clearPicked } from './src/services/pickedPhotos';
 import { authEvents } from './src/utils/authEvents';
 import { secureStorage } from './src/services/secureStorage';
 import { initDatabase } from './src/db/database';
@@ -149,6 +147,9 @@ function App() {
     initApp();
   }, []);
 
+  // CHAT-PHOTO-M: photos an app that was closed in the middle of a pick left in its cache. Nothing waits for it.
+  useEffect(() => { void clearPicked(); }, []);
+
   // Push taps (background + cold start) route through pushTapRouter, which
   // RootNavigator feeds with its NavigationContainer ref. Installed ONCE at
   // the app root; before this the handler existed but was never called, so
@@ -249,19 +250,13 @@ function App() {
     return null;
   }
 
-  if (!ready || (showSplash && !isScreenshotMode())) {
-    // Screenshot mode bypasses the AppSplash animation so captures land on
-    // real content immediately rather than the bone splash card.
-    return (
-      <>
-        <AppSplash onFinish={() => setShowSplash(false)} />
-        <StatusBar style="dark" />
-      </>
-    );
-  }
-
+  // SPEED-13: the app starts under the opening mark, as soon as the phone's own steps are done, and the mark lies over it until it
+  // has faded. Before, the session, the saved pages and every request waited for the mark to go.
+  // Screenshot mode bypasses the AppSplash animation so captures land on
+  // real content immediately rather than the bone splash card.
   return (
-    <SafeAreaProvider>
+    <>
+    {ready ? <SafeAreaProvider>
       <ErrorBoundary>
       {/*
         PostHogProvider captures nothing on its own and has no project key
@@ -305,7 +300,9 @@ function App() {
           so it stacks on top via position:absolute + zIndex, without consuming
           layout space (no double safe-area inset). */}
       <StatusBarBand />
-    </SafeAreaProvider>
+    </SafeAreaProvider> : <StatusBar style="dark" />}
+    {!ready || (showSplash && !isScreenshotMode()) ? <AppSplash onFinish={() => setShowSplash(false)} /> : null}
+    </>
   );
 }
 

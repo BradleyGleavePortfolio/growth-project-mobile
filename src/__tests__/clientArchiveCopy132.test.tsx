@@ -7,7 +7,6 @@ import { useCoachStore } from '../store/coachStore';
 import { coachApi } from '../services/api';
 import type { Props } from '../screens/coach/client-detail/types';
 import { testColors } from '../screens/client/wearables/recoveryTestColors';
-import { HapticService } from '../ui/haptics/haptics.service';
 import { layout } from '../theme/tokens';
 
 jest.mock('../ui/haptics/haptics.service', () => ({ HapticService: { selection: jest.fn() } }));
@@ -155,11 +154,12 @@ it('FILEHEAD-44: Back, Open messages and Archive client are full 44 pt frames th
   expect(confirm()).toBeDefined();
 });
 
-it('Summary Workouts opens this client Workouts tab and its builder path carries the client and copied plan', async () => {
+it('the Workouts tab has the way to the workouts, no second one on Summary, and its builder path carries the client and copied plan', async () => {
   mockShowSummary = true;
   const view = await render(<ClientDetailScreen {...props} />);
-  await fireEvent.press(await view.findByLabelText('Open client workouts'));
-  expect(HapticService.selection).toHaveBeenCalledTimes(1);
+  await view.findByLabelText('Review client macros');
+  expect(view.queryByLabelText('Open client workouts')).toBeNull();
+  await fireEvent.press(view.getByRole('tab', { name: 'Workouts' }));
   expect(view.getByText('Recent workouts')).toBeTruthy();
   expect(navigate).not.toHaveBeenCalled();
   await fireEvent.press(view.getByText('Open client copy'));

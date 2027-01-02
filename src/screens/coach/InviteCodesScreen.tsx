@@ -200,7 +200,7 @@ export default function InviteCodesScreen({ navigation }: { navigation: Navigati
           >
             <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
           </TouchableOpacity>
-          <Text style={styles.topTitle}>Invite Codes</Text>
+          <Text style={styles.topTitle}>Invite codes</Text>
           <View style={styles.backBtn} />
         </View>
       }

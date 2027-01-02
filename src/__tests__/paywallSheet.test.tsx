@@ -140,6 +140,7 @@ describe('PaywallSheet', () => {
       <PaywallSheet visible onClose={jest.fn()} onSubscribe={onSubscribe} />,
     );
     await waitFor(() => getByTestId('paywall-package-pkg_42'));
+    expect(getByTestId('paywall-package-pkg_42').props.accessibilityRole).toBe('button'); // SPEAK-13
     await fireEvent.press(getByTestId('paywall-package-pkg_42'));
     expect(onSubscribe).toHaveBeenCalledWith('pkg_42');
   });

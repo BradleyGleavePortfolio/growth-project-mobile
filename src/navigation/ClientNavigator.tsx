@@ -19,7 +19,7 @@
  * Phase 9: Bell icon in HomeStack header routes to NotificationCenter.
  *   NotificationCenter and NotificationPreferences added to HomeStackParamList.
  */
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { StyleSheet } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -825,9 +825,11 @@ function MoreStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
  * authoritative unread counts refetch over REST) — NOT polling. Rendered only
  * when featureFlags.communityTab is true, since the tab itself is flag-gated.
  */
-function CommunityTabBarIcon({ color }: { color: string }) {
+function CommunityTabBarIcon({ color, onCount }: { color: string; onCount: (unread: number) => void }) {
   const client = useCurrentUser();
   const badge = useCommunityBadge(client?.id);
+  // A screen reader hears the tab, never what is drawn in it: the count goes into the tab's name.
+  useEffect(() => onCount(badge.total), [badge.total, onCount]);
   return (
     <View style={styles.communityIconWrap}>
       <Ionicons name="chatbubbles-outline" size={24} color={color} />
@@ -839,6 +841,7 @@ function CommunityTabBarIcon({ color }: { color: string }) {
 export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1SaveProps = {}) {
   const { semanticColors: sc } = useTheme();
   const insets = useSafeAreaInsets();
+  const [communityUnread, setCommunityUnread] = useState(0);
   // Sol B-310-5: a Roman and AI withdrawal from onboarding that the ledger
   // has not confirmed yet is sent when the app opens.
   useAiWithdrawalDrain();
@@ -974,9 +977,9 @@ export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1Sa
           name="CommunityTab"
           component={CommunityNavigator}
           options={({ route }) => ({
-            tabBarAccessibilityLabel: 'Community',
+            tabBarAccessibilityLabel: communityUnread > 0 ? `Community, ${communityUnread > 99 ? '99+' : communityUnread}` : 'Community',
             title: 'Community',
-            tabBarIcon: ({ color }) => <CommunityTabBarIcon color={color} />,
+            tabBarIcon: ({ color }) => <CommunityTabBarIcon color={color} onCount={setCommunityUnread} />,
             // FR-871R5 (m#879 Opus B2): the space chat is full screen (GOAL 05b); its composer sits at the bottom edge.
             ...(getFocusedRouteNameFromRoute(route) === 'CommunitySpaceChat' ? { tabBarStyle: { display: 'none' as const } } : {}),
             // PUBLIC-SPACE-JOIN-M: so is a public space's preview, its Join bar pinned at the bottom edge (S1_F05).

@@ -20,7 +20,7 @@ beforeEach(() => { begin(library); buzz = jest.spyOn(HapticService, 'heavyImpact
 afterEach(end);
 
 /** The number of seconds that stands on the page, and what its line says to a screen reader. */
-const seconds = () => screen.queryByText(/^\d+$/)?.props.children as string | undefined;
+const seconds = () => screen.queryByText(/^[\d:]+$/)?.props.children as string | undefined;
 const spoken = () => screen.getByTestId('line-numbers').props.accessibilityLabel as string;
 const timer = () => screen.getByTestId('line-numbers').props.accessibilityRole as string;
 /** The button fills only when the time is up. */
@@ -107,7 +107,7 @@ describe('the phone counts', () => {
     await wait(800_000); // longer than the ten quiet minutes the workout itself keeps the screen on
     expect([on(), off()]).toEqual([1, 0]);
     await wait(100_000);
-    expect([on(), off(), seconds()]).toEqual([1, 1, '0']);
+    expect([on(), off(), seconds()]).toEqual([1, 1, '0:00']);
   });
 
   it('what stands behind the dots does not stop it', async () => {
@@ -205,6 +205,24 @@ describe('the numbers of a hold', () => {
       expect(size().marginLeft).toBeCloseTo(-0.04 * fontSize, 1);
       await wait(5_000);
     }
+  });
+});
+
+describe('a time that is not whole minutes', () => {
+  it.each([['beside its clip', 'clip'], ['as the large figure', null]])('%s: "1:30 min" before it counts, the same form as while it counts; a list still says "1 min 30 sec"', async (_where, clip) => {
+    if (!clip) world.clip = null;
+    await open([{ ...PLANK, reps: 90 }]);
+    const large = () => [seconds(), !!screen.queryByText(/^\s?min$/), !!screen.queryByText(/sec/)];
+    expect([large(), !!screen.getByLabelText('1 minute 30 seconds. Change')]).toEqual([['1:30', true, false], true]);
+    await tap('line-button');
+    await wait(1_000);
+    expect([large(), spoken()]).toEqual([['1:29', true, false], '1 minute 29 seconds']);
+    await tap('line-button'); // a second later
+    expect([page(), (await sets())[0]]).toEqual(['rest', [2, true]]);
+  });
+  it('whole minutes stay "20 min" until it counts', async () => {
+    await open([{ ...PLANK, reps: 1200 }]);
+    expect([seconds(), spoken()]).toEqual(['20', '20 minutes. Change']);
   });
 });
 

@@ -72,10 +72,9 @@ type ItalicFace = 'CormorantGaramond_400Regular_Italic' | 'CormorantGaramond_500
 const italicFaces: Partial<Record<ItalicFace, unknown>> = {};
 try {
   // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const m = require('@expo-google-fonts/cormorant-garamond');
-  fontsHook = m.useFonts;
-  italicFaces.CormorantGaramond_400Regular_Italic = m.CormorantGaramond_400Regular_Italic;
-  italicFaces.CormorantGaramond_500Medium_Italic = m.CormorantGaramond_500Medium_Italic;
+  fontsHook = require('@expo-google-fonts/cormorant-garamond/useFonts').useFonts;
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  Object.assign(italicFaces, require('@expo-google-fonts/cormorant-garamond/400Regular_Italic'), require('@expo-google-fonts/cormorant-garamond/500Medium_Italic'));
 } catch {
   fontsHook = null;
 }
