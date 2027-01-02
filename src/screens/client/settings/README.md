@@ -6,7 +6,7 @@
 |---|---|
 | Account | Initial, name, email, password modal (sign-up and reset rules, plain failure copy), haptics, supported-device biometric unlock, account deletion |
 | Training and food | Meals-per-day and water-goal steppers with the existing bounds and profile writes |
-| Notifications | Check-in reminders, retained account-specific check-in time, Fasting alerts, Summary emails (each with one line saying what it does), detailed Notification preferences destination |
+| Notifications | Check-in reminders, retained account-specific check-in time, Fasting alerts, Summary emails (each with one line saying what it does), Notification settings destination (the name of the page it opens) |
 | Privacy and data | Trust & Privacy, Coach sharing, Blocked users, My data export destination |
 | Roman | Roman and AI consent destination, under the existing consultation/roman feature gate; no empty group when that entry is unavailable |
 | Support | Support inbox, feature-gated "Show the tips again" |
