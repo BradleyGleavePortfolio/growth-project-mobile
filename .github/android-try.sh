@@ -34,6 +34,7 @@ say 'fence: shut'
 
 adb install -r try-app/app.apk || { say 'INSTALL FAILED'; exit 1; }
 adb logcat -G 16M; adb logcat -c
+adb logcat -v time > "$OUT/log-all.txt" & log=$! # all of it: the phone keeps only the last minutes
 pid() { adb shell pidof $APP | tr -d '\r'; }
 n=0; bad=0
 # step NAME 'commands in the walker's language, one a line'
@@ -71,7 +72,7 @@ step calendar "$(tab Calendar)
 $(see 'Weekly call')
 $TROUBLE"
 step you "$(tab You)
-$(see Settings)
+$(see 'Your coach|Riley Hartwell')
 $TROUBLE"
 step you-end "$DOWN"
 adb shell am force-stop $APP
@@ -138,7 +139,16 @@ step away-and-back '- pressKey: Home
 - launchApp: {stopApp: false}
 - waitForAnimationToEnd'
 
-adb logcat -d > "$OUT/log-all.txt"
+# The same page on a phone that draws three dots to a point (most Samsungs); the one above draws 2.625 (Pixels).
+adb shell wm density 480; sleep 5
+page 01-home home-480 'Message Sam'
+step workout-start-480 "$(tab Train)
+- extendedWaitUntil: {visible: {id: train-start}, timeout: 60000}
+- tapOn: {id: train-start}
+$(see '8 exercises')
+$TROUBLE"
+
+kill $log
 adb logcat -d -b crash > "$OUT/log-crash.txt"
 grep -E "FATAL EXCEPTION|Fatal signal|ANR in|ReactNativeJS|JavascriptException|UnsatisfiedLinkError|NoClassDefFound|ExpoModules" "$OUT/log-all.txt" > "$OUT/log-app.txt"
 crashes=$(grep -cE "Process: $APP|>>> $APP <<<" "$OUT/log-crash.txt")
