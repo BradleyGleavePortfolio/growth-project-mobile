@@ -73,9 +73,10 @@ const s = StyleSheet.create({
   handle: { width: 36, height: 5, borderRadius: 3, marginBottom: 8, alignSelf: 'center', backgroundColor: fp.sageLine },
   title: { paddingHorizontal: 20, paddingBottom: 4, fontFamily: 'Inter_400Regular', fontSize: 14, lineHeight: 19, color: fp.n700 },
   row: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, paddingHorizontal: 20 },
-  words: { flex: 1, fontFamily: 'Inter_400Regular', fontSize: 16.5, lineHeight: 22, color: fp.ink },
+  words: { flexGrow: 1, flexShrink: 1, flexBasis: 0, fontFamily: 'Inter_400Regular', fontSize: 16.5, lineHeight: 22, color: fp.ink },
   bold: { fontFamily: 'Inter_600SemiBold' },
-  // The words of a row with a value keep their own width; the value has the rest, and 72 of it at the largest text.
+  // The words of a row with a value keep their own width; the value has the rest, and 72 of it at the largest text. A `flex`
+  // in `words` would win over this basis on a phone and leave them no width.
   beside: { flexGrow: 0, flexShrink: 1, flexBasis: 'auto' },
   value: { flex: 1, minWidth: 72, textAlign: 'right', fontFamily: 'Inter_400Regular', fontSize: 14, lineHeight: 19, color: fp.n700 },
 });
