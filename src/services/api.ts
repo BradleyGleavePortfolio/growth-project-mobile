@@ -84,6 +84,7 @@ import { withTutorialSignal } from '../tutorial/tutorialEvents';
 import { logger } from '../utils/logger';
 import { generateIdempotencyKey } from '../utils/idempotency';
 import { queuedSendOwner, saveKeys } from './saveKeys';
+import { askedTogether, inTurn } from './requestTurns';
 import { getTodayString } from '../utils/date';
 import { REQUEST_ID_HEADER, extractRequestId, newRequestId } from '../utils/correlation';
 import {
@@ -148,6 +149,8 @@ const api = axios.create({
   // token. The request itself still sends the token.
   redact: ['authorization'],
 });
+// SPEED-13: Android sends five requests at a time, so what the first picture needs goes first (requestTurns.ts).
+if (Platform.OS === 'android') api.defaults.adapter = inTurn(axios.getAdapter(api.defaults.adapter));
 
 // Attach JWT token to every request automatically.
 // Security: token now comes from SecureStore (iOS Keychain / Android Keystore)
@@ -852,8 +855,9 @@ export const logApi = {
     const config = queuedSendConfig(data.client_uuid ? { headers: { 'Idempotency-Key': data.client_uuid } } : undefined);
     return withTutorialSignal(config ? api.post('/log/food', data, config) : api.post('/log/food', data), 'meal_logged');
   },
-  getDaily: (date: string) =>
-    api.get(`/log/daily?date=${date}`),
+  // FOOD-DAYS: with `days` a server that knows it also sends the days before `date`, in `before`; an older one sends the day alone.
+  getDaily: (date: string, days?: number) =>
+    api.get(`/log/daily?date=${date}${days ? `&days=${days}` : ''}`),
   updateEntry: (id: string, data: Record<string, unknown>) =>
     api.put(`/log/food/${id}`, data),
   deleteEntry: (id: string) =>
@@ -1027,7 +1031,7 @@ export const coachApi = {
   /** No answer needed, up to this message: the client waits no more until they write again. Marks nothing read. */
   markClientMessagesDone: (clientId: string, upToMessageId: string) =>
     api.post(`/coach/clients/${clientId}/messages/done`, { up_to_message_id: upToMessageId }),
-  getUnreadCounts: () => api.get('/coach/messages/unread-count'),
+  getUnreadCounts: askedTogether(() => api.get('/coach/messages/unread-count')),
   // ── Nudges ──
   sendNudge: (clientId: string, data: { title: string; body: string }) =>
     api.post(`/coach/clients/${clientId}/nudges`, data),

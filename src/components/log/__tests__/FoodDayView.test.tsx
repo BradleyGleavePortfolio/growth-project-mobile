@@ -223,7 +223,7 @@ it('shows the first day with no plan and no usual meal, and the classic log with
   const oneWeek = async (view: Awaited<ReturnType<typeof show>>) => {
     await waitFor(() => expect([view.client.getQueryState(['food', 'usual-day', today])?.status, view.client.isFetching()])
       .toEqual(['success', 0]));
-    expect(mockDaily.mock.calls).toEqual(week);
+    expect(mockDaily.mock.calls.map(([d]) => [d])).toEqual(week);
     expect(await screen.findByText('Log what you eat today')).toBeTruthy();
     expect(screen.queryByText('Classic food log')).toBeNull();
     await view.unmount();
