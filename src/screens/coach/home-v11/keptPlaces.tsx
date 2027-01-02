@@ -1,11 +1,12 @@
 /**
  * CALM-LOAD: the coach Home keeps the place of what is still on its way, so a card that comes moves nothing. What stood there
- * when it was last whole is kept on this phone for each coach (heights alone, no name and no number; gone at sign-out). Nothing
- * kept yet, or other letters or another width: the Home loads as it always did.
+ * when it was last whole is kept on this phone (heights alone, no name and no number; gone at sign-out). Nothing kept yet, or
+ * other letters or another width: the Home loads as it always did.
  */
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { cacheStorage } from '../../../storage/mmkv';
+import { authEvents } from '../../../utils/authEvents';
 import { SkeletonRow } from '../../../ui/skeletons/Skeleton';
 import { useCardStyles } from './HomeParts';
 
@@ -13,43 +14,54 @@ export type PlaceId = 'setup' | 'day' | 'ended' | 'needs' | 'unpaid' | 'new' | '
 /** 0: nothing stood there. No entry: not known. */
 export type Heights = Partial<Record<PlaceId, number>>;
 
-const key = (coachId: string) => `coach_home_places:${coachId}`;
-/** The newest copy: the Home and the setup checklist both write to it. */
-let copy: { coachId: string; look: string; heights: Heights } | null = null;
+const KEY = 'coach_home_places';
+interface Copy { look: string; heights: Heights }
+/** The newest copy: the Home and the setup checklist both read it and write to it. */
+let copy: Copy | null = null;
+authEvents.on('logout', () => { copy = null; });
 
-async function read(coachId: string, look: string): Promise<Heights> {
-  if (copy?.coachId !== coachId || copy.look !== look) {
-    let kept: { look?: unknown; heights?: unknown } | null = null;
-    try { kept = JSON.parse((await cacheStorage.getStringAsync(key(coachId))) ?? 'null'); } catch { /* as nothing kept */ }
+async function read(look: string): Promise<Heights> {
+  if (copy?.look !== look) {
+    let kept: Partial<Copy> | null = null;
+    try { kept = JSON.parse((await cacheStorage.getStringAsync(KEY)) ?? 'null'); } catch { /* as nothing kept */ }
     const heights = Object.entries(kept?.look === look ? kept.heights ?? {} : {}).filter(([, h]) => typeof h === 'number' && h >= 0 && h < 2000);
     // The other of the two may have read, or written, in the meantime: its copy is the newer one.
-    if (copy?.coachId !== coachId || copy.look !== look) copy = { coachId, look, heights: Object.fromEntries(heights) };
+    if (copy?.look !== look) copy = { look, heights: Object.fromEntries(heights) };
   }
   return { ...copy.heights };
 }
 
 /** `kept`: the heights as this opening found them (null until they are read). `keep`: how tall a part stands now that it is whole. */
-export function useKeptPlaces(coachId: string | undefined) {
+export function useKeptPlaces() {
   const { width, fontScale } = useWindowDimensions();
   const look = `${Math.round(width)}/${fontScale}`;
   const [kept, setKept] = useState<Heights | null>(null);
   useEffect(() => {
-    if (!coachId) return undefined;
     let here = true;
-    void read(coachId, look).then((h) => { if (here) setKept(h); });
+    void read(look).then((h) => { if (here) setKept(h); });
     return () => { here = false; };
-  }, [coachId, look]);
+  }, [look]);
   const keep = useCallback((id: PlaceId, height: number) => {
-    if (!coachId || copy?.coachId !== coachId || copy.look !== look || copy.heights[id] === height) return;
-    copy = { coachId, look, heights: { ...copy.heights, [id]: height } };
-    void Promise.resolve(copy).then((c) => cacheStorage.set(key(coachId), JSON.stringify({ look, heights: c.heights }))).catch(() => undefined);
-  }, [coachId, look]);
+    if (copy?.look !== look || copy.heights[id] === height) return;
+    const next = { look, heights: { ...copy.heights, [id]: height } };
+    copy = next;
+    void Promise.resolve().then(() => cacheStorage.set(KEY, JSON.stringify(next))).catch(() => undefined);
+  }, [look]);
   return { kept, keep };
 }
 export type Keep = ReturnType<typeof useKeptPlaces>['keep'];
 
-/** For a part that is whole: hears its height. */
+/** For a card that is only drawn whole: hears its height. */
 export const heard = (keep: Keep, id: PlaceId) => ({ onLayout: (e: LayoutChangeEvent) => keep(id, e.nativeEvent.layout.height) });
+/** For a part that stands there from the start: at least as tall as last time until it is whole, and kept then. */
+export function useHeld(kept: Heights | null, keep: Keep, id: PlaceId, whole: boolean) {
+  const tall = useRef<number | null>(null);
+  useEffect(() => { if (whole && tall.current !== null) keep(id, tall.current); }, [whole, keep, id]);
+  return {
+    minHeight: whole ? undefined : kept?.[id],
+    onLayout: (e: LayoutChangeEvent) => { tall.current = e.nativeEvent.layout.height; if (whole) keep(id, tall.current); },
+  };
+}
 /** For a card that is loading: as tall as it stood last. */
 export const asTall = (height: number | undefined) => (height ? { height, paddingVertical: 0, justifyContent: 'center' as const, overflow: 'hidden' as const } : null);
 

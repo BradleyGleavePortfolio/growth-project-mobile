@@ -174,11 +174,11 @@ export default function CoachSetupChecklist({ onOpen, look = "card" }: Props) {
   }, [coachId]);
 
   // CALM-LOAD: a coach who was done at the last look sees no card come and go; an open list finds its place.
-  const { kept, keep } = useKeptPlaces(home ? user?.id : undefined);
+  const { kept, keep } = useKeptPlaces();
   const items = useMemo(() => (snap && !snap.headCoachHandlesMoney ? buildChecklist(toChecklistStatus(snap)) : []), [snap]);
   const doneCount = items.filter((i) => i.done === true).length;
   const nothing = !!snap && doneCount === items.length; // all done, or the head coach's practice does it
-  useEffect(() => { if (nothing && kept) keep("setup", 0); }, [nothing, kept, keep]);
+  useEffect(() => { if (home && nothing && kept) keep("setup", 0); }, [home, nothing, kept, keep]);
 
   useFocusEffect(
     useCallback(() => {
@@ -205,7 +205,7 @@ export default function CoachSetupChecklist({ onOpen, look = "card" }: Props) {
   const known = items.every((i) => i.done !== null);
   const count = known ? <Text style={styles.sub}>{`${doneCount} of ${items.length} done`}</Text> : null;
   return (
-    <View style={styles.card} {...(home && known ? heard(keep, "setup") : null)} testID="coach-setup-checklist">
+    <View style={styles.card} onLayout={home && known ? heard(keep, "setup").onLayout : undefined} testID="coach-setup-checklist">
       {open ? (
         <View style={home ? hl.head : undefined}>
           <Text style={styles.title} accessibilityRole="header">

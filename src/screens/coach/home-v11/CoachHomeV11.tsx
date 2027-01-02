@@ -36,8 +36,7 @@ import RomanDisclosure from '../../../components/roman/RomanDisclosure';
 import { ROMAN_DISCLOSURE } from '../../../components/roman/romanVoice';
 import { RomanMark } from './RomanMark';
 import { UnpaidCard } from './UnpaidCard';
-import { Place, asTall, heard, useKeptPlaces } from './keptPlaces';
-import { useCurrentUser } from '../../../hooks/useCurrentUser';
+import { Place, asTall, heard, useHeld, useKeptPlaces } from './keptPlaces';
 import { draftChips } from '../romanDraftsCount';
 
 /** Reach-outs: the ring's goal is at most five of the at-risk set (b#1123), so the sheet offers its five most urgent. */
@@ -69,7 +68,9 @@ export default function CoachHomeV11(p: Props) {
   const planEnded = usePlanEnded(blockList);
   const [ended, setEnded] = useState(false); // the plan-ended list, over the Home
   const [freshOpen, setFreshOpen] = useState(false); // the new clients' list, over the Home (NEW-CLIENTS)
-  const { kept, keep } = useKeptPlaces(useCurrentUser()?.id); // CALM-LOAD: what comes finds its place
+  const { kept, keep } = useKeptPlaces(); // CALM-LOAD: what comes finds its place
+  const dayHeld = useHeld(kept, keep, 'day', dayWhole && !!data.overview);
+  const romanHeld = useHeld(kept, keep, 'roman', data.draftsState === 'ok');
   const away = !focused || data.refreshing;
   const o = data.overview;
   const home = data.home;
@@ -276,7 +277,7 @@ export default function CoachHomeV11(p: Props) {
     ) : null;
     const askUp = n > 0 && !bigText;
     return (
-      <View style={[cs.card, data.draftsState === 'loading' && { minHeight: kept?.roman }]} {...(data.draftsState === 'ok' ? heard(keep, 'roman') : null)} testID="home-roman">
+      <View style={[cs.card, data.draftsState === 'loading' && { minHeight: romanHeld.minHeight }]} onLayout={romanHeld.onLayout} testID="home-roman">
         <View style={s.romanHead}>
           <RomanMark size={35} r={20} testID="home-roman-mark" />
           <View style={s.grow}>
@@ -370,7 +371,7 @@ export default function CoachHomeV11(p: Props) {
           </View>
           {/* The checklist hides itself once setup is done. */}
           {p.setup}
-          <View style={[s.day, !dayWhole && { minHeight: kept?.day }]} {...(dayWhole && o ? heard(keep, 'day') : null)} testID="home-day">
+          <View style={[s.day, !dayWhole && { minHeight: dayHeld.minHeight }]} onLayout={dayHeld.onLayout} testID="home-day">
             {hero}
             {tiles}
             {o && rings ? (
@@ -392,15 +393,21 @@ export default function CoachHomeV11(p: Props) {
           </Place>
         </View>
         <View style={s.page} testID="home-page">
-          {needsTile /* first under the masthead, always above Roman (#197-E5) */}
+          {/* The heights are this phone's own, there at once: the cards wait for them, so the first drawing has every place. */}
+          {kept ? needsTile : null /* first under the masthead, always above Roman (#197-E5) */}
+          {/* Asks for its list at once, and draws nothing before the heights are there. */}
           <UnpaidCard focused={focused} pulled={data.refreshing} kept={kept} keep={keep} />
-          <Place id="new" kept={kept} keep={keep} waiting={data.rosterState === 'loading'} failed={data.rosterState !== 'ok'} away={away}>
-            {data.rosterState === 'ok' && data.fresh.total > 0 ? <NewClientsCard data={data.fresh} onOpen={() => setFreshOpen(true)} /> : null}
-          </Place>
-          {p.belowHero?.(!!o && roster === 0)}
-          {roman}
-          {business}
-          {clientsCard}
+          {kept ? (
+            <>
+              <Place id="new" kept={kept} keep={keep} waiting={data.rosterState === 'loading'} failed={data.rosterState !== 'ok'} away={away}>
+                {data.rosterState === 'ok' && data.fresh.total > 0 ? <NewClientsCard data={data.fresh} onOpen={() => setFreshOpen(true)} /> : null}
+              </Place>
+              {p.belowHero?.(!!o && roster === 0)}
+              {roman}
+              {business}
+              {clientsCard}
+            </>
+          ) : null}
         </View>
       </ScrollView>
       {ended && planEnded.page ? (

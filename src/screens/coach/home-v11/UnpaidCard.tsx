@@ -23,7 +23,7 @@ export function UnpaidCard({ focused, pulled, kept, keep }: { focused: boolean; 
   const waiting = failed ? [] : waitingOf(items);
   return (
     <Place id="unpaid" kept={kept} keep={keep} waiting={items === null && !failed} failed={failed} away={!focused || pulled}>
-      {waiting.length === 0 ? null : <Card waiting={waiting} />}
+      {waiting.length === 0 || !kept ? null : <Card waiting={waiting} />}
     </Place>
   );
 }
