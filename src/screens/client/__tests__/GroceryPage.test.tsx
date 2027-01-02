@@ -78,6 +78,7 @@ describe('points 1 and 2: each food once, with an amount to buy', () => {
       row('Eggs', { unit: '3', source_plan_slot_id: 's1' }), row('1 can corn (425 g), 15 oz', { source_recipe_id: 'mini-meatloaves' })];
     const view = await open();
     await view.findByText('3 to get.');
+    for (const name of ['Item name', 'Quantity', 'Unit']) expect(view.getByLabelText(name).props.value).toBe(''); // SPEAK-13
     await waitFor(() => expect(view.getAllByText(/Mini Meatloaves/i).length).toBeGreaterThan(0));
     expect(lines(view)).toEqual(['Eggs | 2', 'Corn | 1 can (15 oz) | ' + lib('mini-meatloaves').title,
       `Eggs | 6 | ${[lib('mini-meatloaves').title, lib('veggie-egg-muffins').title].join(' and ')} and your meal plan`]);

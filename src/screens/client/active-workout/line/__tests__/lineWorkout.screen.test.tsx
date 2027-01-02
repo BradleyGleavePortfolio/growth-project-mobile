@@ -345,3 +345,18 @@ it('nothing speaks by itself: a recent best waits for the last page', async () =
   expect(page()).toBe('done');
   expect(AccessibilityInfo.announceForAccessibility).not.toHaveBeenCalled();
 });
+
+it('SPEAK-13: a screen reader hears the rest and the set that opens, each once, and nothing for the page it is on', async () => {
+  const said = () => (AccessibilityInfo.announceForAccessibility as jest.Mock).mock.calls.map(([words]) => words);
+  await open([{ ...SQUAT, rest: 60 }]);
+  expect(said()).toEqual([]);
+  await tap('line-button');
+  expect(said()).toEqual(['Rest 60 seconds. Goblet Squat, 35 pounds, 10 times']);
+  await tap('line-more');
+  await act(async () => { back.at(-1)?.(); });
+  expect([page(), said().length]).toEqual(['rest', 1]);
+  await tap('line-button');
+  expect(said().slice(1)).toEqual(['Set 2 of 2. Goblet Squat, 35 pounds, 10 times']);
+  await tap('line-button');
+  expect([page(), said().length]).toEqual(['done', 2]);
+});

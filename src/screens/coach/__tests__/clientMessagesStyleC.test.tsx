@@ -201,13 +201,13 @@ describe('the messages', () => {
   const quote = { id: 'm1', sender_id: 'client-1', kind: 'text', preview: 'words of m1' };
   const KINDS: Array<[string, object, RegExp, string]> = [
     ['plain, from the client', row('k', 'client'), /^Message: words of k\. Long press for actions\.$/, neutral[0]],
-    ['plain, from the coach', row('k', 'coach', { read_at: '2026-12-23T19:24:00.000Z' }), /^Message: words of k\. Long press for actions\.$/, sc.accent],
-    ['edited', row('k', 'coach', { edited_at: '2026-12-23T19:24:00.000Z' }), /^Message: words of k\. Edited\. Long press for actions\.$/, sc.accent],
+    ['plain, from the coach', row('k', 'coach', { read_at: '2026-12-23T19:24:00.000Z' }), /^You\. Message: words of k\. Long press for actions\.$/, sc.accent],
+    ['edited', row('k', 'coach', { edited_at: '2026-12-23T19:24:00.000Z' }), /^You\. Message: words of k\. Edited\. Long press for actions\.$/, sc.accent],
     ['pinned', row('k', 'client', { pinned_at: '2026-12-23T19:24:00.000Z' }), /^Message: words of k\. Pinned\. Long press for actions\.$/, neutral[0]],
     ['deleted', row('k', 'client', { body: null, deleted: true }), /^Message deleted\.$/, neutral[0]],
-    ['an answer to another', row('k', 'coach', { reply_to: quote }), /^Message: words of k\. Long press for actions\.$/, sc.accent],
+    ['an answer to another', row('k', 'coach', { reply_to: quote }), /^You\. Message: words of k\. Long press for actions\.$/, sc.accent],
     ['a shared card', row('k', 'client', { body: '', card }), /^Shared progress: 14 days in a row.* Long press for actions\.$/, neutral[0]],
-    ['written with Roman', row('k', 'coach', { ai_draft_id: 'd1' }), /^Message: words of k\. Long press for actions\.$/, sc.accent],
+    ['written with Roman', row('k', 'coach', { ai_draft_id: 'd1' }), /^You\. Message: words of k\. Long press for actions\.$/, sc.accent],
   ];
   // COACH-CHAT-WHITE-M: "every page white" (#DYN-E101); the client's words stood on cream.
   it.each(KINDS)('%s: the shared bubble with its label and its time, and no Read or Sent line', async (name, message, label, ground) => {
