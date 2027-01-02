@@ -45,11 +45,11 @@ it('keeps verified insight detail and its optional action', async () => {
 // CLIENT-NAME-2-M: the server has saved an address as the name (a Google or Apple sign-up with no name), or saves none.
 const AVATAR = 'https://example.org/a.png';
 it.each([
-  ['coach.sam@example.org', "You're working with your coach.", 'C', 'Your coach avatar'],
-  ['', "You're working with your coach.", 'C', 'Your coach avatar'],
-  [null, "You're working with your coach.", 'C', 'Your coach avatar'],
-  ['Bradley Gleave', "You're working with Bradley Gleave.", 'BG', 'Bradley Gleave avatar'],
-])('a coach saved as %s: the sentence, the letters and the picture label', async (name, line, letters, label) => {
+  ['coach.sam@example.org', "You're working with your coach.", 'C'],
+  ['', "You're working with your coach.", 'C'],
+  [null, "You're working with your coach.", 'C'],
+  ['Bradley Gleave', "You're working with Bradley Gleave.", 'BG'],
+])('a coach saved as %s: the sentence and the letters, and the same sentence with a picture', async (name, line, letters) => {
   mockUser.coach_id = 'c1';
   mockGet.mockResolvedValue({ data: { id: 'c1', name } });
   const plain = await render(<CoachIntroductionBanner />);
@@ -58,5 +58,6 @@ it.each([
   await plain.unmount();
   mockGet.mockResolvedValue({ data: { id: 'c1', name, avatar_url: AVATAR } });
   await render(<CoachIntroductionBanner />);
-  expect(await screen.findByLabelText(label)).toBeTruthy();
+  expect(await screen.findByText(line)).toBeTruthy();
+  expect(screen.queryByLabelText(/avatar/)).toBeNull(); // the name stands beside it (PROFILE-PICTURE-M)
 });

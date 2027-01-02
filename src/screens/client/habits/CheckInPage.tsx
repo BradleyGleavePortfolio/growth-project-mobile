@@ -8,6 +8,8 @@ import React, { createContext, useCallback, useContext, useEffect, useLayoutEffe
 import { Keyboard, Platform, StyleSheet, Text, useWindowDimensions, View, type GestureResponderEvent, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type RefreshControlProps, type ScrollView, type TextInput } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { NavigationContext, type NavigationProp, type ParamListBase } from '@react-navigation/native';
+import { readUserCacheSync } from '../../../lib/userCache';
+import MonogramBadge from '../../../components/community/coach/MonogramBadge';
 import HapticPressable from '../../../components/HapticPressable';
 import { useCoachlessClient } from '../../../hooks/useCoachlessClient';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
@@ -150,9 +152,11 @@ export interface CheckInPageProps {
 function CoachSees({ coach, sc }: { coach: string | null; sc: SemanticTokens }) {
   return (
     <View style={[s.sees, !coach && s.kept]} accessibilityElementsHidden={!coach} importantForAccessibility={coach ? 'auto' : 'no-hide-descendants'} testID="checkin-coach-sees">
-      <View style={[s.seesMark, { backgroundColor: sc.accent }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Text style={[s.seesInitial, { color: sc.textOnAccent }]} maxFontSizeMultiplier={1}>{coach?.charAt(0).toUpperCase()}</Text>
-      </View>
+      <MonogramBadge personId={readUserCacheSync()?.coach_id} name={coach ?? ''} tile={s.seesMark}>
+        <View style={[s.seesMark, { backgroundColor: sc.accent }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Text style={[s.seesInitial, { color: sc.textOnAccent }]} maxFontSizeMultiplier={1}>{coach?.charAt(0).toUpperCase()}</Text>
+        </View>
+      </MonogramBadge>
       <Text style={[s.seesText, { color: sc.textMuted }]}>{coach ? `${coach} sees check-ins` : '\u00A0'}</Text>
     </View>
   );
@@ -241,9 +245,11 @@ export function CheckInPage({ tabsOnBar, onHabits, refreshControl, justSaved, da
             ground={mast.ground} foot="short" eyebrow={small.words} onEyebrowLayout={small.onLayout} title={name ? `${getGreeting()}, ${name}` : getGreeting()}
             titleStyle={s.title} maxScale={mastScale(width)} testID="checkin-masthead"
             leading={coach || waiting ? (
-              <View style={[s.avatar, !coach && s.kept]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="checkin-coach-initial">
-                <Text style={s.initial} maxFontSizeMultiplier={1}>{coach?.charAt(0).toUpperCase()}</Text>
-              </View>
+              <MonogramBadge personId={readUserCacheSync()?.coach_id} name={coach ?? ''} tile={s.avatar}>
+                <View style={[s.avatar, !coach && s.kept]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="checkin-coach-initial">
+                  <Text style={s.initial} maxFontSizeMultiplier={1}>{coach?.charAt(0).toUpperCase()}</Text>
+                </View>
+              </MonogramBadge>
             ) : undefined}
           >
             {onBar ? null : <CheckInTabs daily onHabits={onHabits} />}

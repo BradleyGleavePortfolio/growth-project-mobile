@@ -760,6 +760,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   const paintedUpTo = useRef<number | null>(null);
   const bHeader = (withBell: boolean) => (
     <StyleBHeader
+      coachId={coachId}
       name={coachName || 'Your Coach'}
       known={!!coachName}
       contactLabel={coachId ? `View ${coachName || 'coach'} contact details` : coachName || 'Your Coach'}
@@ -969,7 +970,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
           ) : null
         }
         ListEmptyComponent={
-          !open || (styleB && !coach) ? null : !error && styleB && coachName ? <StyleBFirstCard coachName={coachName} /> : !error ? <View style={styles.chatEmpty}>
+          !open || (styleB && !coach) ? null : !error && styleB && coachName ? <StyleBFirstCard coachId={coachId} coachName={coachName} /> : !error ? <View style={styles.chatEmpty}>
             <Ionicons name="chatbubbles-outline" size={40} color={colors.textMuted} />
             <Text style={styles.chatEmptyText}>Start a conversation with your coach</Text>
           </View> : null

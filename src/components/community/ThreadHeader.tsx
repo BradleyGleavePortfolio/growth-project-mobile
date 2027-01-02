@@ -13,6 +13,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import MonogramBadge from './coach/MonogramBadge';
 import { useTheme } from '../../theme/useTheme';
 import { brand, forestPop as fp, radius, spacing, voiceFaces } from '../../theme/tokens';
 import AckSignalChip, { type AckSignal } from './AckSignalChip';
@@ -31,6 +32,8 @@ export interface ThreadHeaderProps {
    * the bar draws exactly as before (the client's DM thread and the voice note page pass none). */
   subtitle?: string;
   initials?: string | null;
+  /** Whose initials they are, for their picture. */
+  personId?: string | null;
   backKind?: 'back' | 'close';
   /** REFINE-962 (Studio bar, S_list_ios.html:49-:50): an 18 pt title, Studio's padding and gap, a 26 pt Back. Only the
    * coach's DM screens pass it; unset, the deep bar draws as before (20 pt). */
@@ -51,6 +54,7 @@ export default function ThreadHeader({
   trailing,
   subtitle,
   initials,
+  personId,
   backKind = 'back',
   studio = false,
   voiceB = false,
@@ -76,9 +80,11 @@ export default function ThreadHeader({
         {/* REFINE-985R3 TILE-1 (voiceB only): the name beside the tile is what a screen reader reads, so the tile is
             hidden from it; its letter grows with the phone's text size to 130% and no further (21 pt to 27.3 pt: the
             face's widest capital is then 25.1 pt and its line 33.1 pt, inside the tile's 34 pt). */}
-        {initials ? <View style={[styles.tile, voiceB ? styles.voiceBTile : null]} testID={testID ? `${testID}-tile` : undefined}
-          {...(voiceB ? { importantForAccessibility: 'no-hide-descendants' as const, accessibilityElementsHidden: true } : {})}>
-          <Text style={[styles.tileText, voiceB ? styles.voiceBTileText : null]} maxFontSizeMultiplier={voiceB ? 1.3 : undefined}>{initials}</Text></View> : null}
+        {initials ? <MonogramBadge personId={personId} name={title} tile={[styles.tile, voiceB ? styles.voiceBTile : null]}>
+                      <View style={[styles.tile, voiceB ? styles.voiceBTile : null]} testID={testID ? `${testID}-tile` : undefined}
+            {...(voiceB ? { importantForAccessibility: 'no-hide-descendants' as const, accessibilityElementsHidden: true } : {})}>
+            <Text style={[styles.tileText, voiceB ? styles.voiceBTileText : null]} maxFontSizeMultiplier={voiceB ? 1.3 : undefined}>{initials}</Text></View>
+                    </MonogramBadge> : null}
         {subtitle ? (
           <View style={[styles.titles, voiceB ? styles.voiceBTitles : null]}>
             {heading}
