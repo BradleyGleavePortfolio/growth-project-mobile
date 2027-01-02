@@ -57,7 +57,7 @@ function serve(answer: object) {
 }
 /** Owner SU-5 B, word for word. */
 const COACH_LINE =
-  'Your coach — everything you log (workouts, food, weigh-ins, check-ins and habits), your consultation answers and data from connected devices';
+  'Your coach — everything you log (workouts, food, fasts, weigh-ins, check-ins and habits), your consultation answers and data from connected devices';
 const ROMAN_WITH_COACH = 'Not your coach — your Roman conversations, which are kept until you delete them or your account. One exception: if Roman sends you an urgent medical safety reply or an eating-disorder safety reply, your coach sees the message that prompted it, so they can check in with you.';
 const ROMAN = 'Your Roman conversations are kept until you delete them or your account';
 const OLD_COACH_LINE = 'Your coach — your consultation answers, logs, check-ins and connected health data';
