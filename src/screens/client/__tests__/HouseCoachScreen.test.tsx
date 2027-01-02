@@ -46,7 +46,7 @@ it('m#860 FIX R2 (Opus B1, B2; Sol B2) + R3 (Sol B1, Opus C1): the gold ring out
   expect(ring).toMatchObject({ width: 72, height: 72, borderWidth: 2, borderColor: fp.gold, backgroundColor: fp.deep, margin: -4 });
   expect(Number(ring.width) + 2 * Number(ring.margin)).toBe(64); // the masthead counts the 64 disc, as r2b.py .cm does
   const fill = StyleSheet.flatten(s.getByTestId('coach-monogram', { includeHiddenElements: true }).props.children.props.style);
-  expect(fill).toMatchObject({ width: 64, height: 64, backgroundColor: '#26402F' });
+  expect(fill).toMatchObject({ width: 64, height: 64, backgroundColor: '#1C3023' });
   expect(fill.borderWidth).toBeUndefined();
   expect(StyleSheet.flatten(s.getByText("TGP's Top Rated Coach").props.style)).toMatchObject({ fontFamily: 'Inter_600SemiBold', fontSize: 11, lineHeight: 14, letterSpacing: 1.6 });
   expect(mockBand).toHaveBeenCalledWith(fp.deep);

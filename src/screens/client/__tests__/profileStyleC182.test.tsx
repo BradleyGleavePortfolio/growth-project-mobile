@@ -77,7 +77,7 @@ it('has the green top of the You page: the round initial, Profile, the serif nam
   for (const words of [name, ui.getByText('Profile'), ui.getAllByText('avery@example.com')[0], shared]) expect(onGreen(words)).toBe(true);
   const initial = ui.getByText('A', { includeHiddenElements: true });
   expect(flat(initial).color).toBe(lightTokens.textOnAccent);
-  expect(flat(up(initial)[0])).toMatchObject({ width: 64, height: 64, borderRadius: radius.chip, backgroundColor: lightTokens.surface.forestBand });
+  expect(flat(up(initial)[0])).toMatchObject({ width: 64, height: 64, borderRadius: radius.chip, backgroundColor: lightTokens.surface.well });
   expect(flat(ui.getByTestId('status-bar-band')).backgroundColor).toBe(lightTokens.surface.masthead);
   await fireEvent.press(ui.getByLabelText('Back'));
   expect(mockGoBack).toHaveBeenCalledTimes(1);

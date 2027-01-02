@@ -576,7 +576,7 @@ describe("one week at a time (DECISION 7989170425)", () => {
     expect([weekOn(), rows()]).toEqual(["Week 7 of 12", seven(7)]);
     const look = (label: string) => { const n = screen.getByLabelText(label); return [n.props.accessibilityState, words(host(n)), flat(n).borderColor, flat(n).width, flat(n).height]; };
     expect(look("Week 7")).toEqual([{ selected: true }, "7", LEAF, 44, 44]);
-    expect(look("Week 6")).toEqual([{ selected: false }, "6", lightTokens.surface.forestBand, 44, 44]);
+    expect(look("Week 6")).toEqual([{ selected: false }, "6", lightTokens.surface.well, 44, 44]);
     await press("Next week");
     expect([look("Week 7")[0], look("Week 8")[0]]).toEqual([{ selected: false }, { selected: true }]);
   });

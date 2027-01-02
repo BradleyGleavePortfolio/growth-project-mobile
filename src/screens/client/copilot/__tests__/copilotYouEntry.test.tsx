@@ -60,7 +60,7 @@ test('every switch on: Your path on You is the leaf new row with the forest tile
   expect(flat(rowEl)).toMatchObject({ backgroundColor: '#EEF4E0', minHeight: 62, paddingVertical: 11, paddingHorizontal: 16, gap: 14 });
   expect(flat(rowEl).borderTopWidth).toBeUndefined();
   const tile = screen.getByTestId('you-row-new-icon');
-  expect(flat(tile)).toMatchObject({ width: 36, height: 36, borderRadius: 12, backgroundColor: '#1C3023' });
+  expect(flat(tile)).toMatchObject({ width: 36, height: 36, borderRadius: 12, backgroundColor: '#2C4A36' });
   expect(flat(screen.getByText('Your path'))).toMatchObject({ fontSize: 16, fontWeight: '500', lineHeight: 21 });
   expect(flat(screen.getByText('Ask why your plan is set the way it is'))).toMatchObject({ fontSize: 13.5, color: '#5A5A56', marginTop: 2 });
   expect(screen.getAllByTestId('you-row-new-icon')).toHaveLength(1);

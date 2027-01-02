@@ -26,7 +26,7 @@ describe('coach community headers (FR-868)', () => {
     expect(block).toMatch(/headerTitle: ''/);
     expect(block).toMatch(/\.\.\.forestBar/);
     // eslint-disable-next-line @typescript-eslint/no-var-requires
-    expect(require('../forestBar').forestBar).toMatchObject({ headerShadowVisible: false, headerStyle: { backgroundColor: '#1C3023' } });
+    expect(require('../forestBar').forestBar).toMatchObject({ headerShadowVisible: false, headerStyle: { backgroundColor: '#2C4A36' } });
   });
 
   // FR-865R4 (Sol R3 #865 B7, Opus R3 #865 C3): the voice note page draws its own deep Studio bar with Back

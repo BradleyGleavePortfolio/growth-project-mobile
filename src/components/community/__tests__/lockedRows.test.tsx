@@ -337,11 +337,11 @@ describe('LOCKED-SECTIONS-M drawer (x1): the same locked rows, in the drawer\'s 
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
-  it('x1: the open card in the drawer is its deep forest, with no pale green and no cream', async () => {
+  it('x1: the open card in the drawer is its dark well, with no pale green and no cream', async () => {
     await openDrawer();
     await fireEvent.press(screen.getByTestId('space-section-l-summer'));
     const style = StyleSheet.flatten(screen.getByTestId('locked-open-l-summer').props.style) as Record<string, unknown>;
-    expect(style.backgroundColor).toBe(forestPop.forest);
+    expect(style.backgroundColor).toBe(forestPop.well);
     expect(Object.values(style)).not.toContain(forestPop.sage);
     expect(Object.values(style)).not.toContain(schemeCard.backgroundColor);
   });

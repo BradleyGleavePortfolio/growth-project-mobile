@@ -185,7 +185,7 @@ it.each<[string, Array<'renewal' | 'dunning'>]>([
   if (pay >= 0) expect(dials < pay && pay < tiles).toBe(true);
   // HOME-C-M: the renewal banner stands on the masthead in the deeper green, the payment on the page with no second rule under its edge.
   const head = within(screen.getByTestId('home-masthead'));
-  if (renewal >= 0) expect(StyleSheet.flatten(head.getByTestId('renewal-home').props.style)).toMatchObject({ backgroundColor: lightTokens.surface.masthead });
+  if (renewal >= 0) expect(StyleSheet.flatten(head.getByTestId('renewal-home').props.style)).toMatchObject({ backgroundColor: lightTokens.surface.well });
   if (pay >= 0) {
     expect(head.queryByText(/^dunning /)).toBeNull();
     expect(within(screen.getByTestId('home-page')).getByText(/^dunning /).props.children).toContain('"borderTopWidth":0');
