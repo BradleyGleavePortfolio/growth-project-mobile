@@ -20,13 +20,17 @@ env:
   SENTRY_DISABLE_AUTO_UPLOAD: 'true'
 
 jobs:
-  app:
-    name: Build
+  walk:
+    name: Walk ${{ matrix.walk.name }}
     runs-on: macos-15
-    timeout-minutes: 90
-    outputs:
-      native: ${{ steps.key.outputs.native }}
-      lists: ${{ steps.name.outputs.lists }}
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        walk:
+          - {"name": "coach", "lists": "pages-coach.jsonl", "who": "coach", "set": "sam", "letters": "", "only": "", "crawl": "", "minutes": "0"}
+          - {"name": "client", "lists": "pages-client.jsonl pages-voice.jsonl", "who": "client", "set": "sam", "letters": "", "only": "", "crawl": "", "minutes": "0"}
+          - {"name": "others", "lists": "pages-new.jsonl pages-client.jsonl", "who": "welcome,new-client,new-coach,newclient,nocoach,quiet,noname,noage", "set": "sam", "letters": "", "only": "", "crawl": "", "minutes": "0"}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -35,7 +39,6 @@ jobs:
         id: name
         run: |
           echo "app=every-page-app-$(git ls-files -s | grep -vE $'\t(\.github/|docs/|scripts/every-page/(walk|control|phone|fence|pages|walks|standin|iphone|pictures))' | grep -vE '__tests__/|\.md$' | shasum -a 256 | cut -c1-24)" >> "$GITHUB_OUTPUT"
-          echo "lists=$(tr -d '\n' < scripts/every-page/walks.json)" >> "$GITHUB_OUTPUT"
       - name: The app of these very pages, when it was built before
         id: ready
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -43,10 +46,8 @@ jobs:
           path: app.tar
           key: ${{ steps.name.outputs.app }}
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
-        if: steps.ready.outputs.cache-hit != 'true'
         with:
           node-version: 22.13
-          cache: npm
       - name: Xcode 26.3
         if: steps.ready.outputs.cache-hit != 'true'
         run: sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer && xcodebuild -version
@@ -101,30 +102,13 @@ jobs:
           echo "addresses in the build:"; grep -oE 'https?://[a-z0-9.-]+' "$RUNNER_TEMP/main.js" | sort | uniq -c | sort -rn | head -40
           codesign --force --sign - --preserve-metadata=entitlements,identifier,flags "$app"
           mv native-app walk-app && tar -cf app.tar walk-app
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: app
-          path: app.tar
-          retention-days: 2
       - name: Keep the app of these pages
         if: steps.ready.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: app.tar
           key: ${{ steps.name.outputs.app }}
-  walk:
-    name: Walk ${{ matrix.walk.name }}
-    needs: app
-    runs-on: macos-15
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        walk: ${{ fromJSON(needs.app.outputs.lists) }}
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
+      - run: rm -rf walk-app && tar -xf app.tar && rm app.tar
       - name: The server of version 13, for the stand-in on this machine
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -132,13 +116,6 @@ jobs:
           repository: BradleyGleavePortfolio/growth-project-backend
           ref: 6eb25e2d12fd2f1c00493289ec030c6779195308
           path: be
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
-        with:
-          node-version: 22.13
-      - uses: actions/download-artifact@v8
-        with:
-          name: app
-      - run: tar -xf app.tar && rm app.tar
       - name: The stand-in server, with made-up people
         run: |
           set -uo pipefail

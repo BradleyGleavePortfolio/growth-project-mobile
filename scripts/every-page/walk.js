@@ -73,6 +73,7 @@ function verdict(r, want, ev) {
   return { why, silent: [...new Set(silent)] };
 }
 async function look(who, want, started) {
+  if (want.how && want.how[0]?.[0] !== 'way') { await quiet(8000); await tipsAway(); } // they can come while the page opens
   const settle = (await quiet(want.max ?? 15000)).is; const r = await read(); const ev = await events();
   if (!r) { const pic = await snap(`${who}-${want.route}-GONE`); results.push({ who, want: want.route, n: want.n, ok: false, why: ['THE APP STOPPED ANSWERING'], silent: ev.map((e) => e.kind + ' ' + e.text).slice(-8), pics: [pic], how: want.how }); save(); await restart(); return null; }
   const pics = [await snap(`${who}-${want.name || want.route || leaf(r)}`)];
