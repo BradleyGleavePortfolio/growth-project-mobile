@@ -198,6 +198,9 @@ describe('ConsultationFlow', () => {
     const r = await renderFlow(makeApi());
     await waitFor(() => r.getByTestId('consult-screen-SUM'));
     expect(r.getByText('Complete. Please check with your physician before starting.')).toBeTruthy();
+    // Right under that line Roman speaks of the questions only, never as if the client's health were cleared.
+    expect(r.getByText('That is all I need. Shall I prepare your numbers and your plan?')).toBeTruthy();
+    expect(r.queryByText(/in order/i)).toBeNull();
     await fireEvent.press(r.getByTestId('consult-prepare'));
     await waitFor(() => r.getByTestId('consult-screen-MACRO'));
     await fireEvent.press(r.getByTestId('consult-macro-next'));
