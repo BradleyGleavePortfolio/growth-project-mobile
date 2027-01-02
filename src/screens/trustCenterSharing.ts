@@ -20,7 +20,7 @@ export type TrustCoachView =
 
 /** Owner SU-5 B. */
 const COACH_LINE =
-  'Your coach — everything you log (workouts, food, weigh-ins, check-ins and habits), your consultation answers and data from connected devices';
+  'Your coach — everything you log (workouts, food, fasts, weigh-ins, check-ins and habits), your consultation answers and data from connected devices';
 
 /** The "Your coach" bullet, or null when there is no coach to describe (or it is not known yet). */
 export function trustCoachLine(view: TrustCoachView): string | null {

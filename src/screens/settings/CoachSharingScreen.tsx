@@ -1,6 +1,6 @@
 /**
  * Settings > Privacy > Coach sharing: what the current coach sees. Owner
- * #SHARE-SIMPLE / #SHARE-JOIN: workouts, food logs, weigh-ins, check-ins and
+ * #SHARE-SIMPLE / #SHARE-JOIN: workouts, food logs, fasts, weigh-ins, check-ins and
  * habits always reach the current coach, so there are no switches here (the
  * one sharing switch is Roman and AI). GET /consent/me says whether there is
  * a coach (400 = none). Where connected devices exist, one line says how new

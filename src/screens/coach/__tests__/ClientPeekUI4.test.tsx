@@ -102,7 +102,7 @@ describe('UI-4 peek sheet', () => {
     const taps: Array<[string, unknown]> = [
       ['peek-slice-checkins', { screen: 'ClientDetail', tab: 'timeline' }],
       ['peek-message', { screen: 'chat' }], // the lookup opens it through openInboxChat
-      ['peek-slice-food', { screen: 'ClientDetail', tab: 'logs' }],
+      ['peek-slice-food', { screen: 'ClientFood' }],
       ['peek-slice-workouts', { screen: 'ClientDetail', tab: 'workouts' }],
       ['peek-chip-Full profile', { screen: 'ClientDetail' }],
     ];

@@ -4,7 +4,6 @@ import api, { coachApi } from '../services/api';
 import { useClientDetailData } from '../screens/coach/client-detail/useClientDetailData';
 import { WeeklySummaryTab } from '../screens/coach/client-detail/WeeklySummaryTab';
 import { WorkoutsTab } from '../screens/coach/client-detail/WorkoutsTab';
-import { FoodLogReviewSection } from '../screens/coach/client-detail/FoodLogReviewSection';
 import { makeStyles } from '../screens/coach/client-detail/styles';
 import type { WeekSummary } from '../screens/coach/client-detail/types';
 import { mapCoachWorkoutSessions } from '../utils/workout/workoutLogging';
@@ -32,12 +31,6 @@ jest.mock('../utils/date', () => ({
 }));
 jest.mock('../components/coach/ai-entry/AdjustForClient', () => ({
   AdjustForClientEntry: () => null,
-}));
-const mockRefetch = jest.fn();
-jest.mock('../hooks/useMacros', () => ({
-  useCurrentMacrosForClient: () => ({
-    data: null, isLoading: false, isError: false, refetch: mockRefetch,
-  }),
 }));
 
 const styles = makeStyles(testColors);
@@ -172,34 +165,6 @@ it('Workouts uses lb while keeping the existing build action and set details', a
   await fireEvent.press(view.getByTestId('workouts-build-with-ai'));
   expect(build).toHaveBeenCalledTimes(1);
   expect(view.queryByText(/lbs/)).toBeNull();
-});
-
-it('food review shows readable eat dates and meal labels without changing recorded details', async () => {
-  const view = await render(<FoodLogReviewSection clientId="client-test" today="2026-10-07" colors={testColors} styles={styles} />);
-  await view.findByText('Test lunch');
-  expect(view.getByText('Wednesday, October 7')).toBeTruthy();
-  expect(view.getByText('Lunch')).toBeTruthy();
-  expect(view.getAllByText('Snack')).toHaveLength(2);
-  expect(view.getByText('Test lunch')).toBeTruthy();
-  expect(view.getByText(/1.5 serving/)).toBeTruthy();
-  expect(view.getByText('Client note: After training')).toBeTruthy();
-  expect(view.queryByText('2026-10-07')).toBeNull();
-  expect(view.queryByText('lunch')).toBeNull();
-});
-
-it('food review retains feedback and all three period filters', async () => {
-  const messages = jest.fn();
-  const view = await render(<FoodLogReviewSection
-    clientId="client-test" today="2026-10-07" colors={testColors} styles={styles}
-    onOpenMessages={messages}
-  />);
-  await view.findByText('Test lunch');
-  await fireEvent.press(view.getByText('Send feedback'));
-  expect(messages).toHaveBeenCalledTimes(1);
-  for (const days of [14, 30, 7]) {
-    await fireEvent.press(view.getByText(`${days}d`));
-    expect(api.get).toHaveBeenLastCalledWith(`/coach/clients/client-test/timeline?days=${days}`);
-  }
 });
 
 it('a week without food says "No food logged", not 0; a week with a meal keeps its numbers, also at 0 kcal', async () => {

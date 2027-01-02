@@ -11,9 +11,7 @@ import type { WeightLog } from '../types';
 import { makeStyles } from '../screens/coach/client-detail/styles';
 import { MacroCard } from '../screens/coach/client-detail/MacroCard';
 import { SummaryTab } from '../screens/coach/client-detail/SummaryTab';
-import { FoodLogReviewSection } from '../screens/coach/client-detail/FoodLogReviewSection';
 import { ProgressTab } from '../screens/coach/client-detail/ProgressTab';
-import { loadCoachFoodReview } from '../api/coachFoodReviewApi';
 import CoachAiSection from '../components/coach/CoachAiSection';
 import coachAiApi from '../api/coachAi';
 
@@ -34,10 +32,6 @@ jest.mock('../hooks/useMacros', () => ({
 }));
 jest.mock('../screens/coach/client-detail/ConsultationSummaryCard', () => ({
   ConsultationSummaryCard: () => null,
-}));
-jest.mock('../api/coachFoodReviewApi', () => ({
-  ...jest.requireActual('../api/coachFoodReviewApi'),
-  loadCoachFoodReview: jest.fn(async () => ({ meals: [] })),
 }));
 jest.mock('../api/coachAi', () => ({
   __esModule: true,
@@ -121,13 +115,12 @@ it.each(['Protein', 'Carbs', 'Fat'])('R4: %s values meet 4.5:1 on their card, an
 });
 
 it('REFINE-2-6: the page of one client is white cards with a hairline, as Before the call; its buttons are outlined, in normal letters', () => {
-  for (const key of ['calorieCard', 'macroCard', 'profileGrid', 'progressStat', 'weighIns', 'emptyCard', 'foodReviewDayCard'] as const) {
+  for (const key of ['calorieCard', 'macroCard', 'profileGrid', 'progressStat', 'weighIns', 'emptyCard'] as const) {
     expect([key, styles[key]]).toEqual([key, expect.objectContaining({ backgroundColor: colors.background, borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border })]);
   }
   expect(styles.calorieCard.marginTop).toBeGreaterThan(0); // not under the green top
-  expect(styles.logItem).not.toHaveProperty('backgroundColor'); // a meal stands in the card of its day: no card in a card
   expect(styles.actionPill).toMatchObject({ backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.primary, borderRadius: radius.button });
-  for (const key of ['actionPillText', 'macroCardLabel', 'progressStatLabel', 'logMeal'] as const) expect(styles[key]).not.toHaveProperty('textTransform');
+  for (const key of ['actionPillText', 'macroCardLabel', 'progressStatLabel'] as const) expect(styles[key]).not.toHaveProperty('textTransform');
   expect(styles.caloriePctFill.backgroundColor).toBe(moss);
 });
 
@@ -138,19 +131,6 @@ it('R5: the shared button of Roman\'s drafts is at least 44 pt and still opens t
   await fireEvent.press(button);
   await waitFor(() => expect(coachAiApi.listDrafts).toHaveBeenCalledWith({ clientId: 'c1', limit: 20 }));
   expect(await v.findByText('No pending drafts for this client.')).toBeTruthy();
-});
-
-it('R6: every food-review period chip shares a 44 pt target and keeps selection working', async () => {
-  const v = await render(<FoodLogReviewSection clientId="c1" colors={colors} styles={styles} />);
-  for (const d of [7, 14, 30]) {
-    const chip = v.getByLabelText(`Review the last ${d} days of food logs`);
-    expect(flat(chip.props.style)).toMatchObject({
-      minWidth: layout.touchMin, minHeight: layout.touchMin, alignItems: 'center',
-    });
-    await fireEvent.press(chip);
-    expect(chip.props.accessibilityState.selected).toBe(true);
-    expect(await v.findByText(`No meals logged in the last ${d} days.`)).toBeTruthy();
-  }
 });
 
 it.each(['Message', 'Archive / Unarchive'])('CF2: header %s shares the 44 by 44 target', () => {
@@ -167,26 +147,16 @@ it.each(['Message', 'Archive / Unarchive'])('CF2: header %s shares the 44 by 44 
   expect(source).toContain('accessibilityLabel="Open messages"');
 });
 
-it.each(['summary', 'food'])('CF2: %s retry has the shared 44 pt target and retries its read', async (surface) => {
+// The client's food has its own page and its own Retry (coachFoodReview124).
+it('CF2: Summary\'s retry has the shared 44 pt target and retries its read', async () => {
   mockTargetError = true;
-  const read = jest.mocked(loadCoachFoodReview);
-  const errorLog = jest.spyOn(console, 'error').mockImplementation(() => {});
-  if (surface === 'food') read.mockRejectedValueOnce(new Error('offline'));
-  const v = await render(surface === 'food'
-    ? <FoodLogReviewSection {...props} colors={colors} styles={styles} />
-    : <SummaryTab {...props} profile={null} answer="read" weightLogs={[]} totals={{ calories: 0, protein: 0, carbs: 0, fat: 0 }}
-        nudgeSuccess={false} colors={colors} styles={styles} onOpenMessages={jest.fn()}
-        onOpenNudge={jest.fn()} onOpenMacrosReview={jest.fn()} onOpenWorkoutBuilder={jest.fn()} />);
-  const retry = await v.findByRole('button', { name: surface === 'food' ? 'Retry' : 'Retry target' });
+  const v = await render(<SummaryTab {...props} profile={null} answer="read" weightLogs={[]} totals={{ calories: 0, protein: 0, carbs: 0, fat: 0 }}
+    nudgeSuccess={false} colors={colors} styles={styles} onOpenMessages={jest.fn()}
+    onOpenNudge={jest.fn()} onOpenMacrosReview={jest.fn()} onOpenWorkoutBuilder={jest.fn()} />);
+  const retry = await v.findByRole('button', { name: 'Retry target' });
   expect(flat(retry.props.style)).toMatchObject({ minHeight: layout.touchMin, minWidth: layout.touchMin });
   await fireEvent.press(retry);
-  if (surface === 'food') {
-    expect(await v.findByText('No meals logged in the last 7 days.')).toBeTruthy();
-    expect(read).toHaveBeenCalledTimes(2);
-  } else {
-    expect(mockRefetch).toHaveBeenCalledTimes(1);
-  }
-  errorLog.mockRestore();
+  expect(mockRefetch).toHaveBeenCalledTimes(1);
 });
 
 it.each([-10, 0, 10])('CF2: signed Change %s meets 4.5:1 on its actual cream surface', async (change) => {

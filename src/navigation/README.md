@@ -76,7 +76,7 @@ MOBILE-DEEPLINK: `incomingLinks.ts` validates the complete URL before any routin
 
 `CoachMealTemplates` stays unregistered (MEAL-TEMPLATES-ROUTE-132). With `EXPO_PUBLIC_FF_MEAL_PLANS_V2` on (MEALBUILD), the Programs stack registers `MealEditor` (`CoachMealTemplatesScreen`, now the meal editor), `MealFoods` (its food search), `DayPlanBuilder`, `MealPicker` and `MealPlanAssign` and Programs shows Workouts, Meal plans and Meals; off, Programs is unchanged.
 
-`ClientsStack.ClientDetail` accepts optional `initialTab: 'workouts' | 'logs' | 'timeline' | 'progress'` (each row of the UI-4 peek sheet opens its own). Omission opens Summary, and route updates also select the tab on an already-mounted screen.
+`ClientsStack.ClientDetail` accepts optional `initialTab: 'workouts' | 'timeline' | 'progress'` (each row of the UI-4 peek sheet opens its own). Omission opens Summary, and route updates also select the tab on an already-mounted screen.
 
 ```
 App.tsx mounts RootNavigator
@@ -237,6 +237,7 @@ New screen names added to `ClientsStackParamList`:
 | `NotificationPreferences` | `NotificationPreferencesScreen` | Per-kind channel toggles + quiet hours, off until the person picks them |
 | `ClientPayments` | `ClientPaymentsScreen` | `{ clientId, clientName? }`. A client's payments with refund, pause, resume and cancel (COACH-PAY-M-130). Registered unflagged; its only entry, Summary > Payments on `ClientDetail`, shows while the server flag `coach_payment_actions` is on. Draws its own Back. |
 | `ClientPlan` | `ClientPlanScreen` | `{ clientId, clientName, day?, workoutId?, programId? }`. One client's own days, week by week, to look at and change (PLAN-DAY-DOORS-M). Pushed from `ClientDetail` only: a day of the week strip, or Edit in "On {first}'s plan now". Not in `incomingLinks.ts`. |
+| `ClientFood` | `ClientFoodScreen` | `{ clientId, clientName, today? }`. What the client ate, one day a page, with the fasts among the meals (FAST-FOOD-M). Always over `ClientDetail`, so Back leads to the file and its tabs: pushed by the tab Logs and the Food card there, and opened with the file under it by Food in the peek sheet. `today` is the client's own day as the file knows it, for a server that names no zone. Draws its own Back. Not in `incomingLinks.ts`. |
 | `CallPage` | `CallPageScreen` | `{ clientId, clientName }`. One page before the weekly call: the coach's private notes and the numbers of the seven days before today (CALL-PAGE). Opened from `ClientDetail` (This week) and from `CoachSession` when the session is today or tomorrow, in either stack; only where `GET /coach/clients/:id/week` answers `call_page: true`. Not in `incomingLinks.ts`. |
 
 ### Unread count polling
