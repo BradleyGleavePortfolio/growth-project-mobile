@@ -76,7 +76,7 @@ describe('Skeleton primitive — source contracts', () => {
 // ─── The pulse, drawn ────────────────────────────────────────────────────────
 
 describe('Skeleton primitive — the pulse', () => {
-  const opacityOf = (el: { props: { style: unknown } }) => (StyleSheet.flatten(el.props.style as never) as { opacity?: number }).opacity;
+  const opacityOf = (el: { props: Record<string, unknown> }) => (StyleSheet.flatten(el.props.style as never) as { opacity?: number }).opacity;
   afterEach(() => jest.restoreAllMocks());
 
   // The empty white app on Android (src/ui/skeletons/pulse.ts): nothing may pulse without end through Reanimated.
