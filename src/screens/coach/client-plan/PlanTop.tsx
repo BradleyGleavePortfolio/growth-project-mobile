@@ -40,7 +40,7 @@ export function PlanTop({ name, first, week, data, place, failed, last, onBack, 
   const top = useScreenInsets().top;
   const light = { color: sc.textOnAccent };
   const muted = { color: sc.textOnMastheadMuted };
-  const bar = { backgroundColor: sc.surface.forestBand };
+  const bar = { backgroundColor: sc.surface.well };
   const strip = data ? stripOf(data) : null;
   const words = move && week ? moveTop(move.own, week, move.today) : data && place ? topOf(data, place, first) : null;
   const arrow = (way: 'back' | 'forward') => {

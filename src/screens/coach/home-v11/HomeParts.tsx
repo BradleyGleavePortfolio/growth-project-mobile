@@ -8,7 +8,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { colors as brand, forestPop, layout, radius, typography } from '../../../theme/tokens';
+import { colors as brand, forestPop, layout, lightTokens, radius, typography } from '../../../theme/tokens';
 import { FitText } from '../../../ui/text/FitText';
 import type { RingSpec } from './homeDay';
 
@@ -19,11 +19,11 @@ const STROKE = 5;
 
 /** Style A's values for this screen only (planning/MOCKUP3/HOME3/src/a.py on op161/ui2a-remake; m#863 G5 to G24). */
 export const styleA = {
-  deep2: '#26402F', // the small tiles on deep
+  deep2: forestPop.well, // the small tiles on deep
   onDeep: '#F4F7F2', // text and icons on deep
   figure: '#FFFFFF', // the big figure and the ring fractions
-  line: '#4A6553', // the outline on deep: Open alerts at zero, Try again
-  track: '#3A5443', // the ring and bar tracks
+  line: lightTokens.data.frameOnDark, // the outline on deep: Open alerts at zero, Try again
+  track: forestPop.well, // the ring and bar tracks
   card: '#FFFFFF', // the page cards and the open alerts row
   cardLine: '#DCE3DB', // the card edge and the line between rows
   ink: '#142019', // text on the open alerts row

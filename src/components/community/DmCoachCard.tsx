@@ -62,7 +62,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: fp.deep,
   },
   // .ctile: 48 pt, radius 12, #2C4A36 with a 1 pt #3A5C46 line inside, Cormorant 600 24, #E0EBE4.
-  tile: { width: 48, height: 48, borderRadius: 12, borderWidth: 1, borderColor: brand[500], backgroundColor: fp.forest, alignItems: 'center', justifyContent: 'center' },
+  tile: { width: 48, height: 48, borderRadius: 12, borderWidth: 1, borderColor: brand[500], backgroundColor: fp.well, alignItems: 'center', justifyContent: 'center' },
   // .ctile.ring: a 2 pt #A3C46A outline 2 pt off the tile (5 pt out from inside its 1 pt line, outer radius 16).
   ring: { position: 'absolute', top: -5, right: -5, bottom: -5, left: -5, borderRadius: 16, borderWidth: 2, borderColor: fp.leaf },
   letter: { fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 24, color: fp.sage },

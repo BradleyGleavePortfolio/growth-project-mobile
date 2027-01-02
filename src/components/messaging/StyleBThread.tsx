@@ -319,7 +319,7 @@ const s = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, paddingBottom: 10, gap: 4, backgroundColor: fp.deep },
   icon: { width: layout.touchMin, height: layout.touchMin, alignItems: 'center', justifyContent: 'center' },
   who: { flex: 1, minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  avatar: { width: 36, height: 36, borderRadius: 10, borderWidth: 1, borderColor: brand[500], backgroundColor: fp.forest, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 36, height: 36, borderRadius: 10, borderWidth: 1, borderColor: brand[500], backgroundColor: fp.well, alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontFamily: 'CormorantGaramond_600SemiBold', fontWeight: '600', fontSize: 21, lineHeight: 25, color: fp.gold },
   whoText: { flex: 1 },
   name: { fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 17, lineHeight: 21, color: fp.onDeep },

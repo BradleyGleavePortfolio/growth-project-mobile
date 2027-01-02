@@ -317,7 +317,7 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: radius.chip,
-    backgroundColor: sc.surface.forestBand,
+    backgroundColor: sc.surface.well,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 14,

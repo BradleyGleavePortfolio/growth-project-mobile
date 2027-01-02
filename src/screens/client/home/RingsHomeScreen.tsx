@@ -206,7 +206,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh, o
           <Text testID="home-date" style={[typography.eyebrow, styles.date, { color: sc.textOnMastheadMuted }]}>{homeDateLine(new Date())}</Text>
           {/* RENEWAL3 B1: the ended plan's "Renew now" banner (and its Day 0/1/7 pop-up) above the dials, as the GOAL draws it:
               14 pt under the date and about 14 pt over the rings (11 here plus the ring's own inset). */}
-          <RenewalHome style={[styles.renew, { backgroundColor: green === sc.surface.masthead ? sc.surface.forestBand : sc.surface.masthead }]} />
+          <RenewalHome style={[styles.renew, { backgroundColor: sc.surface.well }]} />
           <View style={styles.dials} testID="home-dials">
             {/* Behind the dial and only during that step, so the dial keeps its tap and Home its layout. */}
             {tourTargets ? (

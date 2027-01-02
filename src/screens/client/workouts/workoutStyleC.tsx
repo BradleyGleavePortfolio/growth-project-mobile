@@ -22,7 +22,7 @@ import { StyleCBackRow, StyleCMastheadView, StyleCMastText } from '../../../ui/l
  */
 export const mast = {
   ground: lightTokens.surface.masthead,
-  field: lightTokens.surface.forestBand,
+  field: lightTokens.surface.well,
   line: lightTokens.data.frameOnDark,
   chosen: lightTokens.data.leaf,
   ink: lightTokens.textOnAccent,

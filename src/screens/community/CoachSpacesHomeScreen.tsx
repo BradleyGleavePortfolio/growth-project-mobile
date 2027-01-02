@@ -314,7 +314,7 @@ export default function CoachSpacesHomeScreen(): React.ReactElement {
             containerStyle={s.room} style={s.nameRow} testID="coach-home-name">
             {failed ? null : (
               <View style={s.tile}>
-                <Monogram name={letter.length > 1 ? '' : letter} size={TILE} />
+                <Monogram name={letter.length > 1 ? '' : letter} size={TILE} well />
                 {/* Monogram draws one unit of a sign, half a flag. Such a sign stands over its tile until Monogram uses tileLetter. */}
                 {letter.length > 1 ? <Text style={s.sign} maxFontSizeMultiplier={1} accessibilityElementsHidden importantForAccessibility="no">{letter}</Text> : null}
               </View>
@@ -354,8 +354,8 @@ const s = StyleSheet.create({
   errorTile: { width: 64, height: 64, borderRadius: 16, backgroundColor: fp.sage, alignItems: 'center', justifyContent: 'center' },
   errorText: { ...typography.body, color: fp.ink, textAlign: 'center' },
   retry: { alignSelf: 'stretch' },
-  skName: { height: 22, width: '55%', flexShrink: 1, borderRadius: 8, backgroundColor: fp.forest },
-  skTrack: { height: 52, borderRadius: 12, backgroundColor: fp.forest },
+  skName: { height: 22, width: '55%', flexShrink: 1, borderRadius: 8, backgroundColor: fp.well },
+  skTrack: { height: 52, borderRadius: 12, backgroundColor: fp.well },
   skRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 46, paddingHorizontal: SIDE },
   skIcon: { width: 20, height: 20, borderRadius: 6, backgroundColor: fp.sage },
   skBar: { height: 14, borderRadius: 7, backgroundColor: fp.sage },

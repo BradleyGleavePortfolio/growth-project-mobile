@@ -85,7 +85,7 @@ export default function WeightTrendChartDark({
       borderBottomLeftRadius: radius.sheet, borderBottomRightRadius: radius.sheet }}>
       <Animated.View style={{ opacity }}>
         <TgpLineChart key={period} data={days} height={height} accessibilityLabel={label} xFormatter={date}
-          themeOverride={{ primary: sc.data.trend, textMuted: sc.textOnMastheadMuted, border: sc.surface.forestBand }}
+          themeOverride={{ primary: sc.data.trend, textMuted: sc.textOnMastheadMuted, border: sc.surface.well }}
           plot={{
             domain: weightDomain(days, period === '7D' && !overview ? 1 : 2, band, showGoal ? goal.value : undefined),
             tickStep: period === '7D' && !overview ? 1 : 2,
