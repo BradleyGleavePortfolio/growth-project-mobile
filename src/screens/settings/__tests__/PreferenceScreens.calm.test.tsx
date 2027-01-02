@@ -111,11 +111,11 @@ it.each([true, false])('keeps a saved client_bot=%s harmless without exposing or
     .toMatchObject({ client_bot: saved, coach_direct: false });
 });
 
-it('every mapped kind retains push, in-app and email actions; mute and back remain', async () => {
+it('every kind that is sent retains push, in-app and email actions; mute and back remain', async () => {
   const screen = await render(<ChannelScreen />);
   await screen.findByLabelText('Mute all notifications');
   expect(screen.getByTestId('quiet-hours-fixed')).toBeTruthy();
-  for (const [kind, label] of [['message', 'Direct messages'], ['milestone', 'Milestones'], ['check_in', 'Check-in reminders']] as const) {
+  for (const [kind, label] of [['message', 'Direct messages'], ['check_in', 'Check-in reminders']] as const) {
     for (const [channel, text] of [['push', 'Push'], ['in_app', 'In-app'], ['email', 'Email']] as const) {
       await fireEvent(screen.getByLabelText(`${label} via ${text}`), 'valueChange', false);
       await waitFor(() => expect(patchChannels).toHaveBeenLastCalledWith({ channels: { [kind]: { [channel]: false } } }));
@@ -124,6 +124,7 @@ it('every mapped kind retains push, in-app and email actions; mute and back rema
   }
   // SMALL-TRUTHS-M, 7: the app has no Build week. No other switch sends its saved answer (above: one kind each).
   expect(screen.queryByText(/build week/i)).toBeNull();
+  expect(screen.queryByText('Milestones')).toBeNull(); // the server sends no such notice
   await fireEvent(screen.getByLabelText('Mute all notifications'), 'valueChange', true);
   await waitFor(() => expect(patchChannels).toHaveBeenLastCalledWith({ muteAll: true }));
   await waitFor(() => expect(screen.getByLabelText('Direct messages via Push').props.disabled).toBe(true));
