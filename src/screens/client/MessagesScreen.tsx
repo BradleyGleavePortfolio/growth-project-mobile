@@ -62,13 +62,13 @@ import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { useChatFoot } from '../../navigation/chatTabBar';
 import { useNewestInView } from '../../ui/layout/keepInView';
 import { useReadOnScreen } from '../../hooks/useReadOnScreen';
+import { sessionGeneration } from '../../services/sessionFence';
 import { useToday } from '../../hooks/useToday';
 import { THREAD_PAGE, forNextStart, mergeById, newestFrom, olderAfter, withAnswer, withNewestPage } from '../../components/messaging/threadPage';
 import { useMessageOutbox, useOwnPhotos } from '../../hooks/useMessageOutbox';
 import { drainOutbox, isTransient, outboxOn, readOutbox, refusal, removeFromOutbox, sendingKey, sendPhotosViaOutbox, sendViaOutbox, settleOutbox, takeBackRefused, type OutboxEvent } from '../../services/messageOutbox';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
 import { nameOrNull, YOUR_COACH } from '../../utils/userName';
-import { sessionGeneration } from '../../services/sessionFence';
 
 interface Message {
   id: string;
