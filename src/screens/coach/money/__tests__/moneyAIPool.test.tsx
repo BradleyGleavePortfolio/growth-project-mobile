@@ -1,5 +1,5 @@
 /**
- * PK-2 (owner 2026-10-12): the AI pool on the Money page (bar + numbers) with "Buy more credits" right under it,
+ * PK-2 (owner 2026-10-12): the AI pool on the Money page (bar + numbers) with "Buy more AI credits" right under it,
  * two taps from Home. Real navigators, Home cards, Money card, Money page and budget query; network, Home checklist
  * and brief, and the purchase gate are stubbed. Unlisted routes answer 404 (each Money section fails on its own).
  */
@@ -139,8 +139,8 @@ beforeEach(() => {
 });
 afterEach(() => client?.clear());
 
-describe("PK-2 Money page: AI pool with Buy more credits", () => {
-  it("two taps from Home: Money card, then Buy more credits opens the credit packs", async () => {
+describe("PK-2 Money page: AI pool with Buy more AI credits", () => {
+  it("two taps from Home: Money card, then Buy more AI credits opens the credit packs", async () => {
     const r = await openMoneyFromHome();
     expect(mockGet).toHaveBeenCalledWith("/coach/ai/budget");
     expect(r.getByTestId("money-ai-pool-amount").props.children).toBe("$42 / $125");
@@ -188,7 +188,7 @@ describe("PK-2 Money page: AI pool with Buy more credits", () => {
     expect(mockHaptics.mediumImpact).not.toHaveBeenCalled();
   });
 
-  it("a sub-coach whose head coach handles money keeps the pool and Buy more credits under the notice", async () => {
+  it("a sub-coach whose head coach handles money keeps the pool and Buy more AI credits under the notice", async () => {
     routes["/v1/coach/money/summary"] = httpError(403, { kind: "sub_coach_billing_blocked", message: "blocked" });
     const r = await mountApp();
     await r.findByText("Home tab");

@@ -673,7 +673,7 @@ export const featureFlags = {
    * in the coach consultation and the "AI credits" row on "Your practice is
    * ready.". Head coaches only; sub-coaches never see them (TM-W). OFF by
    * default unconditionally (not `isDev`) and in every EAS profile. Turn it
-   * on only once the Money page shows the AI pool with "Buy more credits"
+   * on only once the Money page shows the AI pool with "Buy more AI credits"
    * (mobile #686), because the page says that is where they live.
    *
    * env: EXPO_PUBLIC_FF_COACH_AI_CREDITS
