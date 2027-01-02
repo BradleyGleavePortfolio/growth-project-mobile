@@ -277,7 +277,8 @@ export default function FeaturedCoachEditorScreen(): React.ReactElement {
   const toggle = (testID: string, label: string, value: boolean, onChange: (v: boolean) => void) => (
     <View style={styles.toggle}>
       <Text style={[styles.label, styles.flex, { color: sc.textPrimary }]}>{label}</Text>
-      <Switch value={value} onValueChange={onChange} testID={testID} accessibilityLabel={label} />
+      <Switch value={value} onValueChange={onChange} testID={testID} accessibilityLabel={label}
+        trackColor={{ false: sc.border, true: sc.accent }} thumbColor={sc.textOnAccent} ios_backgroundColor={sc.border} />
     </View>
   );
 

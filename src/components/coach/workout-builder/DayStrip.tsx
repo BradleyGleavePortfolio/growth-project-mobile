@@ -64,7 +64,7 @@ export function DayStrip({ place, planId, name, going, onDay }: DayStripProps) {
           const drawn = (
             <>
               <Text maxFontSizeMultiplier={GROWS} style={s.number}>{at + 1}</Text>
-              <View style={[s.disc, day.planId !== null && s.ring, open && s.open]}>
+              <View collapsable={false} style={[s.disc, day.planId !== null && s.ring, open && s.open]}>
                 {day.planId === null ? <View style={s.rest} /> : <Text maxFontSizeMultiplier={GROWS} style={s.letter}>{day.letter}</Text>}
               </View>
             </>

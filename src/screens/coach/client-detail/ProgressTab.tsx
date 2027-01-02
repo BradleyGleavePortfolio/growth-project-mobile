@@ -51,7 +51,7 @@ export function ProgressTab({
               <View key={log.id} style={[styles.weighIn, i > 0 && styles.weighInLine]}>
                 <View style={styles.weighInTop}>
                   <Text style={styles.weighInDay}>{formatDate(log.date, 'short')}</Text>
-                  <Text style={styles.logCalories}>{log.weight} {log.unit || 'lbs'}</Text>
+                  <Text style={styles.logCalories}>{log.weight} {log.unit === 'kg' ? 'kg' : 'lb'}</Text>
                 </View>
                 {log.notes ? <Text style={[styles.logMacros, { marginTop: 4 }]}>{log.notes}</Text> : null}
               </View>

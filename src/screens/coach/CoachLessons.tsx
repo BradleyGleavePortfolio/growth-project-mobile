@@ -17,6 +17,7 @@ import { layout, radius, typography } from '../../theme/tokens';
 import { Headline, Lede, PrimaryButton, QuietRow, Screen, ScreenTopBar, TextLink } from '../../ui';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { QuietError, QuietLoading, loadFailureMessage } from '../../ui/states/QuietStates';
+import { useSandSheet } from '../client/active-workout/useSandSheet';
 
 export interface CoachLesson {
   id: string;
@@ -88,6 +89,7 @@ export function LessonsSheet({ visible, onClose }: { visible: boolean; onClose: 
   const [problem, setProblem] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [savedId, setSavedId] = useState<string | null>(null);
+  const page = useSandSheet(visible); // Android: a dark clock first, this page is light and Programs is green
   const failed = (message: string) => {
     void HapticService.error();
     return message;
@@ -175,9 +177,12 @@ export function LessonsSheet({ visible, onClose }: { visible: boolean; onClose: 
   const edges = Platform.OS === 'ios' ? (['bottom'] as const) : (['top', 'bottom'] as const);
 
   const sheet = (body: React.ReactElement) => (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={back}>
-      {body}
-    </Modal>
+    <>
+      {page.clock}
+      <Modal visible={page.visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={back}>
+        {body}
+      </Modal>
+    </>
   );
 
   if (editing) {

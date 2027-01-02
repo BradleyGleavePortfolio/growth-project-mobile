@@ -51,7 +51,8 @@ function GreenPage() {
   return <Text>Home</Text>;
 }
 const app = (page: React.ReactElement) => render(<SafeAreaInsetsContext.Provider value={INSETS}>{page}<StatusBarBand /></SafeAreaInsetsContext.Provider>);
-const later = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
+/** Frame after frame, each one drawn at its end. */
+const later = async (ms: number) => { for (let t = 0; t < ms; t += 20) await act(async () => { await jest.advanceTimersByTimeAsync(20); }); };
 
 const real = Platform.OS;
 beforeEach(() => {
@@ -81,10 +82,13 @@ it.each([
 });
 
 it('a message is reported on a light page with a dark clock, and its title starts under the clock', async () => {
-  const view = await app(<><GreenPage /><ReportMessageSheet visible messagePreview="Hello" onSubmit={async () => undefined} onClose={() => undefined} /></>);
+  const chat = (visible: boolean) => <><GreenPage /><ReportMessageSheet visible={visible} messagePreview="Hello" onSubmit={async () => undefined} onClose={() => undefined} /></>;
+  await app(chat(false));
+  await later(200);
+  await screen.rerender(<SafeAreaInsetsContext.Provider value={INSETS}>{chat(true)}<StatusBarBand /></SafeAreaInsetsContext.Provider>);
   await later(200);
   expect(mockOpened).toEqual(['dark']);
-  expect(StyleSheet.flatten(view.getByTestId('report-message-page').props.style).paddingTop).toBe(INSETS.top);
+  expect(StyleSheet.flatten(screen.getByTestId('report-message-page').props.style).paddingTop).toBe(INSETS.top);
 });
 
 describe('every page sheet of the app', () => {

@@ -42,7 +42,7 @@ export function CalendarTabs<K extends string>({ tabs, value, onChange }: { tabs
             style={({ pressed }) => [mealStyles.tab, { minHeight }, short > 1 && { marginLeft: -short, paddingLeft: short }, pressed && mealStyles.pressed]}
             onPress={() => { if (!on) { void HapticService.selection(); onChange(key); } }}>
             <Text maxFontSizeMultiplier={cap} style={[on ? typography.bodyMd : typography.body, mealStyles.tabText, { color: on ? sc.textOnAccent : sc.textOnMastheadMuted }]}>{label}</Text>
-            <View style={[mealStyles.line, on && { backgroundColor: sc.data.leaf }]} />
+            <View collapsable={false} style={[mealStyles.line, on && { backgroundColor: sc.data.leaf }]} />
           </Pressable>
         );
       })}

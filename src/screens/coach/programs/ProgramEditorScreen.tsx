@@ -980,7 +980,8 @@ function DayStrip({ over, filled, open, onDay }: { over: boolean; filled: (day: 
       >
         {DAY_LABELS.map((label, day) => (
           <Pressable key={label} onPress={() => onDay(day)} style={styles.stripDay}>
-            <View style={[styles.disc, filled(day) && styles.ring, open === day && styles.chosen]}>
+            {/* collapsable off: on Android a rest day has no box until it is chosen, and then a square one (WeekStrip). */}
+            <View collapsable={false} style={[styles.disc, filled(day) && styles.ring, open === day && styles.chosen]}>
               <Text maxFontSizeMultiplier={STRIP_GROWS} style={[styles.mark, !filled(day) && open !== day && styles.markRest]}>{day + 1}</Text>
             </View>
           </Pressable>

@@ -86,7 +86,7 @@ export function ProgramsTabs({ value, onChange, onDark = false }: { value: Progr
             onPress={() => { if (!on) { void HapticService.selection(); onChange(key); } }}>
             <Text style={[on ? typography.bodyMd : typography.body, s.tabText,
               { color: onDark ? (on ? sc.textOnAccent : sc.textOnMastheadMuted) : on ? sc.textPrimary : sc.textMuted }]}>{label}</Text>
-            <View style={[s.line, on && { backgroundColor: onDark ? sc.data.leaf : sc.accent }]} />
+            <View collapsable={false} style={[s.line, on && { backgroundColor: onDark ? sc.data.leaf : sc.accent }]} />
           </Pressable>
         );
       })}

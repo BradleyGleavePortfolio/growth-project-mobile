@@ -59,7 +59,7 @@ export default function MilestoneCabinet({ isFoundingMember: _isFoundingMember }
     return (
       <StyleCGroup>
         <Text style={{ ...typography.body, color: colors.graphite, padding: 16 }}>
-          Keep training — milestones will appear here.
+          Keep training. Milestones will appear here.
         </Text>
       </StyleCGroup>
     );

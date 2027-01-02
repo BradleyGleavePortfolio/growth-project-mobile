@@ -56,10 +56,11 @@ export function WeekStrip({ day, today, logged, onDay }: { day: string; today: s
                 accessibilityLabel={`${formatDate(date)}${logged.has(date) ? ', food logged' : ''}`}
               >
                 <Text maxFontSizeMultiplier={CAP} style={[s.letter, { color: sc.textMuted }]}>{weekdayLetter(date)}</Text>
-                <View style={[s.circle, { width: circle, height: circle }, on && { backgroundColor: sc.accent }]}>
+                {/* collapsable off: Android makes an empty box only when its colour comes, and then without its round corners. */}
+                <View collapsable={false} style={[s.circle, { width: circle, height: circle }, on && { backgroundColor: sc.accent }]}>
                   <Text maxFontSizeMultiplier={CAP} style={[s.number, on ? [s.numberOn, { color: sc.textOnAccent }] : { color: sc.textPrimary }]}>{dayOfMonth(date)}</Text>
                 </View>
-                <View style={[s.dot, logged.has(date) && { backgroundColor: sc.accent }]} />
+                <View collapsable={false} style={[s.dot, logged.has(date) && { backgroundColor: sc.accent }]} />
               </Pressable>
             );
           })}
