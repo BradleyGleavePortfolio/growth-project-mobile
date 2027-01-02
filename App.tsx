@@ -249,19 +249,13 @@ function App() {
     return null;
   }
 
-  if (!ready || (showSplash && !isScreenshotMode())) {
-    // Screenshot mode bypasses the AppSplash animation so captures land on
-    // real content immediately rather than the bone splash card.
-    return (
-      <>
-        <AppSplash onFinish={() => setShowSplash(false)} />
-        <StatusBar style="dark" />
-      </>
-    );
-  }
-
+  // SPEED-13: the app starts under the opening mark, as soon as the phone's own steps are done, and the mark lies over it until it
+  // has faded. Before, the session, the saved pages and every request waited for the mark to go.
+  // Screenshot mode bypasses the AppSplash animation so captures land on
+  // real content immediately rather than the bone splash card.
   return (
-    <SafeAreaProvider>
+    <>
+    {ready ? <SafeAreaProvider>
       <ErrorBoundary>
       {/*
         PostHogProvider captures nothing on its own and has no project key
@@ -305,7 +299,9 @@ function App() {
           so it stacks on top via position:absolute + zIndex, without consuming
           layout space (no double safe-area inset). */}
       <StatusBarBand />
-    </SafeAreaProvider>
+    </SafeAreaProvider> : <StatusBar style="dark" />}
+    {!ready || (showSplash && !isScreenshotMode()) ? <AppSplash onFinish={() => setShowSplash(false)} /> : null}
+    </>
   );
 }
 

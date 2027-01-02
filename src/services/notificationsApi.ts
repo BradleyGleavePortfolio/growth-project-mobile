@@ -19,6 +19,7 @@
 
 import { NOTIFICATIONS_MOCK_ENABLED } from '../config/featureFlags';
 import api from './api';
+import { askedTogether } from './requestTurns';
 import { logger } from '../utils/logger';
 
 let _lastKnownUnreadCount = 0;
@@ -517,6 +518,8 @@ export async function fetchNotifications(
   };
 }
 
+const readUnreadCount = askedTogether(() => api.get<{ count: number }>('/notifications/unread-count'));
+
 /**
  * Returns the count of unread notifications. Lightweight — suitable for
  * badge polling on a 30-second interval.
@@ -524,7 +527,7 @@ export async function fetchNotifications(
 export async function fetchUnreadCount(): Promise<number> {
   if (!NOTIFICATIONS_MOCK_ENABLED) {
     try {
-      const res = await api.get<{ count: number }>('/notifications/unread-count');
+      const res = await readUnreadCount();
       _lastKnownUnreadCount = Number(res.data?.count ?? 0);
       return _lastKnownUnreadCount;
     } catch {
