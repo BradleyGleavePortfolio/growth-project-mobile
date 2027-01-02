@@ -38,7 +38,7 @@ import { QuietRow } from '../../../ui/rows/QuietRow';
 import { DayLetter, DayMark, SegmentedRing, type DayState } from '../../../ui/charts/StyleCMarks';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { addDays } from '../../../utils/date';
-import { noteForClient } from '../../../utils/coach/exerciseNote';
+import { isReadyNote, noteForClient } from '../../../utils/coach/exerciseNote';
 import { prettifyExerciseName } from '../../../utils/workout/buildActiveWorkout';
 import { clientLine, clientRoundsLine, clientStartedLine, clientTakenOutLine, restWords, type NameOf, type Words } from '../../../utils/workout/changeLine';
 import type { CoachChanges } from '../../../utils/workout/coachChanges';
@@ -198,7 +198,7 @@ export function TrainMasthead({ rows, today, state, own = [], children }: {
   }, [rows, today, own]);
   const light = { color: sc.textOnAccent };
   const muted = { color: sc.textOnMastheadMuted };
-  const bar = { backgroundColor: sc.surface.forestBand };
+  const bar = { backgroundColor: sc.surface.well };
   const line = doneLine(week);
   return (
     <View testID="train-masthead" style={[s.mast, { backgroundColor: sc.surface.masthead, paddingTop: insets.top + layout.statusBarGap }]}>
@@ -362,11 +362,15 @@ export function TrainDay({ workout: featured, rows, saved = [], reading, wait, p
   const { changes, changedSince } = plan;
   const by = coach(changes.by);
   // The day's note first; before the coach writes one, the first coach note in its rows (plan C1 section 8). None while the
-  // exercises are not the newest: it may speak of those.
+  // exercises are not the newest: it may speak of those. A note of a ready program is nobody's letter: when the coach wrote none,
+  // the first one stands in the row of its exercise (CLIENT-MENDS-M).
   const dayNote = workout.client_note?.trim();
-  const noted = plan.exercises.find((e) => noteForClient(e.notes));
+  const mark = (e?: AssignmentExercise) => (e ? changes.marks.get(e.order) : undefined);
+  const notes = coachless || changedSince ? [] : plan.exercises.filter((e) => noteForClient(e.notes));
+  const noted = notes.find((e) => !isReadyNote(e.notes) || mark(e)?.added || mark(e)?.was?.notes !== undefined);
   const note = coachless || changedSince ? undefined : dayNote || noteForClient(noted?.notes);
-  const edited = noted && changes.marks.get(noted.order);
+  const ready = note ? undefined : notes[0];
+  const edited = mark(noted);
   const writer = dayNote ? changes.noteBy : edited?.added || edited?.was?.notes !== undefined ? changes.by : workout.assigned_by_coach_id;
   const takenOut = clientTakenOutLine(changes.removed, by, known, plan.exercises.map((e) => e.exercise_external_id));
   const minutes = plan.durationMinutes ? ` · ${c.minutes(plan.durationMinutes)}` : '';
@@ -409,8 +413,9 @@ export function TrainDay({ workout: featured, rows, saved = [], reading, wait, p
       {blocksOf(plan.exercises).map((b) => {
         const changed = blockChange(b, changes, by, known);
         const reason = b.rows.map((r) => changes.marks.get(r.order)?.reason).find(Boolean);
+        const noted = !!ready && b.rows.includes(ready);
         return (
-          <View key={b.letter} style={[s.block, { borderTopColor: sc.border }]} accessible testID={`train-block-${b.letter}`}>
+          <View key={b.letter} style={[s.block, noted && s.noted, { borderTopColor: sc.border }]} accessible testID={`train-block-${b.letter}`}>
             <View style={[s.letter, { borderColor: sc.data.moss }]}>
               <Text maxFontSizeMultiplier={1.15} style={[typography.h3, ink]}>{b.letter}</Text>
             </View>
@@ -424,6 +429,7 @@ export function TrainDay({ workout: featured, rows, saved = [], reading, wait, p
                   {changed.shown}
                 </Text>
               ) : null}
+              {noted ? <Text style={[typography.bodySmall, ink, s.rowNote]}>{noteForClient(ready?.notes)}</Text> : null}
               {reason ? <Text style={[typography.h3, italic && s.italic, ink, s.reason]} testID={`train-block-${b.letter}-reason`}>{reason}</Text> : null}
             </View>
           </View>
@@ -464,6 +470,8 @@ const s = StyleSheet.create({
   changed: { borderLeftWidth: 3, borderTopRightRadius: radius.card, borderBottomRightRadius: radius.card, paddingVertical: 10, paddingHorizontal: 14 },
   mark: { fontFamily: 'Inter_600SemiBold', marginTop: 2 },
   reason: { marginTop: 6 },
+  rowNote: { marginTop: 4 },
+  noted: { alignItems: 'flex-start' }, // the letter stays beside the name, not beside the note
   block: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: layout.rowMinHeight, paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth },
   letter: { width: 32, height: 32, borderRadius: radius.control, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   overSkel: { width: '30%', marginBottom: 8 },

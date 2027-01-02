@@ -113,10 +113,10 @@ it.each([false, true])('Your hours: the forest top right under the bar, then whi
   const title = view.getByRole('header', { name: 'Your hours' });
   expect(styleOf(title)).toMatchObject({ fontFamily: 'CormorantGaramond_400Regular', fontSize: 40, color: '#FBF7F0' });
   // No clock inset (47 here) is added a second time: the bar above has it.
-  expect(styleOf(title.parent)).toMatchObject({ backgroundColor: '#1C3023', paddingTop: 4, borderBottomLeftRadius: 24, borderBottomRightRadius: 24 });
+  expect(styleOf(title.parent)).toMatchObject({ backgroundColor: '#2C4A36', paddingTop: 4, borderBottomLeftRadius: 24, borderBottomRightRadius: 24 });
   const page = view.getByTestId('coach-hours');
   expect(StyleSheet.flatten(page.props.contentContainerStyle)).toMatchObject({ paddingHorizontal: 24 });
-  expect(styleOf(view.getByTestId('coach-hours-pull', { includeHiddenElements: true }))).toMatchObject({ position: 'absolute', top: -1000, height: 1000, left: 0, right: 0, backgroundColor: '#1C3023' });
+  expect(styleOf(view.getByTestId('coach-hours-pull', { includeHiddenElements: true }))).toMatchObject({ position: 'absolute', top: -1000, height: 1000, left: 0, right: 0, backgroundColor: '#2C4A36' });
   expect(styleOf(view.getByTestId('coach-hours-rows'))).toMatchObject({ backgroundColor: '#FFFDF8', borderRadius: 16, marginHorizontal: 0, marginTop: 24 });
   const rules = ['Minimum notice', 'Book up to', 'Break after each session', 'Break before', 'Most sessions in a day', 'Clients can move or cancel'];
   const labels = [...rules, 'Appointment types', 'Time off'];

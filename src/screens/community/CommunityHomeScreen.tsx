@@ -214,7 +214,7 @@ export default function CommunityHomeScreen(): React.ReactElement {
             </>
           ) : (
             <>
-              {ready ? <Monogram name={tree.name} size={TILE} /> : null}
+              {ready ? <Monogram name={tree.name} size={TILE} well /> : null}
               <CommunityName beside={(ready ? TILE + GAP : 0) + (search ? TILE + GAP : 0)}>{ready ? tree.name : 'Community'}</CommunityName>
             </>
           )}
@@ -249,7 +249,7 @@ const s = StyleSheet.create({
   masthead: { backgroundColor: fp.deep, paddingHorizontal: SIDE, paddingBottom: 14, gap: 12 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: GAP, minHeight: layout.touchMin },
   name: { fontFamily: 'CormorantGaramond_400Regular', fontSize: 28, lineHeight: 36, color: fp.onDeep, flex: 1 },
-  search: { width: TILE, height: TILE, borderRadius: 12, backgroundColor: fp.forest, alignItems: 'center', justifyContent: 'center' },
+  search: { width: TILE, height: TILE, borderRadius: 12, backgroundColor: fp.well, alignItems: 'center', justifyContent: 'center' },
   body: { flex: 1 },
   list: { paddingBottom: 24 },
   safety: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 46, paddingHorizontal: SIDE, paddingVertical: 8 },
@@ -260,10 +260,10 @@ const s = StyleSheet.create({
   errorTile: { width: 64, height: 64, borderRadius: 16, backgroundColor: fp.sage, alignItems: 'center', justifyContent: 'center' },
   errorText: { ...typography.body, color: fp.ink, textAlign: 'center' },
   retry: { alignSelf: 'stretch' },
-  skTile: { width: TILE, height: TILE, borderRadius: 12, backgroundColor: fp.forest },
+  skTile: { width: TILE, height: TILE, borderRadius: 12, backgroundColor: fp.well },
   skRoom: { flex: 1 },
-  skName: { height: 22, width: '70%', borderRadius: 8, backgroundColor: fp.forest },
-  skTrack: { height: 52, borderRadius: 12, backgroundColor: fp.forest },
+  skName: { height: 22, width: '70%', borderRadius: 8, backgroundColor: fp.well },
+  skTrack: { height: 52, borderRadius: 12, backgroundColor: fp.well },
   skRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 46, paddingHorizontal: SIDE },
   skIcon: { width: 20, height: 20, borderRadius: 6, backgroundColor: fp.sage },
   skBar: { height: 14, borderRadius: 7, backgroundColor: fp.sage },

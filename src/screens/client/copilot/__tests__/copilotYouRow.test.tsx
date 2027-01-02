@@ -38,7 +38,7 @@ test('Your path is the leaf-tint new row with the forest icon tile; the next row
   const s = await render(<MoreScreen />);
   const flat = (el: { props: { style?: unknown } }) => StyleSheet.flatten(el.props.style as never) as Record<string, unknown>;
   expect(flat(s.getByLabelText('Your path'))).toMatchObject({ backgroundColor: '#EEF4E0', minHeight: 62, paddingVertical: 11, paddingHorizontal: 16, borderRadius: 16 });
-  expect(flat(s.getByTestId('more-row-new-icon'))).toMatchObject({ width: 36, height: 36, borderRadius: 12, backgroundColor: '#1C3023' });
+  expect(flat(s.getByTestId('more-row-new-icon'))).toMatchObject({ width: 36, height: 36, borderRadius: 12, backgroundColor: '#2C4A36' });
   expect(flat(s.getByText('Your path'))).toMatchObject({ fontSize: 16, fontWeight: '500' });
   expect(flat(s.getByText('Ask why your plan is set the way it is'))).toMatchObject({ fontSize: 13.5, color: '#5A5A56' });
   expect(s.getAllByTestId('more-row-new-icon')).toHaveLength(1);

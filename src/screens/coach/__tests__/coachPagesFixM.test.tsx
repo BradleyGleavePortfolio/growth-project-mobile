@@ -617,7 +617,7 @@ describe("Workout editor (WE_A)", () => {
     const bar = await view.findByTestId("ai-prompt-bar");
     const s = flat(bar.props.style);
     expect([s.borderWidth, s.backgroundColor, s.borderRadius, s.minHeight]).toEqual([undefined, neutral[0], 25, 50]);
-    expect(flat(view.getByTestId("roman-strip").props.style).backgroundColor).toBe(lightTokens.surface.forestBand);
+    expect(flat(view.getByTestId("roman-strip").props.style).backgroundColor).toBe(lightTokens.surface.well);
     const words = view.getByText("Ask Roman to build this workout");
     expect(hostAncestors(words)).toContain(bar);
     expect(flat(words.props.style).color).toBe(forestPop.n700);

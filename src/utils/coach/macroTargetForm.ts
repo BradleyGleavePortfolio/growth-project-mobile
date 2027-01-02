@@ -26,6 +26,12 @@ export const MACRO_TARGET_NOTE_MAX = 500;
 
 const FIELDS: NumberField[] = ['calories', 'protein', 'carbs', 'fat'];
 
+/**
+ * The server's own notes under the first target (backend onboarding.service.ts, targetNote). They are true of those numbers
+ * alone, so they do not go along with new ones.
+ */
+const FIRST_NOTE = /^Set from the first answers\.( (Kept at a safe minimum|Held to keep the weight steady|No cut under 18)\.)?$/;
+
 /** Prefill from the live target so a change starts from today's numbers. */
 export function draftFromTarget(target: Pick<MacroTarget, 'calories_kcal' | 'protein_g' | 'carbs_g' | 'fats_g' | 'notes'> | null | undefined): MacroTargetDraft {
   if (!target) return { calories: '', protein: '', carbs: '', fat: '', notes: '' };
@@ -34,7 +40,7 @@ export function draftFromTarget(target: Pick<MacroTarget, 'calories_kcal' | 'pro
     protein: String(target.protein_g),
     carbs: String(target.carbs_g),
     fat: String(target.fats_g),
-    notes: target.notes ?? '',
+    notes: FIRST_NOTE.test(target.notes?.trim() ?? '') ? '' : target.notes ?? '',
   };
 }
 

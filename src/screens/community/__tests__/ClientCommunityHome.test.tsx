@@ -739,7 +739,7 @@ describe('the space list (client_5_drawer)', () => {
     expect(within(list).getAllByRole('button').map((b) => b.props.accessibilityLabel)[0]).toBe('Home');
     await waitFor(() => expect(within(list).getByText("Sam's community")).toBeTruthy());
     const open1 = css(view, `space-row-${SP.all}`);
-    expect(open1).toMatchObject({ backgroundColor: fp.forest, paddingLeft: 16, minHeight: 46 });
+    expect(open1).toMatchObject({ backgroundColor: fp.well, paddingLeft: 16, minHeight: 46 });
     expect(view.queryByTestId('space-row-all-messages')).toBeNull(); // the drawing has no such row here
     fireEvent.changeText(view.getByTestId('space-list-jump'), 'every');
     await waitFor(() => expect(view.queryByTestId('space-list-home')).toBeNull()); // while words are typed only what they find

@@ -179,13 +179,13 @@ describe('CoachLtvDashboard', () => {
     it('paints the RPCM card deep forest with readable text, and leaves the LTV card on cream', async () => {
       await renderDashboard(makeApiGet({ ...MOCK_METRICS, is_new_rpcm_record: true }));
       await waitFor(() => expect(screen.getByTestId('ltv-hero-rpcm')).toBeTruthy());
-      expect(flat('ltv-hero-rpcm').backgroundColor).toBe(brand[800]);
+      expect(flat('ltv-hero-rpcm').backgroundColor).toBe(brand[600]);
       expect(textColor('Rev / client / mo')).toBe(brand[100]);
       expect(textColor('$208')).toBe(lightTokens.textOnAccent);
       expect(textColor('MRR: $2,500')).toBe(brand[100]);
       expect(flat('ltv-hero-ltv').backgroundColor).toBe(colors.cream);
       expect(textColor('Avg client LTV')).toBe('#2C2C2C');
-      for (const c of [brand[100], lightTokens.textOnAccent]) expect(ratio(c, brand[800])).toBeGreaterThanOrEqual(4.5);
+      for (const c of [brand[100], lightTokens.textOnAccent]) expect(ratio(c, brand[600])).toBeGreaterThanOrEqual(4.5);
     });
 
     it('draws RECORD in deep forest on gold, and every gold stop keeps 4.5:1', async () => {

@@ -7,7 +7,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { DayLetter, DayMark, SegmentedRing, type SegmentState } from '../../../ui/charts/StyleCMarks';
 import { HapticService } from '../../../ui/haptics/haptics.service';
-import { brand, layout, radius, spacing, typography, withAlpha } from '../../../theme/tokens';
+import { layout, radius, spacing, typography, withAlpha } from '../../../theme/tokens';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { Masthead, mealStyles } from '../meals/mealUi';
 import { drawn } from './CalendarTimeline';
@@ -66,7 +66,7 @@ export function CalendarDays({ days, chosen, onDay }: { days: CalendarDay[]; cho
         const letter = 'SMTWTFS'[date.getDay()];
         return (
           <Pressable key={date.getDate()} accessibilityRole="button" accessibilityLabel={label} accessibilityState={chosen ? { selected: on } : undefined} testID={`calendar-day-${date.getDay()}`}
-            onPress={() => { void HapticService.selection(); onDay(date); }} style={({ pressed }) => [styles.day, on && { backgroundColor: brand[500] }, pressed && mealStyles.pressed]}>
+            onPress={() => { void HapticService.selection(); onDay(date); }} style={({ pressed }) => [styles.day, on && { backgroundColor: sc.surface.well }, pressed && mealStyles.pressed]}>
             <View {...drawn} style={styles.mark}>
               {on ? <Text maxFontSizeMultiplier={GROWTH} style={[typography.caption, light, state === 'missed' && styles.struck]}>{letter}</Text> : <DayLetter onDark letter={letter} state={state} />}
               <View>

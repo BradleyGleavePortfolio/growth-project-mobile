@@ -134,7 +134,7 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
   skelHead: { gap: 14, marginTop: 10 },
   bars: { flexDirection: 'row', gap: 6, marginTop: 18 },
   barCol: { flex: 1, alignItems: 'center', gap: 6 },
-  bar: { alignSelf: 'stretch', flexDirection: 'row', height: 8, borderRadius: radius.chip, backgroundColor: sc.surface.forestBand, overflow: 'hidden' },
+  bar: { alignSelf: 'stretch', flexDirection: 'row', height: 8, borderRadius: radius.chip, backgroundColor: sc.surface.well, overflow: 'hidden' },
   barNow: { borderWidth: 1, borderColor: sc.textOnAccent },
   barFill: { backgroundColor: sc.data.leaf },
   barN: { ...typography.caption, letterSpacing: 0, color: sc.textOnMastheadMuted, fontVariant: ['tabular-nums'] },

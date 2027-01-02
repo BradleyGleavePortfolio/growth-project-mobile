@@ -3,6 +3,7 @@
  * - Your workouts (ClientWorkoutViewerScreen): main's cards for this week and the two after (WINDOW-1: this Monday to
  *   the Sunday two weeks after, Monday first, the phone's own today; a row whose day cannot be read stays listed),
  *   "Full program" under the title; with a week (a Monday) as its route parameter, that one week's workouts.
+ *   CLIENT-MENDS-M: under Completed stand all finished ones, also older than this week, newest first and without exercises.
  * - Your weeks (YourWeeksScreen, C2_history as the owner picked it): this week's card, Coming up (later weeks, soonest
  *   first), Earlier (past weeks, newest first), each week row opening Your workouts for its Monday, and the key.
  * One week rule for both (TrainToday.tsx trainWeek over thisWeek.ts workoutWeek). The drawn numbers are round 2's,
@@ -159,23 +160,23 @@ describe('A. Your workouts lists this week and the two after (WINDOW-1)', () => 
     await view.unmount();
     mockToday = '2026-11-02';
     view = await mount(list());
-    expect(listed(view)).toEqual([]);
+    expect(listed(view)).toEqual(['Before the change']); // finished, so it stays listed
   });
 });
 
 // ── B. Inside the window the list is main's ──────────────────────────────────────────────────────────────────
 describe("B. inside the window the list is main's", () => {
-  it('"To complete" then "Completed", in main\'s order (day order), each card main\'s', async () => {
+  it('"To complete" in day order, each card main\'s, then "Completed", every finished one, newest first, as a row', async () => {
     const view = await mount(list());
     const seen = texts(view.toJSON());
     expect(seen.indexOf('To complete')).toBeGreaterThan(-1);
     expect(seen.indexOf('To complete')).toBeLessThan(seen.indexOf('Completed'));
-    expect(listed(view)).toEqual(['Mobility', 'Full body A', 'Lower body', 'Next week', 'Upper body']);
-    for (const name of ['Mobility', 'Full body A', 'Lower body', 'Next week', 'Upper body']) {
+    expect(listed(view)).toEqual(['Mobility', 'Full body A', 'Lower body', 'Next week', 'Upper body', 'Push day', 'Legs']);
+    for (const name of listed(view)) {
       const card = within(view.getByRole('button', { name: `Open workout ${name}` }));
       expect(card.getByText(name)).toBeTruthy();
       expect(card.getByText(LINE)).toBeTruthy();
-      expect(card.getByText(LIFT)).toBeTruthy();
+      expect(card.queryAllByText(LIFT)).toHaveLength(['Upper body', 'Push day', 'Legs'].includes(name) ? 0 : 1);
     }
     expect(within(view.getByRole('button', { name: 'Open workout Next week' })).getByText(dateLine('2026-11-24'))).toBeTruthy();
     expect(within(view.getByRole('button', { name: 'Open workout Upper body' })).getByText('Completed RPE 7')).toBeTruthy();
@@ -218,7 +219,7 @@ describe('C. "Full program" under the title', () => {
     expect(view.getByRole('button', { name: 'Full program' })).toBeTruthy();
     const line = view.getByText(OUT_LINE);
     expect(flat(line).color).toBe(sc.textMuted);
-    expect(listed(view)).toEqual([]);
+    expect(listed(view)).toEqual(['Legs']);
     expect(view.queryByText('To complete')).toBeNull();
   });
 
@@ -269,7 +270,7 @@ describe('E. Your workouts for one week (the week row\'s page)', () => {
   it.each([['a Wednesday', '2026-11-18'], ['not a date', 'soon'], ['not a real day', '2026-02-30'], ['empty', '']])(
     'a value that is not a Monday date (%s): the default window', async (_n, week) => {
       const view = await mount(list(week));
-      expect(listed(view)).toEqual(['Mobility', 'Full body A', 'Lower body', 'Next week', 'Upper body']);
+      expect(listed(view)).toEqual(['Mobility', 'Full body A', 'Lower body', 'Next week', 'Upper body', 'Push day', 'Legs']);
       expect(view.getByText('Train')).toBeTruthy();
       expect(view.getByText('Full program')).toBeTruthy();
     });
@@ -428,9 +429,9 @@ describe('F. reach (class): every row kind GET /assignments/me returns', () => {
     a('earlier open', '2026-11-10'), a('earlier done', '2026-11-03', 'done'), a('earlier skipped', '2026-10-28', 'skipped'),
     a('no day', 'some day'), a('same day A', '2026-11-20'), a('same day B', '2026-11-20'),
   ];
-  const PLACE: Record<string, 'list+card' | 'list+coming' | 'coming' | 'earlier' | 'list'> = {
+  const PLACE: Record<string, 'list+card' | 'list+coming' | 'coming' | 'earlier' | 'list+earlier' | 'list'> = {
     'this open': 'list+card', 'this done': 'list+card', 'this skipped': 'list+card', 'next week': 'list+coming',
-    'two out': 'list+coming', 'three out': 'coming', 'far out': 'coming', 'earlier open': 'earlier', 'earlier done': 'earlier',
+    'two out': 'list+coming', 'three out': 'coming', 'far out': 'coming', 'earlier open': 'earlier', 'earlier done': 'list+earlier',
     'earlier skipped': 'earlier', 'no day': 'list', 'same day A': 'list+card', 'same day B': 'list+card',
   };
   const MONDAY: Record<string, string> = {
@@ -488,7 +489,7 @@ describe('F. reach (class): every row kind GET /assignments/me returns', () => {
     expect(onCard).toBe(place === 'list+card' ? 1 : 0);
     const monday = MONDAY[id];
     if (place.endsWith('coming')) expect(weeks.getByTestId(`coming-${monday}`)).toBeTruthy();
-    if (place === 'earlier') expect(weeks.getByTestId(`earlier-${monday}`)).toBeTruthy();
+    if (place.endsWith('earlier')) expect(weeks.getByTestId(`earlier-${monday}`)).toBeTruthy();
     await weeks.unmount();
     if (monday) {
       const page = await mount(list(monday));
@@ -538,7 +539,7 @@ describe.each(DEVICES)('the drawn numbers at $name', (device) => {
     const st = flat(row);
     expect(st.minHeight).toBe(layout.rowMinHeight);
     expect(st.borderTopWidth).toBe(1);
-    expect(st.borderTopColor).toBe(sc.surface.forestBand);
+    expect(st.borderTopColor).toBe(sc.surface.well);
     const hidden = { includeHiddenElements: true };
     const mark = flat(view.getByTestId('week-mark-planned', hidden));
     expect([mark.width, mark.height, mark.borderColor]).toEqual([22, 22, sc.data.plannedOnDark]);

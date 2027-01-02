@@ -18,7 +18,7 @@ export function CoachMasthead({ user }: { user: NamedPerson | null }) {
     <StyleCYouMasthead title="Settings">
       <View testID="settings-header" style={s.who}>
         {initials ? (
-          <View style={[s.round, { backgroundColor: sc.surface.forestBand }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <View style={[s.round, { backgroundColor: sc.surface.well }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             <Text maxFontSizeMultiplier={1.3} style={[typography.h3, { color: sc.textOnAccent }]}>{initials}</Text>
           </View>
         ) : null}

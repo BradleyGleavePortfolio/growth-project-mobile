@@ -509,10 +509,10 @@ describe('plan ended: RENEWAL3 Style A values, one class (FX5-859, LO B2/B3, LS 
   it('draws P1, P1-0, K1/K2 and K3 in Style A tones and sizes, and leaves the wins and reach-outs sheet as main has it', async () => {
     // P1 (r2b.py `.wbrow`, `.stk`; r3.py:69-71): the tile ground, 10 top and bottom, on-deep title, 30 discs with a 2 ring outside
     const v = await renderHome();
-    expect(pick(v.getByTestId('home-plan-ended'), ['backgroundColor', 'paddingVertical'])).toEqual(['#26402F', 10]);
+    expect(pick(v.getByTestId('home-plan-ended'), ['backgroundColor', 'paddingVertical'])).toEqual(['#1C3023', 10]);
     expect(st(v.getByText('Plan ended last 7 days, 5')).color).toBe('#F4F7F2');
     const discs = ['MO', 'DP', 'SO'].map((t) => v.getByText(t, { includeHiddenElements: true }).parent as unknown as { props: { style?: unknown } });
-    expect(pick(discs[0], ['width', 'borderWidth', 'borderColor', 'margin', 'backgroundColor'])).toEqual([34, 2, '#26402F', -2, forestPop.leaf]); // 34 - 2 x 2 = a 30 disc
+    expect(pick(discs[0], ['width', 'borderWidth', 'borderColor', 'margin', 'backgroundColor'])).toEqual([34, 2, '#1C3023', -2, forestPop.leaf]); // 34 - 2 x 2 = a 30 disc
     expect(discs.slice(1).map((d) => st(d).marginLeft)).toEqual([-8, -8]); // each 6 over the one before
     // K1/K2 (r2a.py `.pgcard`, `.nm`, `.la`, `.btn`, `.btn.out`; r2b.py:58 `.h1`): flat cards, ink names, graphite lines (owner #168-13)
     await press(v, 'home-plan-ended');
@@ -529,7 +529,7 @@ describe('plan ended: RENEWAL3 Style A values, one class (FX5-859, LO B2/B3, LS 
     expect([st(v.getByTestId('home-draft-ask')).minHeight, pick(v.getByText('Ask Roman'), [...semi, 'color'])]).toEqual([48, ['Inter_600SemiBold', 15, 20, '#FFFFFF']]);
     expect([st(v.getByTestId('home-draft-close')).minHeight, pick(v.getByText('Not now'), semi)]).toEqual([44, ['Inter_600SemiBold', 15, 20]]);
     expect([pick(v.getByTestId('home-draft-actions'), ['gap', 'marginTop']), st(v.getByTestId('home-draft-head')).marginBottom]).toEqual([[6, 0], 16]);
-    expect([st(v.getByTestId('home-draft-grab')).backgroundColor, st(v.getByTestId('home-draft-about')).backgroundColor, st(v.getByText('Ask Roman to write to Maya?')).color]).toEqual(['#4A6553', '#26402F', '#FFFFFF']);
+    expect([st(v.getByTestId('home-draft-grab')).backgroundColor, st(v.getByTestId('home-draft-about')).backgroundColor, st(v.getByText('Ask Roman to write to Maya?')).color]).toEqual(['#7FA38A', '#1C3023', '#FFFFFF']);
     expect(Array.from(new Set(within(v.getByTestId('home-draft-about-line')).getAllByText(/./).map((t) => st(t).color)))).toEqual(['#F4F7F2']);
     // K3b (r2a.py:108 `.draft`, `.dtx`; r2b.py:176): the box's 1 #DCE3DB edge, 12/14/6, right under the head; the buttons 16 below it
     await act(async () => { fireEvent.press(v.getByTestId('home-draft-ask')); });

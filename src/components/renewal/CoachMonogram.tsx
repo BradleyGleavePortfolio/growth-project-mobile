@@ -8,7 +8,7 @@ import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, Text, View }
 import { Ionicons } from '@expo/vector-icons';
 import HapticPressable from '../HapticPressable';
 import { PACKAGE_PAYMENT_COPY } from '../../lib/packagePayment';
-import { forestPop as fp, motion, radius, typography } from '../../theme/tokens';
+import { forestPop as fp, lightTokens, motion, radius, typography } from '../../theme/tokens';
 import { HapticService } from '../../ui/haptics/haptics.service';
 
 /**
@@ -17,7 +17,7 @@ import { HapticService } from '../../ui/haptics/haptics.service';
  * light (owner: "use a nice dark grey like #2c2c2c"), colors.graphite once m#875 merges. leafInk is the banner's label on
  * leaf (r3.py .rbn .lbtn).
  */
-export const renewalTone = { quiet: '#26402F', quietLine: '#4A6553', white: '#FFFFFF', graphite: '#2C2C2C', mute: '#4F5D54', leafInk: '#142019' } as const;
+export const renewalTone = { quiet: fp.well, quietLine: lightTokens.data.frameOnDark, white: '#FFFFFF', graphite: '#2C2C2C', mute: '#4F5D54', leafInk: '#142019' } as const;
 
 /**
  * The coach's monogram: initials in Cormorant on a quiet fill, a deep gap, then the gold ring outside (r2b.py .cm: 64

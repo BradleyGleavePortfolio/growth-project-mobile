@@ -130,7 +130,7 @@ describe.each(DEVICES)('live workout at $name', (device) => {
     expect(flat(finish).minHeight).toBe(layout.buttonHeight);
     // Nothing logged yet, so no ticked set marks. FR-917R2 (C1 v2 logger, owner B4): besides Finish, the
     // only forest fills are the active block's letter and the next set's "As planned".
-    const fills = forestFills(view.container as unknown as Node).filter((n) => n.props.testID !== 'live-progress-fill');
+    const fills = forestFills(view.container as unknown as Node).filter((n) => !['live-progress-fill', 'workout-bar', 'workout-inset'].includes(String(n.props.testID)));
     expect(fills.map((n) => n.props.testID)).toEqual(['exercise-letter-0', 'set-done-0-0', 'finish-workout']);
   });
 

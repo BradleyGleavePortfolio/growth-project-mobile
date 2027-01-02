@@ -76,7 +76,8 @@ function expectQuietTree(json: unknown) {
     const node = n as { props?: { style?: unknown }; children?: unknown };
     const s = StyleSheet.flatten(node.props?.style as StyleProp<Flat>) as Flat | undefined;
     if (s?.borderRadius != null) radii.push(s.borderRadius as number);
-    if (typeof s?.backgroundColor === 'string') fills.push(s.backgroundColor);
+    // The top of the page has the green of a button; a box has rounded corners.
+    if (typeof s?.backgroundColor === 'string' && !(s.backgroundColor === lightTokens.surface.masthead && s.borderRadius == null)) fills.push(s.backgroundColor);
     walk(node.children);
   };
   walk(json);
