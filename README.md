@@ -240,6 +240,20 @@ The release identifier is built in `src/services/sentry.ts` as
 `<version>+<buildNumber|versionCode>` so a TestFlight build, an App
 Store build, and a Google Play track build never collide.
 
+### Android: a fault that ends the engine
+
+`modules/engine-restart` is a small Android module of this app. When a native
+fault, or a JavaScript error nothing catches, ends React Native's engine in a
+store build, it reports the fault to Sentry (tag `engine_restart`) and starts
+the app again on its first page. Without it the person stays on an empty page
+and nothing is reported. A second fault within a minute is left to Android as
+a crash. For the first ten seconds after the first page `expo-updates` answers
+faults itself. Expo finds the module by autolinking, so it is not named in
+`app.json`, and the iOS fingerprint does not know it. After an update of
+React Native, Expo or `expo-updates`, run
+`npx jest plugins/__tests__/engineRestart.test.js`: it holds what the module
+needs from them.
+
 ### Setting up SENTRY_AUTH_TOKEN
 
 Generate a token at sentry.io → User Settings → Auth Tokens with the
