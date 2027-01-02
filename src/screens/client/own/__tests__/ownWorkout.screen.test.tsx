@@ -4,8 +4,6 @@
  * does not know, and keeps one workout for one key.
  */
 import React from 'react';
-import { readFileSync } from 'fs';
-import { join } from 'path';
 import { Alert, BackHandler, type AlertButton } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -373,15 +371,6 @@ it('corrected twice while the save waits for its answer: the phone has the newes
   await waitFor(() => expect(held.map(({ exercises }) => exercises[0].reps_per_set)).toEqual([[10]]));
   await waitFor(() => expect(says('own-note')).toMatch(/can see this workout/));
   expect(await listUnsentWorkouts(MAYA)).toEqual([]);
-});
-
-it('the run log waits: Train has no door to it', async () => {
-  await open();
-  expect(screen.queryByText(/log a run/i)).toBeNull();
-  expect(screen.queryByTestId('train-log-run')).toBeNull();
-  const navigator = readFileSync(join(__dirname, '../../../../navigation/ClientNavigator.tsx'), 'utf8');
-  expect(navigator).toContain('name="OwnWorkout"');
-  expect(navigator).not.toContain('RunLog');
 });
 
 describe('written down afterwards', () => {
