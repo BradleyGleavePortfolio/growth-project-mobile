@@ -19,7 +19,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Navigation from '@react-navigation/native';
 import { CormorantGaramond_400Regular_Italic, useFonts } from '@expo-google-fonts/cormorant-garamond';
-import api, { logApi } from '../../services/api';
+import api from '../../services/api';
 import { mealTemplatesApi } from '../../api/mealTemplatesApi';
 import { useMyWorkoutAssignments } from '../../hooks/useWorkoutBuilder';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -47,6 +47,7 @@ import { buildTimeline, clockOf, dayLeft, mealOfClock, minutesOf, type TimelineI
 import { useMealPhotos } from '../../utils/log/mealPhotoLinks';
 import type { PlanLink } from '../../utils/log/planLink';
 import { hasParts } from '../../utils/log/mealFoods';
+import { readDays } from '../../utils/log/dayLog';
 import { countsInDay } from '../../utils/log/queuedDay';
 import { useOneList } from '../../screens/client/grocery/oneList';
 import { changeNote, firstName, mealDoor, updatedSlotIds } from '../../screens/client/mealplan/planMeal';
@@ -200,10 +201,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
       const kept = dates.flatMap((d) => days.get(d) ?? []);
       return kept.length >= dates.length - 1 || buildUsualDay(kept, []).slots.length > 0 ? kept : undefined;
     },
-    queryFn: async (): Promise<PastDay[]> => {
-      const read = await Promise.allSettled(dates.map((d) => logApi.getDaily(d)));
-      return read.flatMap((r, i) => (r.status === 'fulfilled' ? [{ date: dates[i], entries: r.value.data?.entries ?? [] }] : held().get(dates[i]) ?? []));
-    },
+    queryFn: async (): Promise<PastDay[]> => (await readDays(dates)).flatMap((day, i) => day ?? held().get(dates[i]) ?? []),
   });
   // Each food carries the plan or usual meal it was logged for (FOODLINK), so the day is rebuilt from the server's log.
   // A food the server refused ticks off no meal and counts in nothing; it shows with the extras, marked.

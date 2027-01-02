@@ -54,8 +54,10 @@ beforeEach(() => {
   mockGet.mockResolvedValue({ data: { items: [], nextCursor: null } });
   const waiting: Array<{ date: string; ok: (v: unknown) => void; no: (e: Error) => void }> = [];
   mockDaily.mockImplementation((date: string) => new Promise((ok, no) => { waiting.push({ date, ok, no }); }));
-  answer = (read) => act(async () => { waiting.forEach((w) => w.ok({ data: { entries: read(w.date) } })); });
-  fail = () => act(async () => { waiting.forEach((w) => w.no(new Error('Network Error'))); });
+  // The first day is asked for alone, then the six before it.
+  const each = async (say: (w: (typeof waiting)[number]) => void) => { for (const _ of [1, 2]) await act(async () => { waiting.splice(0).forEach(say); }); };
+  answer = (read) => each((w) => w.ok({ data: { entries: read(w.date) } }));
+  fail = () => each((w) => w.no(new Error('Network Error')));
 });
 
 it('shows today while the week is on its way: the meals logged, Add, the water and the day can be used', async () => {

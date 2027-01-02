@@ -855,8 +855,9 @@ export const logApi = {
     const config = queuedSendConfig(data.client_uuid ? { headers: { 'Idempotency-Key': data.client_uuid } } : undefined);
     return withTutorialSignal(config ? api.post('/log/food', data, config) : api.post('/log/food', data), 'meal_logged');
   },
-  getDaily: (date: string) =>
-    api.get(`/log/daily?date=${date}`),
+  // FOOD-DAYS: with `days` a server that knows it also sends the days before `date`, in `before`; an older one sends the day alone.
+  getDaily: (date: string, days?: number) =>
+    api.get(`/log/daily?date=${date}${days ? `&days=${days}` : ''}`),
   updateEntry: (id: string, data: Record<string, unknown>) =>
     api.put(`/log/food/${id}`, data),
   deleteEntry: (id: string) =>

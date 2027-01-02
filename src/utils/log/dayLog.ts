@@ -5,6 +5,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { logApi } from '../../services/api';
 import { entryOfFoodLog, foodLogFromDailyEntry, type DailyLogEntry } from './dailyEntry';
+import type { PastDay } from './foodDay';
 import { withAnsweredFoods, type AnsweredFood } from './queuedDay';
 
 /** One step per food the server took or gave back: a count and not a clock (a save and a read can fall in one millisecond). */
@@ -37,6 +38,18 @@ export const dayLogQuery = (date: string) => ({
   queryFn: ({ client }: { client: QueryClient }) => readDayLog(date, client),
   structuralSharing: false,
 });
+
+/**
+ * FOOD-DAYS: these days, each the one before the last, as the server has them; null for one that could not be read. One question when
+ * the server answers it whole (`before`); else the first answer is that day alone, and the others are asked one by one.
+ */
+export async function readDays(dates: string[]): Promise<Array<PastDay | null>> {
+  const ask = (date: string, days?: number) => logApi.getDaily(date, days).then(({ data }) => data ?? {}, () => null);
+  const first = await ask(dates[0], dates.length);
+  const before: PastDay[] | null = Array.isArray(first?.before) ? first.before : null;
+  const others = before ? dates.slice(1).map((date) => before.find((d) => d.date === date) ?? null) : await Promise.all(dates.slice(1).map((date) => ask(date)));
+  return [first, ...others].map((day, i) => day && { date: dates[i], entries: day.entries ?? [] });
+}
 
 type DayLog = { entries?: DailyLogEntry[] } & Record<string, unknown>;
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
