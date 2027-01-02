@@ -19,6 +19,7 @@ import type {
 } from '../../../../api/wearablesSamplesApi';
 import { metricMeta, toneTokens, type BucketTone } from '../wearablesTheme';
 import { relativeTime } from '../relativeTime';
+import { dayTotals } from '../seriesSummary';
 import RevolutGlowChart, {
   type GlowChartPoint,
 } from '../charts/RevolutGlowChart';
@@ -49,12 +50,14 @@ export default function FitnessTrendCard({
   const [selected, setSelected] = useState<number | null>(null);
 
   const chartData = useMemo<GlowChartPoint[]>(() => {
+    // Sums are of the phone's days, as in ActivityBars above.
+    if (meta.summary === 'sum') return dayTotals(series).map(({ date, total }) => ({ value: total, label: date.toISOString() }));
     const source =
       series?.buckets && series.buckets.length > 0
         ? series.buckets.map((b) => ({ value: b.agg, label: b.bucket_start }))
         : (series?.samples ?? []).map((s) => ({ value: s.value, label: s.start_at }));
     return source;
-  }, [series]);
+  }, [series, meta]);
 
   const unit = series?.unit ?? '';
 

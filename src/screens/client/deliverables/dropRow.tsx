@@ -41,6 +41,7 @@ import type {
   ScheduledDropAssetType,
   ScheduledDropView,
 } from '../../../api/clientPaymentsApi';
+import { calendarDaysBetween } from '../../../utils/date';
 import { openPurchasedMedia } from './openPurchasedMedia';
 
 // ─── Asset-type display tables ──────────────────────────────────────────────
@@ -108,7 +109,7 @@ export function formatUnlockAt(iso: string | null): string {
     return rtf ? `Unlocks ${rtf.format(hrs, 'hour')}` : `Unlocks in ${Math.max(1, hrs)}h`;
   }
   if (absMs < 7 * 24 * 60 * 60_000) {
-    const days = Math.round(diffMs / (24 * 60 * 60_000));
+    const days = calendarDaysBetween(new Date(now), new Date(ts)); // a day's piece opens at 0:00: in the evening, that of the day after tomorrow is near
     return rtf ? `Unlocks ${rtf.format(days, 'day')}` : `Unlocks in ${Math.max(1, days)}d`;
   }
   const d = new Date(ts);
