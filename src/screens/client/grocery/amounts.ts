@@ -17,7 +17,7 @@
  *
  * SHOP-V1-M: on the one list the server has read each food and taken the client's portion of it. There a sum is what one buys
  * (toBuy): added first, rounded up once. Packs, pieces, ounces and grams to whole ones, pounds and cups to a quarter, spoons to a
- * half; under a tablespoon, or a pinch, the name stands alone.
+ * half; under a tablespoon, or a pinch, the name stands alone. Grams are bought in pounds from 1 lb on.
  */
 import { BY_THE_PIECE, groupOf, nameKey } from './shopGroups';
 
@@ -196,7 +196,9 @@ function measureWords(amounts: Amount[], buying: boolean): string[] {
   for (const { q, unit } of amounts) { const [kind, size] = MEASURES.get(unit) ?? ['g', 0]; sum[kind] += q * size; }
   const heavy = sum.oz && sum.g ? [`about ${side(weight(Math.ceil(sum.oz + sum.g / GRAMS_IN_OZ - 0.05), false))}`]
     : sum.oz && buying ? [amounts.some(({ unit }) => unit === 'lb') ? `${fraction(up(sum.oz / 16, 1 / 4))} lb` : `${up(sum.oz, 1)} oz`]
-    : sum.oz ? weight(sum.oz, amounts.every(({ unit }) => unit !== 'oz')) : sum.g ? [metric(buying ? up(sum.g, 1) : sum.g, 'g', 'kg')] : [];
+    : sum.oz ? weight(sum.oz, amounts.every(({ unit }) => unit !== 'oz'))
+    : buying && sum.g >= GRAMS_IN_OZ * 16 ? [`${fraction(up(sum.g / GRAMS_IN_OZ / 16, 1 / 4))} lb`]
+    : sum.g ? [metric(buying ? up(sum.g, 1) : sum.g, 'g', 'kg')] : [];
   return [...heavy, ...(buying ? volumeToBuy(sum.tsp, amounts.some(({ unit }) => unit === 'cup')) : volume(sum.tsp)), ...(sum.ml ? [metric(buying ? up(sum.ml, 1) : sum.ml, 'ml', 'l')] : [])];
 }
 
