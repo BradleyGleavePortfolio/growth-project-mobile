@@ -59,11 +59,12 @@ const open = async () => {
 /** The app comes back to the front. */
 const back = async () => { await act(async () => { mockOpen.forEach((go) => go()); }); await settle(); };
 const tap = async (now: () => { haveIt: () => void }) => { await act(async () => { now().haveIt(); }); await settle(); };
-/** A new start of the app forgets what the last one had in memory. */
-const later = () => { jest.setSystemTime(Date.now() + 24 * 3_600_000); };
+let day = Date.parse('2027-01-04T09:00:00Z');
+/** The next day, so that the hour for which an answered server is left alone is over. */
+const later = () => { day += 24 * 3_600_000; jest.setSystemTime(day); };
 
 beforeEach(async () => {
-  jest.useFakeTimers({ now: new Date('2027-01-04T09:00:00Z') });
+  jest.useFakeTimers();
   secure.clear();
   await AsyncStorage.clear();
   later();
@@ -199,6 +200,8 @@ it('a question that turns to yes later: the server asks anew, the phone does not
   await tap(now);
   expect(posts).toHaveLength(1);
   server.days['sub-client-a'] = null; // the server takes the OK away with a new yes
+  await open();
+  await back();
   later();
   await open();
   await back();
@@ -207,7 +210,10 @@ it('a question that turns to yes later: the server asks anew, the phone does not
   await act(async () => { await signIn('client-a'); });
   const again = await open();
   expect(again().waits).toBe(true);
+  server.signal = false;
   await tap(again);
+  server.signal = true;
+  await back();
   expect(posts).toHaveLength(2);
   expect(server.days['sub-client-a']).toEqual(expect.any(String));
 });
