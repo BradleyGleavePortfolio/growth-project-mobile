@@ -263,7 +263,10 @@ describe('the prep guide\'s Add all', () => {
     const sent = [...lib('chicken-fajitas').foods, ...lib('mini-meatloaves').foods].filter((f) => !['water', 'ice cubes', 'cooking spray'].includes(f));
     const foods = new Set(sent.map(nameKey)).size;
     expect(foods).toBeLessThan(sent.length);
+    // The guide of today's server: an onion counted and an onion in cups are two rows, and the question counts one food.
+    jest.mocked(prepGuideApi.getWeeklyGuide).mockImplementation(() => call(() => ({ ...guide, aggregated_ingredients: sent.map((name) => ({ name, quantity: 1, unit: 'cup', recipe_ids: [] })) })));
     await addAll(await open(PrepGuideScreen), foods);
+    expect(Alert.alert).toHaveBeenLastCalledWith('Add to Grocery List?', `Add ${foods} ingredients from these recipes to your grocery list?`, expect.anything());
     expect(new Set(server.map((r) => r.source_recipe_id))).toEqual(new Set(['chicken-fajitas', 'mini-meatloaves']));
     expect(server).toHaveLength(sent.length);
     const list = await open();
