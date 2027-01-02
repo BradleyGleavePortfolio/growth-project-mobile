@@ -296,7 +296,7 @@ function appKindFor(kind: string): NotificationKind {
   return 'system';
 }
 
-function defaultTitleFor(kind: string): string {
+function defaultTitleFor(kind: string, payload: Record<string, unknown>): string {
   if (kind === 'workout_assigned') return 'New workout';
   if (kind.startsWith('booking_reminder')) return 'Session reminder';
   if (kind.startsWith('booking_')) return 'Calendar update';
@@ -304,7 +304,12 @@ function defaultTitleFor(kind: string): string {
   if (kind === 'drip_released') return 'New content';
   if (kind === 'trial_ending') return 'Your free trial';
   if (kind === 'dunning_blocker') return 'Payment';
-  if (kind === 'coach_new_purchase') return 'New purchase';
+  if (kind === 'coach_new_purchase') {
+    // FREE-PACKAGE: nothing was bought. Only the server knows it (a free trial or a package paid outside the app is $0
+    // too, and no free package), so a row without its mark stays a purchase.
+    if (payload.is_free !== true) return 'New purchase';
+    return payload.is_new_client === true ? 'New client' : 'Free package';
+  }
   return 'Update';
 }
 
@@ -401,7 +406,7 @@ export function normalizeNotification(raw: unknown): AppNotification | null {
       ? r.title
       : typeof payload.title === 'string' && payload.title.trim()
         ? payload.title
-        : blockerHeadline ?? defaultTitleFor(rawKind);
+        : blockerHeadline ?? defaultTitleFor(rawKind, payload);
   const body = typeof r.body === 'string' ? r.body : '';
   const read = readOf(r);
   const createdAt = createdAtOf(r);
