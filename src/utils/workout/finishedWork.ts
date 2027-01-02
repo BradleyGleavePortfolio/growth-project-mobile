@@ -42,16 +42,21 @@ export function finishedWork(a: ClientWorkoutAssignmentWithPlan, plan: readonly 
   const finish = listOf((a.completion_payload as Fields | null | undefined)?.exercises).map(finishedPart).filter((p) => p.name);
   const saves = listOf(history).filter((w) => listOf(w.exercises).some((e) => e.plan_assignment_id === a.id));
   const told = new Map<Part, Part>(); // what the finish says of a saved exercise
-  const saved = saves.flatMap((w) => listOf(w.exercises)).map((e): Part => {
-    const name = text(e.exercise_name);
-    const own = e.plan_assignment_id === a.id ? whole(e.plan_order) : undefined;
-    const same = finish.find((p) => (own !== undefined && p.own !== undefined ? own === p.own : exerciseNameKey(name) === exerciseNameKey(p.name)));
-    const part = {
-      name, own, at: own ?? same?.at, asked: whole(e.asked_sets) ?? same?.asked, timed: e.asked_unit === 'seconds', said: text(e.notes),
-      weights: numbers(e.weight_per_set), reps: numbers(e.reps_per_set),
-    };
-    if (same) told.set(part, same);
-    return part;
+  const saved = saves.flatMap((w) => {
+    const its = listOf(w.exercises).map((e) => ({ e, name: text(e.exercise_name), own: e.plan_assignment_id === a.id ? whole(e.plan_order) : undefined }));
+    // An exercise done twice is in the finish twice, so each of those is taken once: by its row first, then by its name, those without a row before.
+    const byOwn = its.map(({ own }) => finish.find((p) => own !== undefined && p.own === own));
+    const left = finish.filter((p) => !byOwn.includes(p)).sort((x, y) => Number(x.own !== undefined) - Number(y.own !== undefined));
+    return its.map(({ e, name, own }, i): Part => {
+      const at = byOwn[i] ? -1 : left.findIndex((p) => (own === undefined || p.own === undefined) && exerciseNameKey(name) === exerciseNameKey(p.name));
+      const same = byOwn[i] ?? (at < 0 ? undefined : left.splice(at, 1)[0]);
+      const part = {
+        name, own, at: own ?? same?.at, asked: whole(e.asked_sets) ?? same?.asked, timed: e.asked_unit === 'seconds', said: text(e.notes),
+        weights: numbers(e.weight_per_set), reps: numbers(e.reps_per_set),
+      };
+      if (same) told.set(part, same);
+      return part;
+    });
   });
   const known = new Set(told.values());
   const parts = [...saved, ...finish.filter((p) => !known.has(p))];
