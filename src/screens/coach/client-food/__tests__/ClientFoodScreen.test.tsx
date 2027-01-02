@@ -145,6 +145,27 @@ it('several fasts each stand at their own place; a day with a fast and no meal h
   expect(order('Thursday', 'December 31', 'Fasted 16.0 hr', 'Breakfast', 'No meals logged in the last 7 days.')).toEqual(['Thursday', 'December 31', 'Fasted 16.0 hr', 'Thursday']);
 });
 
+it('a day without food and without a fast says "No food logged"; a fast card alone, a read that is still out and a first read that failed do not', async () => {
+  const words = () => order('No food logged', 'Fasted 13.8 hr', 'Loading meals\u2026');
+  for (const [data, line] of [[{ meals: breakfast(D1), fasts: [] }, 'No food logged'], [{ meals: [] }, 'No food logged'], [{ meals: [], fasts: [night] }, 'Fasted 13.8 hr']] as const) {
+    answer(data);
+    await open();
+    expect(words()).toEqual([line]);
+    await screen.unmount();
+    cache.clear();
+  }
+  get.mockImplementation(() => new Promise(() => undefined));
+  await open();
+  expect(words()).toEqual(['Loading meals\u2026']);
+  await screen.unmount();
+  cache.clear();
+  get.mockRejectedValue(new Error('Network Error'));
+  await open();
+  await wait(100);
+  expect(screen.getByText(/could not be loaded/)).toBeTruthy();
+  expect(words()).toEqual([]);
+});
+
 it('a meal saved on another day has no time; the day then stands in the order of its meals', async () => {
   const late = ate(D2, 'lunch', '2027-01-03T09:00:00.000Z', 'Soup', '1 cup (240g)', 120); // 1:00 AM on January 3
   answer({ meals: [snack(), dinner(), late, ...breakfast()], fasts: [] });
