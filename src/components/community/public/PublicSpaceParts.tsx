@@ -18,6 +18,9 @@ const REGULAR = 'Inter_400Regular';
 const MEDIUM = 'Inter_500Medium';
 const SEMIBOLD = 'Inter_600SemiBold';
 
+/** "1 member", "9 members". */
+export const membersLine = (n: number): string => `${n} ${n === 1 ? 'member' : 'members'}`;
+
 /** The space header (S1_F01): Close, the globe and the name, the member count. Loading and the error pages: Close only. */
 export function PublicSpaceHeader({ space, onClose }: { space?: PublicSpacePreview['space']; onClose: () => void }): React.ReactElement {
   const insets = useSafeAreaInsets();
@@ -33,7 +36,7 @@ export function PublicSpaceHeader({ space, onClose }: { space?: PublicSpacePrevi
             <Ionicons name="globe-outline" size={20} color={forestPop.leaf} />
             <Text style={styles.title} numberOfLines={1}>{space.name}</Text>
           </View>
-          <Text style={styles.count}>{`${space.member_count} members`}</Text>
+          <Text style={styles.count}>{membersLine(space.member_count)}</Text>
         </View>
       ) : null}
     </View>
