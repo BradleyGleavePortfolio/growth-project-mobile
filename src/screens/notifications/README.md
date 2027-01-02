@@ -77,12 +77,12 @@ idle
 
 #### Controls
 
-The list's masthead stays in every state (loading and failed too); below it, white grouped cards under small-caps overlines, one line per channel with its switch, and 44 pt controls preserve mute-all and every mapped category/channel switch. Quiet hours remain read-only. Check-in descriptions do not invent a coach-set goal or a midday schedule.
+The list's masthead stays in every state (loading and failed too); below it, white grouped cards under small-caps overlines, one line per channel with its switch, and 44 pt controls preserve mute-all and every mapped category/channel switch. Check-in descriptions do not invent a coach-set goal or a midday schedule.
 
 | Control | What it does |
 | --- | --- |
 | Mute all | Turns off all push, in-app and email notifications, session reminders included (the backend `muted` gate blocks every channel). The channel switches wait while it is on. |
-| Quiet hours | Read-only (B-NOTIF-6): 9:00 PM to 8:00 AM in the user's own zone, the window the backend applies to everyone (OR-113-5). Overnight notifications wait until 8:00 AM; a reminder for a session starting within the hour still comes through. Nothing is sent for it. |
+| Quiet hours | QUIET-PICK (owner #DYN-E121): off for everybody until a client or a coach switches them on; then From and To, each picked in the phone's own picker under its row (`ui/pickers/PhonePicker.tsx`). Messages and the in-app list are not touched; only the phone's alert waits until they end, on the person's own clock (the server decides what still rings: a session within the hour, a critical safety alert). On and every new time send `quiet_hours_enabled`, `quiet_hours_start` and `quiet_hours_end` together, off sends the first alone. A time is saved when the wheels rest, are closed or the page is left; the same time twice is not sent and the card says so. A failed save is said right under the card. A server whose row has no `quiet_hours_enabled` still keeps 9:00 PM to 8:00 AM for everybody: the card then states that, read-only, and sends nothing. What they do is `useQuietHours.ts`, how they look is `QuietHoursCard` in the screen. Test: `__tests__/quietHours.test.tsx`. |
 | Per-kind × per-channel | The kinds with a backend switch (`KIND_PREFS_PREFIX`: messages, check-in reminders) × 3 channels. Check-in reminders are `nudge_missed_checkin_*`, the same as the switch on Settings (no sender reads `missed_checkin_*`). Build week and milestones have columns too and no row: the app has no Build week yet and the server sends no milestone notice (SMALL-TRUTHS-M). Each has a 1-sentence description. One save at a time: the switches wait while a save is in flight (B-341-1). A failed save puts the switch back and says what happened by status, with a reference and the support address for a server failure, and shows the server's row when the change may have reached it (B-341-2, `notificationPreferenceErrors.ts`). |
 | Plan renewal offers | STORE-B2 (App Store 4.5.4), FR-B2 B1: the yes to the Day 1 and Day 7 plan renewal offers, last under Notification types. Every client route here (You > Notifications, Settings > Notification preferences, Preferences, the notification center's settings) reaches it. Clients only, while the entitlement read carries `renewal`, and only when `GET /notifications/preferences` returns `plan_renewal_offers_opt_in_at` (an older server keeps it hidden). It starts at the server's answer and is never on before the server says so; if that read fails, the whole screen shows the failed-load state and Try again reads both again. If the entitlement read itself failed (an offline launch), the screen reads it again when it opens and on every Try again (`screens/settings/usePlanRenewalGate.ts`, LO-908R2 B1); while it still fails, "Your plan renewal offers setting could not load. Check your connection, then try again." and a Try again sit where the row would be (owner 185-W1, 908-W1B-M). On writes `plan_renewal_offers: true`, off `false`, nothing else. Same one-save fence and failure words as the other switches, said under the row. Mute all does not lock it, so the yes can always be taken back. Words and parsing: `screens/settings/planRenewalOffers.ts`. Test: `__tests__/NotificationPreferencesScreen.planRenewalOffers.test.tsx`. |
 
@@ -96,7 +96,7 @@ The list's masthead stays in every state (loading and failed too); below it, whi
 | `PATCH /notifications/:id/read` | MOCKED | Mark a single notification read |
 | `PATCH /notifications/read-all` | MOCKED | Mark all notifications read |
 | `GET /notifications/preferences` | LIVE | Flat columns (`muted`, `<prefix>_push/_inapp/_email`), mapped by `preferencesFromBackend` |
-| `PATCH /notifications/preferences` | LIVE | Only the changed columns (`preferencesToBackend`); never quiet hours |
+| `PATCH /notifications/preferences` | LIVE | Only the changed columns (`preferencesToBackend`) |
 | `PUT /notifications/timezone` | LIVE | Device zone (`source: 'device'`) on sign-in and foreground (`timezoneSync.ts`); falls back to the preferences PATCH on a backend without the route |
 | `GET /notifications/unread-count` | MOCKED | Lightweight badge count polling |
 
@@ -182,7 +182,7 @@ No additional env vars are required while mocked. When live, the standard `EXPO_
 - Add swipe-to-delete on individual rows (backend needs a `DELETE /notifications/:id` endpoint).
 - Notification grouping by kind (collapsible sections) once the list grows beyond 50 items.
 - Rich push payloads (image, action buttons) — requires Expo Notifications v3 + backend change.
-- Per-schedule quiet hours (different windows per day of week).
+- Quiet hours by day of the week.
 
 ## Push tap routing (launch)
 
