@@ -9,7 +9,7 @@ import type { ClientProfile } from '../../types';
 import { bucketDateLocal } from '../date';
 import { weekHeadline, workoutsLine, type WorkoutWeek } from '../../screens/coach/client-detail/thisWeek';
 import { dayWord } from './clientLookup';
-import { rosterReviewBadge, type RosterClient } from './clientRoster';
+import { joinedDay, rosterReviewBadge, type RosterClient } from './clientRoster';
 import { resolveCoachTargets } from './foodReview';
 
 type Row = Record<string, unknown>;
@@ -32,7 +32,7 @@ function localDay(v: unknown, timestamp: boolean): string | null {
 
 /** "Active, joined Aug 14" (the mockup's plan type is on no coach route, so it is left out); archived reads "Archived". */
 export function peekJoinedLine(c: RosterClient): string {
-  const day = c.status === 'archived' ? null : localDay(c.createdAt, false);
+  const day = c.status === 'archived' ? null : joinedDay(c);
   if (!day) return c.status === 'archived' ? 'Archived' : 'Active';
   const [, m, d] = day.split('-').map(Number);
   return `Active, joined ${MONTHS[m - 1]} ${d}`;
