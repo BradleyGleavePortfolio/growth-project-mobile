@@ -165,7 +165,7 @@ describe('case 1: flag on, both lists answered', () => {
     try {
       expect(await view.findByText('Roman has 8 drafts ready')).toBeTruthy();
       const card = within(view.getByTestId('inbox-roman-drafts'));
-      expect(['2 Workouts', '1 Meal plan', '3 Nudges', '2 Workout changes'].map((t) => !!card.queryByText(t))).toEqual([true, true, true, true]);
+      expect(['2 Workouts', '1 Meal plan', '3 Nudges', '2 Suggested changes'].map((t) => !!card.queryByText(t))).toEqual([true, true, true, true]);
       expect(cardButton(view)).toBe("Approve Roman's drafts, 8");
     } finally {
       await view.unmount();
@@ -175,8 +175,8 @@ describe('case 1: flag on, both lists answered', () => {
 
 describe('case 2: flag on, only plan changes wait', () => {
   it.each([
-    [PLAN, 'Roman has 2 drafts ready', '2 Workout changes'],
-    [PLAN.slice(0, 1), 'Roman has 1 draft ready', '1 Workout change'],
+    [PLAN, 'Roman has 2 drafts ready', '2 Suggested changes'],
+    [PLAN.slice(0, 1), 'Roman has 1 draft ready', '1 Suggested change'],
   ] as [unknown[], string, string][])('the card shows them (%#)', async (rows, title, chip) => {
     mockListPending.mockImplementation(() => listed([]));
     mockPath.mockImplementation(() => answer(rows));
@@ -199,7 +199,7 @@ describe('case 3: flag off', () => {
     try {
       expect(await view.findByText('Roman has 6 drafts ready')).toBeTruthy();
       expect(['2 Workouts', '1 Meal plan', '3 Nudges'].map((t) => !!view.queryByText(t))).toEqual([true, true, true]);
-      expect(view.queryByText(/Workout change/)).toBeNull();
+      expect(view.queryByText(/Suggested change/)).toBeNull();
       expect(mockPath).not.toHaveBeenCalled();
     } finally {
       await view.unmount();
@@ -213,7 +213,7 @@ describe('case 3: flag off', () => {
     const view = await render(wrap(<RomanDraftsHero />));
     try {
       expect(view.getByText('Roman has 6 drafts ready')).toBeTruthy();
-      expect(view.queryByText(/Workout change/)).toBeNull();
+      expect(view.queryByText(/Suggested change/)).toBeNull();
       expect(mockPath).not.toHaveBeenCalled();
     } finally {
       await view.unmount();
@@ -234,7 +234,7 @@ describe('case 4 (Branch point 1, OPERATOR RULINGS 15:1x): a read with no answer
       await waitFor(() => expect(homeLine(view)).toBe(`${n}|${state}|${Array.isArray(path) ? path.length : 0}`));
       await waitFor(() => expect(counts(view)).toEqual({ home: n, card: n, screen: null }));
       expect(cardButton(view)).toBe(`Approve Roman's drafts, ${n}`);
-      if (n === 6) expect(view.queryByText(/Workout change/)).toBeNull();
+      if (n === 6) expect(view.queryByText(/Suggested change/)).toBeNull();
     } finally {
       await view.unmount();
     }
@@ -256,7 +256,7 @@ describe('case 5: Copilot failed after a good answer', () => {
       await waitFor(() => expect(qc.getQueryState(PATH_DRAFTS_KEY)?.status).toBe('error'));
       await waitFor(() => expect(homeLine(view)).toBe('8|error|2'));
       expect(counts(view)).toEqual({ home: 8, card: 8, screen: null });
-      expect(view.getByText('2 Workout changes')).toBeTruthy();
+      expect(view.getByText('2 Suggested changes')).toBeTruthy();
     } finally {
       await view.unmount();
     }
@@ -344,7 +344,7 @@ describe('case 9: a block', () => {
       await act(async () => { blockPlaced('c4', { displayName: 'Dee Fox', role: 'client' }); });
       expect(counts(view)).toEqual({ home: 7, card: 7, screen: 7 });
       expect(within(view.getByTestId('inbox-roman-drafts')).getByText('2 Nudges')).toBeTruthy();
-      expect(within(view.getByTestId('inbox-roman-drafts')).getByText('2 Workout changes')).toBeTruthy();
+      expect(within(view.getByTestId('inbox-roman-drafts')).getByText('2 Suggested changes')).toBeTruthy();
       expect(mockListPending.mock.calls.length).toBe(reads);
     } finally {
       await view.unmount();

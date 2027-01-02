@@ -47,7 +47,7 @@ jest.mock('../../../hooks/usePendingAiDrafts', () => ({
 
 import PendingAiDraftsScreen from '../PendingAiDraftsScreen';
 
-it('keeps the expanding draft summary and kind tiles inside the draft scroller', async () => {
+it('keeps the draft summary inside the draft scroller', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = await render(
     <QueryClientProvider client={client}><PendingAiDraftsScreen /></QueryClientProvider>,
@@ -55,7 +55,6 @@ it('keeps the expanding draft summary and kind tiles inside the draft scroller',
   try {
     const scroller = within(view.getByTestId('pending-ai-drafts-list'));
     expect(scroller.getByText('3 drafts to review')).toBeTruthy();
-    expect(scroller.getByTestId('pending-ai-drafts-kinds')).toBeTruthy();
   } finally {
     view.unmount();
     client.clear();

@@ -15,7 +15,8 @@ import RomanAvatar from '../../../components/roman/RomanAvatar';
 import AiRefusalNotice from '../../../components/ai/AiRefusalNotice';
 import { aiRefusalOf, type AiRefusal } from '../../../lib/ai/aiRefusal';
 import { copilotApi, copilotErrorOf, type DecideBody, type PathChangeDraft } from '../../../api/copilotApi';
-import { ChangeTiles } from '../../client/copilot/ChangeTiles';
+import { ChangeTiles, useChangeStacks } from '../../client/copilot/ChangeTiles';
+import { answerEnded } from '../useDraftAnswers';
 import { COPILOT_COPY as C, describeChange, kcalText, plannedDay, when } from '../../client/copilot/pathChangeWords';
 
 const DAY = 86_400_000;
@@ -61,16 +62,28 @@ export function PathChangeDraftCard({ draft, clientName, onDecided, decide = cop
   /** Roman's day slipped out of the window: Approve as is would be refused; Edit (starting inside) and Decline stay. */
   const outOfWindow = c.kind === 'move_session' && !inWindow(toAt, now());
 
+  const stacked = useChangeStacks();
+  /** REFINE-2-3: what an approval did, for the line over the list. Nobody is told of it, so nothing is "sent". An Edit
+   *  goes on the plan as it is now, so the line has no old number then. */
+  const doneLine = (body: DecideBody) => {
+    if (body.decision !== 'approved') return null;
+    const edited = body.payload && (c.kind === 'move_session' ? describeChange({ ...c, to_at: new Date(movedAt).toISOString() }).summary : `${d.title} ${kcalText(Number(kcal))}`);
+    return `${clientName?.trim() ? first : C.yourClient} · ${edited ?? d.summary}`;
+  };
+
   const go = async (body: DecideBody) => {
+    const tappedAt = Date.now();
     setBusy(true);
     setLine(null);
     setRefusal(null);
     try {
       await decide(draft.id, body);
+      answerEnded({ id: draft.id, tappedAt, line: doneLine(body) });
       void HapticService.success();
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
       onDecided();
     } catch (err) {
+      answerEnded({ id: draft.id, tappedAt, line: null });
       void HapticService.error();
       const r = aiRefusalOf(err);
       const e = copilotErrorOf(err);
@@ -138,9 +151,9 @@ export function PathChangeDraftCard({ draft, clientName, onDecided, decide = cop
       ) : null}
       {gone ? null : mode === 'view' ? (
         <>
-          <View style={s.actions}>
-            {planChanged || outOfWindow ? null : <PrimaryButton label={C.approve} onPress={() => void go({ decision: 'approved' })} loading={busy} haptic={false} style={s.flex} testID="path-draft-approve" />}
-            <Pressable onPress={() => setMode('edit')} disabled={busy} accessibilityRole="button" style={[s.outline, s.flex, { borderColor: sc.textPrimary }]} testID="path-draft-edit">
+          <View style={stacked ? s.actionsStacked : s.actions} testID="path-draft-actions">
+            {planChanged || outOfWindow ? null : <PrimaryButton label={C.approve} onPress={() => void go({ decision: 'approved' })} loading={busy} haptic={false} style={stacked ? undefined : s.flex} testID="path-draft-approve" />}
+            <Pressable onPress={() => setMode('edit')} disabled={busy} accessibilityRole="button" style={[s.outline, stacked ? undefined : s.flex, { borderColor: sc.textPrimary }]} testID="path-draft-edit">
               <Text style={[typography.bodyMd, s.value, { color: sc.textPrimary }]}>{C.edit}</Text>
             </Pressable>
           </View>
@@ -179,6 +192,7 @@ const s = StyleSheet.create({
   italic: { fontStyle: 'italic' },
   panel: { borderRadius: radius.button, padding: 12, gap: 10 },
   mark: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  actionsStacked: { flexDirection: 'column', alignItems: 'stretch', gap: 10 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   // Stretch: Earlier day and Later day keep one height when a label wraps at large text.
   steps: { flexDirection: 'row', alignItems: 'stretch', gap: 10 },
