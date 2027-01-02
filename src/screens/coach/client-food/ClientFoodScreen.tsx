@@ -130,6 +130,7 @@ function ClientFood({ clientId, clientName, today: known }: Params) {
             </React.Fragment>
           ))}
           {cards(fasts.after)}
+          {meals.length || fasts.now.length || fasts.after.length ? null : <Text maxFontSizeMultiplier={CAP} style={[s.words, soft]}>No food logged</Text>}
         </View>
       ) : null}
       {meal ? <MealSheet meal={meal} first={firstOf(clientName)} onClose={() => setOpened(null)} onMessage={chat} /> : null}
