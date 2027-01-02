@@ -1,16 +1,16 @@
 # Throwaway: does the app compile and start on a drawn Android phone. Runs on a push to this one branch only; never merged.
 # Made-up data of src/screenshots, no secret, no account, nothing sent anywhere. The file it builds is for the emulator only.
-name: Android try
+name: Brief try
 
 on:
   push:
-    branches: [ci/alm-DEVICE-TRY-android]
+    branches: [ci/alm-BRIEF-try]
 
 permissions:
   contents: read
 
 concurrency:
-  group: android-try
+  group: brief-try
   cancel-in-progress: true
 
 jobs:
@@ -48,7 +48,7 @@ jobs:
         id: switches
         run: |
           node scripts/ios-walk/setup.js env >> "$GITHUB_ENV"
-          echo "key=android-try-$(node scripts/ios-walk/setup.js key)" >> "$GITHUB_OUTPUT"
+          echo "key=brief-try-$(node scripts/ios-walk/setup.js key)" >> "$GITHUB_OUTPUT"
       - name: The built app, when this commit was built before
         id: built
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -70,12 +70,14 @@ jobs:
           "$JAVA_HOME/bin/keytool" -genkeypair -keystore android/app/debug.keystore -storepass android -keypass android \
             -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 30 -dname 'CN=Throwaway'
           start=$SECONDS
-          (cd android && ./gradlew :app:assembleRelease --no-daemon --stacktrace -PreactNativeArchitectures=arm64-v8a,x86_64 \
+          (cd android && ./gradlew :app:assembleRelease --no-daemon --stacktrace -PreactNativeArchitectures=x86_64 \
             '-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g') > try/gradle.log 2>&1 \
             || { grep -nE -A6 '^e: |error:|FAILED|What went wrong' try/gradle.log | head -120; tail -60 try/gradle.log; df -h / | tail -1; exit 1; }
           echo "gradle minutes: $(( (SECONDS - start) / 60 ))" | tee try-app/build.txt
           { grep -E 'imagemanipulator|image-manipulator' try/gradle.log || true; } | head -5 | tee -a try-app/build.txt
           cp android/app/build/outputs/apk/release/app-release.apk try-app/app.apk
+          find android/app/build -name 'index.android.bundle.map' | tee -a try-app/build.txt
+          cp "$(find android/app/build/generated/sourcemaps -name 'index.android.bundle.map' | head -1)" try-app/app.map || true
           df -h / | tail -1
       - name: Keep the built app
         if: steps.built.outputs.cache-hit != 'true'
@@ -110,12 +112,12 @@ jobs:
           sudo dnsmasq --listen-address=127.0.0.1 --bind-interfaces --no-resolv --server=127.0.0.53
       - name: Open it
         timeout-minutes: 45
-        run: bash .github/android-try.sh
+        run: bash .github/brief-try.sh
       - name: Pictures and logs
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: android-try
+          name: brief-try
           path: try
           retention-days: 14
       - name: The pictures, small, in this log
