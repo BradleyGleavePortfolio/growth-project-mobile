@@ -6,8 +6,8 @@
 import { useEffect, useState } from 'react';
 import { Keyboard } from 'react-native';
 
-/** The client's page and the coach's, in every stack that holds them. */
-const CHATS = ['Messages', 'ClientMessages'];
+/** The client's page and the coach's, in every stack that holds them. WATCH-GUIDE-M: the watch guide is the whole screen too, by the same rule. */
+const CHATS = ['Messages', 'ClientMessages', 'WatchGuide'];
 
 type Pages = { index?: number; routes: ReadonlyArray<{ key?: string; name: string }> };
 type TabRoute = { key?: string; name: string; params?: object; state?: Pages };

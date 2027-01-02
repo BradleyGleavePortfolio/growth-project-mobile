@@ -3,6 +3,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { Dimensions, StyleSheet } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { StatusBarBand } from '../../../components/StatusBarBand';
 import { colors, lightTokens } from '../../../theme/tokens';
@@ -204,7 +205,7 @@ const STEPS_TODAY = {
 };
 const HEALTH = ['Health', { bucket: 'recovery' }] as const;
 const FITNESS = ['Health', { bucket: 'fitness' }] as const;
-const CONNECTIONS = ['Connections'] as const;
+const CONNECTIONS = ['WatchGuide'] as const; // WATCH-GUIDE-M: "Connect" asks for the watch first
 
 // #RINGS-CONNECT: "Connect" and Connections only when the client's connections list none connected;
 // a connected client with nothing for a dial or tile keeps "—" and opens Health (Recovery, or fitness for Steps).
@@ -259,6 +260,28 @@ it.each([
   expect(lands(to)).toBe(true);
   expect(HapticService.selection).toHaveBeenCalledTimes(1);
   expect(screen.queryByText(/coming soon/i)).toBeNull();
+});
+
+// WATCH-GUIDE-M: someone the guide connected is led on by the Sleep tile; nobody else's tile changes (the cases above).
+it.each([
+  ['no night yet', [], 0, 'Sleep, —', ['WatchGuide', { page: 'result', watch: 'galaxy' }]],
+  ['the first night', [0], 1, 'Sleep, 7.2 h asleep, Your first night', ['WatchGuide', { page: 'result', watch: 'galaxy' }]],
+  ['the second night', [0, 1], 1, 'Sleep, 7.2 h asleep', HEALTH],
+  ['last night alone is missing', [1, 2], 9, 'Sleep, —', HEALTH],
+  ['three nights are missing', [3, 4], 9, 'Sleep, —', ['WatchQuiet']],
+] as const)('the Sleep tile after the guide, %s', async (_, nights, connectedAgo, label, to) => {
+  const dayAgo = (n: number) => new Date(Date.parse(`${getTodayString()}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+  await AsyncStorage.setItem('wearables_on_device:guide:u1', JSON.stringify({ watch: 'galaxy', at: 'connected', on: dayAgo(connectedAgo) }));
+  mockConnections = 'connected';
+  mockSleepRead = 'ok';
+  mockSleepData = { series: [{ metric: 'SLEEP_TOTAL_MIN', provider_used: 'HEALTH_CONNECT', sample_count: nights.length,
+    samples: nights.map((n) => ({ start_at: `${dayAgo(n)}T00:00:00.000Z`, end_at: `${dayAgo(n)}T23:59:59.999Z`, value: 432 })) }], freshness: { providers: [] } } as never;
+  mockFitness = NOTHING;
+  await render(<HomeScreen />);
+  await fireEvent.press(await screen.findByLabelText(label));
+  await AsyncStorage.removeItem('wearables_on_device:guide:u1');
+  expect(mockNavigate).toHaveBeenLastCalledWith(...to);
+  expect(lands(to)).toBe(true);
 });
 
 // BACK-TO-ORIGIN-M-2: the dial leads to Train's first page; work in hand there is not closed for it.

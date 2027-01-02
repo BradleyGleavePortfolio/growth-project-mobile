@@ -126,3 +126,23 @@ it.each(['Continue connecting Oura', 'Cancel'])('a screen reader gets to "%s": n
   await fireEvent.press(screen.getByLabelText('Dismiss'));
   expect(onClose).toHaveBeenCalledTimes(1);
 });
+
+it('opened by the watch guide (WATCH-GUIDE-M): what, when and who, and both buttons above the lower edge on every phone and text size', async () => {
+  Platform.OS = 'android';
+  const wrong: string[] = [];
+  for (const [width, height] of PHONES) for (const fontScale of TEXT) {
+    const size = { width, height, scale: 3, fontScale };
+    Dimensions.set({ window: size, screen: size });
+    const page = await render(<ConnectProviderSheet provider="HEALTH_CONNECT" visible onClose={jest.fn()} guided={{ who: 'Sam, your coach' }} />);
+    expect(screen.getByRole('header', { name: 'Let this app read your numbers' })).toBeTruthy();
+    expect(screen.getByLabelText(/^What\. All it can find in Health Connect/)).toBeTruthy();
+    const all = onPhone((screen.toJSON() as unknown as Part).children as Part[], size);
+    const sheet = all.find((a) => (a.part.props.style as { maxHeight?: string } | undefined)?.maxHeight === '92%')!;
+    const buttons = all.filter((a) => a.part.props.accessibilityRole === 'button' && label(a.part) !== 'Dismiss');
+    expect(buttons.map((b) => label(b.part))).toEqual(['Continue connecting Health Connect', 'Cancel']);
+    const over = Math.max(...buttons.map(ends)) - Math.min(height, ends(sheet));
+    if (over > 0) wrong.push(`${width}x${height} at ${fontScale * 100} percent: ${Math.round(over)} pt under the edge`);
+    await page.unmount();
+  }
+  expect(wrong).toEqual([]);
+});

@@ -295,9 +295,9 @@ describe('white on white keeps an edge', () => {
     expect(text).toContain(holds);
   });
 
-  it('the quote in a message that waits or failed, where the bubble is white too', () => {
+  it('the quote in a message that waits, failed or stays here, where the bubble is white too', () => {
     expect(source('components/messaging/StyleBThread.tsx')).toContain(
-      'waiting || failed ? { borderWidth: StyleSheet.hairlineWidth, borderColor: c.line } : null',
+      'waiting || failed || apart ? { borderWidth: StyleSheet.hairlineWidth, borderColor: c.line } : null',
     );
   });
 

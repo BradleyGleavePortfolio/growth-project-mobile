@@ -37,7 +37,7 @@ import HomeHeaderActions from '../../../components/home/HomeHeaderActions';
 import CoachlessHomeSlot from '../../../components/coachless/CoachlessHomeSlot';
 import HomeDial, { DIAL_SIZE, TRACK_ALPHA } from '../../../components/home/rings/HomeDial';
 import { SkeletonList } from '../../../ui/skeletons/Skeleton';
-import { foodDial, lastNightSleep, noHealthSource, proteinDial, sleepWeek, type DialView } from '../../../components/home/rings/homeRings';
+import { foodDial, lastNightSleep, nightsOf, noHealthSource, proteinDial, sleepWeek, type DialView } from '../../../components/home/rings/homeRings';
 import { sleepTile, type ReadState } from '../../../components/home/rings/homeTiles';
 import { movementsDial } from '../../../components/home/rings/movements';
 import type { WorkoutOffer, WorkoutsToday } from '../../../components/home/rings/useWorkoutsToday';
@@ -242,7 +242,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh, o
             )}
           </View>
           {buttonFirst ? romanLine : null}
-          <HomeTiles day={day} sleep={sleep} checkIn={checkIn.data} refreshing={refreshing} noSource={noSource} onFasting={onFasting} />
+          <HomeTiles day={day} sleep={sleep} checkIn={checkIn.data} refreshing={refreshing} noSource={noSource} nights={sleepRead.data && nightsOf(sleepRead.data, now, timeZone)} onFasting={onFasting} />
           <CoachlessHomeSlot part="join" />
           {/* UI-1 spec item 9: one notice at a time, most urgent first (HomeNoticeSlot's rank). */}
           <HomeNoticeSlot style={styles.notices}>

@@ -21,6 +21,7 @@ import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { useSettings } from '../../../hooks/useSettings';
 import { useHabitLogs, useHabits } from '../../../hooks/useApi';
 import { useWearableSamples } from '../../../hooks/useWearableSamples';
+import { usePhysicianOk } from '../../../hooks/usePhysicianOk';
 import { useRefreshOnOpen } from '../../../hooks/useRefreshOnOpen';
 import { useClientStore } from '../../../store/clientStore';
 import { getTodayString } from '../../../utils/date';
@@ -32,9 +33,12 @@ import { settleWeighInsHeld, useSentWeighInKeys } from '../../../screens/client/
 import { unitOf } from '../../../screens/client/progress/progressV2';
 import { useOneWeightAtHome } from '../../../screens/client/progress/weightReads';
 import { isEffectivelyOnline, useNetworkStatus } from '../../../hooks/useNetworkStatus';
+import { PHYSICIAN_LINE } from '../../workout/PhysicianStart';
 import HomeTile from './HomeTile';
 import { carbsTile, checkInTile, fastingTile, habitsTile, sleepTile, stepsTile, TILE_PROMPT, waterTile, weightTile } from './homeTiles';
 import { useLatestFast } from './useLatestFast';
+import { guidePhone, useWatchGuide } from '../../../screens/client/wearables/guide/guideState';
+import { sleepLeads } from '../../../screens/client/wearables/guide/useGuide';
 
 export interface HomeTilesProps {
   day: { ready: boolean; carbs?: number; fat?: number; carbsTarget?: number; fatTarget?: number; notKnown?: NotKnown | null; simple: boolean; waterOz: number; /** The day was read without its water. */ waterUnread?: boolean };
@@ -45,13 +49,15 @@ export interface HomeTilesProps {
   refreshing: boolean;
   /** #RINGS-CONNECT: the client's connections list none connected (noHealthSource, read once on Home). */
   noSource: boolean;
+  /** WATCH-GUIDE-M: the days of the last week with a night from Health, newest first; undefined until Health answered. */
+  nights?: readonly string[];
   /** REFINE-3-4: whether a fast runs whose hours are not over yet, told on every change. */
   onFasting?: (runs: boolean) => void;
 }
 
 const WATER_NOT_SAVED = ' oz of water was not saved. Check the connection, then add it again.';
 
-export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource, onFasting }: HomeTilesProps) {
+export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource, nights, onFasting }: HomeTilesProps) {
   const { semanticColors: sc } = useTheme();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const currentUser = useCurrentUser();
@@ -140,6 +146,20 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource, o
     else void HapticService.success();
   };
 
+  // FAST-OK (#CABO-E86): Home's own answer (all pages share one). While the physician's OK is missing its line stands where the
+  // "Start fast" pill was; the tile opens Fast as ever.
+  const fastWaits = usePhysicianOk().waits && fasting.prompt;
+  // WATCH-GUIDE-M: "Connect" asks for the watch first; where this phone has nothing to connect, Connected devices says so.
+  const { guide } = useWatchGuide();
+  const connect = () => navigation.navigate(guidePhone() ? 'WatchGuide' : 'Connections');
+  // Someone the guide connected is led on by the Sleep tile: to tonight, to the first night, or to where the nights stopped.
+  const lead = !noSource && nights && guide?.at === 'connected' && guide.watch !== 'phone' ? sleepLeads(nights, today, guide.on) : null;
+  const openSleep = () => {
+    if (noSource && sleep.source !== 'health') connect();
+    else if (lead === 'quiet') navigation.navigate('WatchQuiet');
+    else if (lead) navigation.navigate('WatchGuide', { page: 'result', watch: guide?.watch });
+    else navigation.navigate('Health', { bucket: 'recovery' });
+  };
   // LEFT-CLIENT (#CABO-E70): with neither of the two there, one tile asks for both, as both open the same page. With a number
   // for one of them the other asks alone.
   const askBoth = sleep.source === 'none' && steps.value === 'Connect';
@@ -157,9 +177,9 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource, o
       } />,
     // #RINGS-CONNECT: Connections only when the client's connections list none connected and Health has no number for last
     // night; every other state opens Recovery. Both sit in the Home stack, so Back lands on Home.
-    askBoth ? <HomeTile key="connect" label="Sleep and steps" view={steps} testID="home-tile-connect" prompt onPress={() => navigation.navigate('Connections')} />
-    : <HomeTile key="sleep" label="Sleep" view={sleep} testID="home-tile-sleep" prompt={sleep.source === 'none'}
-      onPress={() => (noSource && sleep.source !== 'health' ? navigation.navigate('Connections') : navigation.navigate('Health', { bucket: 'recovery' }))} />,
+    askBoth ? <HomeTile key="connect" label="Sleep and steps" view={steps} testID="home-tile-connect" prompt onPress={connect} />
+    : <HomeTile key="sleep" label="Sleep" view={lead === 'first' && !sleep.sub ? { ...sleep, sub: 'Your first night' } : sleep} testID="home-tile-sleep" prompt={sleep.source === 'none'}
+      onPress={openSleep} />,
     // "Log weight" opens the sheet it names (ClientNavigator, progressPage).
     <HomeTile key="weight" label="Weight" view={body} testID="home-tile-weight" prompt={body.value === TILE_PROMPT.weight}
       onPress={() => (body.value === TILE_PROMPT.weight ? navigation.navigate('Progress', { logWeightAt: Date.now() }) : navigation.navigate('Progress'))}>
@@ -167,9 +187,9 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource, o
     </HomeTile>,
     // OR-1211-1 R1: a "Start fast" pill, built like the water chip, opens Fast; no write. With no fast (W1) and, by
     // #ALM-E107, after the last fast once no eating window is open (W5); W5 keeps its value's own look (prompt restyles a value).
-    <HomeTile key="fasting" label="Fasting" view={fasting} testID="home-tile-fasting" prompt={fasting.prompt && !fasting.value}
+    <HomeTile key="fasting" label="Fasting" view={fastWaits ? { ...fasting, sub: [fasting.sub, PHYSICIAN_LINE].filter(Boolean).join(' ') } : fasting} testID="home-tile-fasting" prompt={fasting.prompt && !fasting.value}
       onPress={() => navigation.navigate('Fast')}
-      accessory={fasting.prompt ? (
+      accessory={fasting.prompt && !fastWaits ? (
         <Pressable testID="home-tile-fasting-start"
           onPress={() => { void HapticService.selection(); navigation.navigate('Fast'); }}
           accessibilityRole="button" accessibilityLabel="Start a fast"
@@ -182,7 +202,7 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource, o
     // #RINGS-CONNECT (the Sleep tile's rule): Connections only when the client's connections list none connected and
     // Health has no steps today; every other state opens Health and fitness. Both sit in the Home stack.
     ...(askBoth ? [] : [<HomeTile key="steps" label="Steps" view={steps} testID="home-tile-steps" prompt={steps.value === 'Connect'}
-      onPress={() => (noSource && !todaySteps ? navigation.navigate('Connections') : navigation.navigate('Health', { bucket: 'fitness' }))} />]),
+      onPress={() => (noSource && !todaySteps ? connect() : navigation.navigate('Health', { bucket: 'fitness' }))} />]),
     <HomeTile key="checkin" label="Check-in" view={checkedIn} testID="home-tile-checkin" prompt={checkedIn.value === TILE_PROMPT.checkIn} onPress={() => navigation.navigate('Habits', { initialTab: 'checkin' })} />,
   ];
   const pairs: React.ReactNode[][] = [];

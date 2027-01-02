@@ -26,11 +26,11 @@ const MUTED = lightTokens.textOnMastheadMuted;
 /** contentStyle of the page's Screen: the masthead reaches both edges, the body brings the margin. */
 export const healthContent: ViewStyle = { paddingHorizontal: 0, paddingBottom: 0 };
 
-/** Screen's header: Back on the green from the very top edge. It stays while the page scrolls, as ScreenTopBar does. */
-export function HealthBar({ onBack, testID }: { onBack?: () => void; testID: string }) {
+/** Screen's header: Back on the green from the very top edge. It stays while the page scrolls, as ScreenTopBar does. With a `title` the bar is the page's whole green top. */
+export function HealthBar({ onBack, title, testID }: { onBack?: () => void; title?: string; testID: string }) {
   const inset = useScreenInsets().top;
   return (
-    <View style={s.bar}>
+    <View style={[s.bar, !!title && s.top]}>
       <MastheadBand color={GREEN} />
       {/* The inset itself, green while the page slides in and the band is not its own yet. */}
       <View testID="health-bar-inset" style={[s.over, { height: inset }]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
@@ -39,6 +39,7 @@ export function HealthBar({ onBack, testID }: { onBack?: () => void; testID: str
           <Ionicons name="chevron-back" size={24} color={INK} />
         </Pressable>
       ) : null}
+      {title ? <Headline level="h3" style={[mastText.ink, s.title]}>{title}</Headline> : null}
     </View>
   );
 }
@@ -110,6 +111,8 @@ export const healthBody: ViewStyle = { paddingHorizontal: layout.gutter, padding
 const s = StyleSheet.create({
   // Rises over Screen's own gap, so the green has no strip of page in it.
   bar: { marginTop: -layout.statusBarGap, paddingTop: layout.statusBarGap, paddingHorizontal: layout.gutter, backgroundColor: GREEN },
+  top: { flexDirection: 'row', alignItems: 'center', paddingBottom: spacing.sm, borderBottomLeftRadius: radius.sheet, borderBottomRightRadius: radius.sheet },
+  title: { flex: 1 },
   over: { position: 'absolute', left: 0, right: 0, bottom: '100%', backgroundColor: GREEN },
   pull: { height: 1000 },
   // The glyph's ink starts 9 pt inside its 24 pt box; it lands on the 24 pt margin.

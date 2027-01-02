@@ -141,6 +141,9 @@ import AddCoachCodeScreen from '../screens/client/settings/AddCoachCodeScreen';
 // PR-HK-1-mobile — Wearable Connections Hub (manage health data sources).
 // Additive registration only; mounts under MoreStack at AppTabs/Settings/Connections.
 import ConnectionsScreen from '../screens/client/wearables/ConnectionsScreen';
+import WatchGuideScreen from '../screens/client/wearables/guide/WatchGuideScreen';
+import WatchQuietScreen from '../screens/client/wearables/guide/WatchQuietScreen';
+import type { GuideParams } from '../screens/client/wearables/guide/useGuide';
 import WearablesShell from '../screens/client/wearables/WearablesShell';
 import MetricDetailScreen from '../screens/client/wearables/MetricDetailScreen';
 import type { WearableMetricBucket, WearableMetricType } from '../api/wearablesSamplesApi';
@@ -254,6 +257,9 @@ export type HomeStackParamList = {
   Health: MoreStackParamList['Health'];
   WearableMetricDetail: MoreStackParamList['WearableMetricDetail'];
   Connections: MoreStackParamList['Connections'];
+  /** WATCH-GUIDE-M: from the watch to the first numbers, and the page for nights that stay away. */
+  WatchGuide: GuideParams | undefined;
+  WatchQuiet: undefined;
   /** BACK-TO-ORIGIN-M: pages of You that Home opens in its own stack, so Back leads to Home. */
 } & Pick<MoreStackParamList, 'WorkoutAssignmentDetail' | 'Progress' | 'Timeline' | 'Report' | 'ShareCard' | 'Fast' | 'RomanChat' | 'RomanConversations' | 'RomanConversation'>;
 
@@ -588,6 +594,9 @@ function HomeStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
       <HomeStackNav.Screen name="Health" component={WearablesShell} />
       <HomeStackNav.Screen name="WearableMetricDetail">{metricPage(onDay1Saved)}</HomeStackNav.Screen>
       <HomeStackNav.Screen name="Connections" component={ConnectionsScreen} />
+      {/* WATCH-GUIDE-M: Home's "Connect" opens the guide, its Sleep tile the page for nights that stay away. */}
+      <HomeStackNav.Screen name="WatchGuide" component={WatchGuideScreen} />
+      <HomeStackNav.Screen name="WatchQuiet" component={WatchQuietScreen} />
       {/* BACK-TO-ORIGIN-M: so are today's workout, Weight, Fasting and Roman, with the pages they open. */}
       <HomeStackNav.Screen name="WorkoutAssignmentDetail" component={ProtectedWorkoutAssignmentDetailScreen} />
       <HomeStackNav.Group screenLayout={inTwoTabs}>
