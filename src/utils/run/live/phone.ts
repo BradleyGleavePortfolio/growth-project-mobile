@@ -8,6 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { requireOptionalNativeModule } from 'expo';
 import { Linking } from 'react-native';
 import { logger } from '../../logger';
+import { sendRunPausedNotification } from '../../notifications';
 import type { Point } from './count';
 import type { Leave, Phone } from './phoneTypes';
 
@@ -98,4 +99,5 @@ export const phone: Phone = {
     if (await part?.location.hasStartedLocationUpdatesAsync(LIVE_RUN_TASK)) await part?.location.stopLocationUpdatesAsync(LIVE_RUN_TASK);
   }),
   isOn: () => quiet('the look', false, async () => (await parts()?.location.hasStartedLocationUpdatesAsync(LIVE_RUN_TASK)) ?? false),
+  tellPaused: sendRunPausedNotification,
 };

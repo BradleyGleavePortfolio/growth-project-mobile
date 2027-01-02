@@ -196,6 +196,7 @@ export function createLiveRun(phone: Phone): LiveRunEngine {
       r.clock = paused(r.clock, r.way.at);
       r.count = { ...r.count, missing: r.way.missing, gap: r.way.gap };
       r.rested = true;
+      if (away) void phone.tellPaused(nounOf(r.kind));
     }
     if (resting(r)) await measure();
   }

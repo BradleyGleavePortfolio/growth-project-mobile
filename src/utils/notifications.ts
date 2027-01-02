@@ -132,6 +132,24 @@ export async function scheduleFastingAlert(fastEndTime: Date): Promise<string | 
   }
 }
 
+/** LIVE-RUN: with the app away nobody sees the page say it. Only on a phone that allows notices already: nobody is asked here. */
+export async function sendRunPausedNotification(noun: string): Promise<void> {
+  try {
+    if ((await Notifications.getPermissionsAsync()).status !== 'granted') return;
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: `Your ${noun} is paused`,
+        body: 'You stayed in one place for 30 min. Open TGP to save it or go on.',
+        sound: true,
+        data: { type: 'run_paused' },
+      },
+      trigger: null,
+    });
+  } catch {
+    // The page says it all the same.
+  }
+}
+
 export async function sendCalorieReminderNotification(
   remaining: number,
   snacks: string[]

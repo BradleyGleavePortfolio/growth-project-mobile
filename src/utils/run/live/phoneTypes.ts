@@ -16,4 +16,6 @@ export interface Phone {
   begin(noun: string): Promise<boolean>;
   end(): Promise<void>;
   isOn(): Promise<boolean>;
+  /** One notice: it paused itself while nobody looked. */
+  tellPaused(noun: string): Promise<void>;
 }

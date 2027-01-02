@@ -19,6 +19,7 @@ function phoneOf(leave: Leave = 'yes'): StandIn {
     begin: jest.fn(async () => (p.on = true)),
     end: jest.fn(async () => { p.on = false; }),
     isOn: async () => p.on,
+    tellPaused: jest.fn(async () => undefined),
   };
   return p;
 }
@@ -184,6 +185,8 @@ it('nobody taps Stop: after half an hour without a way it stands paused at its l
   await home(3301, 3700);
   const stands = run.get();
   expect([stands?.state, stands?.rested, p.on]).toEqual(['paused', true, false]);
+  // The page is in front and says it.
+  expect(p.tellPaused).not.toHaveBeenCalled();
   expect(Math.abs((stands?.seconds ?? 0) - 1680)).toBeLessThan(120);
   expect((stands?.meters ?? 0) - far).toBeLessThan(60);
   // Closed and opened again the next morning, it says the same.
@@ -206,6 +209,8 @@ it.each([[1680, 5], [1750, 5], [1680, 20]])('the same inside a house: %i s of ru
     if (p.on) await p.hand([at(s + 5, ran * 3 + (s % 11), 0, (s - ran) % (minutes * 60) === 285 ? 25 : 45)]);
   }
   expect([p.on, run.get()?.state, run.get()?.rested]).toEqual([false, 'paused', true]);
+  // Nobody looks at the page: the phone says it once.
+  expect((p.tellPaused as jest.Mock).mock.calls).toEqual([['run']]);
   expect(Math.abs((run.get()?.seconds ?? 0) - ran)).toBeLessThan(120);
   expect(run.get()?.gap).toBeNull();
 });
