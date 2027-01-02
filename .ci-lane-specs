@@ -1,0 +1,15 @@
+src/screens/coach/brief/__tests__/BriefOpensItself.test.tsx
+src/screens/coach/brief/__tests__/CoachBriefLightScreen.test.tsx
+src/screens/coach/brief/__tests__/briefActions.test.ts
+src/screens/coach/brief/__tests__/CoachBriefListScreen.test.tsx
+src/screens/coach/__tests__/CoachBriefScreenRoman.test.tsx
+src/__tests__/usDates.test.tsx
+src/__tests__/coachHomeV11.test.tsx
+src/navigation/__tests__/coachBriefGateFlagOff.test.ts
+src/services/__tests__/authActions.onboardingDoneMark.profileCache.test.ts
+src/navigation/__tests__/coachTabsV2.test.tsx
+src/screenshots/__tests__/storeFrameRoutes.test.tsx
+src/screenshots/__tests__/screenshotCoachHome.test.tsx
+src/__tests__/commandCenterNavigation.test.tsx
+src/__tests__/greenTopsBand.test.tsx
+src/services/__tests__/pushTapRouter.test.ts
