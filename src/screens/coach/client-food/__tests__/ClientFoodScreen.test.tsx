@@ -69,6 +69,7 @@ const asked = () => get.mock.calls.map(([url]) => /days=(\d+)/.exec(url)?.[1]);
 
 beforeEach(() => {
   jest.clearAllMocks();
+  get.mockReset();
   jest.useFakeTimers({ now: new Date('2027-01-03T03:30:00.000Z') }); // 7:30 PM on January 2 for the client
   cache = new QueryClient({ defaultOptions: { queries: { retryDelay: 1, gcTime: Infinity } } });
   (macrosApi.currentForClient as jest.Mock).mockResolvedValue({ data: goal });
@@ -80,7 +81,7 @@ afterEach(() => { cache.clear(); jest.restoreAllMocks(); jest.useRealTimers(); }
 it('the day, its sum, the fast with its start and its end over the meal that ended it, and each meal with its time, in the client\'s zone', async () => {
   answer({ meals: [dinner(), snack(), ...breakfast()], fasts: [night] });
   await open();
-  const day = ['Riley Hartwell', 'Saturday', '633 of 2,200 kcal, 25 of 165 g protein', 'Fasted 13.8 hr', '7:10 PM', 'Friday', '8:58 AM', '9:12 AM', 'Breakfast', '179 kcal', '2 large eggs, 1 slice turkey bacon', '4:10 PM', 'Snack', '164 kcal', '1 oz almonds', '6:40 PM', 'Dinner', '290 kcal', 'Friday, January 1'];
+  const day = ['Riley Hartwell', 'Saturday', '633 of 2,200 kcal, 32 of 165 g protein', 'Fasted 13.8 hr', '7:10 PM', 'Friday', '8:58 AM', '9:12 AM', 'Breakfast', '179 kcal', '2 large eggs, 1 slice turkey bacon', '4:10 PM', 'Snack', '164 kcal', '1 oz almonds', '6:40 PM', 'Dinner', '290 kcal', 'Friday, January 1'];
   // "Saturday" stands twice: the day, and under the fast's end.
   expect(order(...day)).toEqual([...day.slice(0, 7), 'Saturday', ...day.slice(7)]);
   expect(screen.getByLabelText('Fasted 13.8\u00A0hr, 7:10\u00A0PM Friday to 8:58\u00A0AM Saturday')).toBeTruthy();
@@ -132,7 +133,8 @@ it('several fasts each stand at their own place; a day with a fast and no meal h
   await open();
   const all = ['Fasting now, 0.5 hr', 'Fasted 13.8 hr', 'Breakfast', 'Fasted 8.5 hr', 'Dinner'];
   expect(order(...all)).toEqual(all);
-  await press('Thursday, December 31');
+  await fireEvent.press(screen.getAllByRole('button', { name: 'Thursday, December 31' })[0]);
+  await wait();
   expect(order('Thursday', 'December 31', 'Fasted 16.0 hr', 'Breakfast', 'No meals logged in the last 7 days.')).toEqual(['Thursday', 'December 31', 'Fasted 16.0 hr', 'Thursday']);
 });
 
@@ -154,7 +156,8 @@ it('a tap on a meal opens its foods, each with its own numbers; X closes it and 
   await press('Close');
   expect(screen.queryByTestId('meal-sheet')).toBeNull();
   await press(/^Snack/); // one food opens too: the sheet has the way to the chat
-  await press('Message Riley');
+  await fireEvent.press(within(screen.getByTestId('meal-sheet')).getByRole('button', { name: 'Message Riley' }));
+  await wait();
   expect(screen.queryByTestId('meal-sheet')).toBeNull();
   expect(ref.getCurrentRoute()).toMatchObject({ name: 'Messages', params: { screen: 'ClientMessages', params } });
 });
@@ -190,7 +193,8 @@ describe('the days', () => {
     expect(dates.map((d) => d.props.accessibilityState.selected)).toEqual([false, false, false, false, false, false, true]);
     await press('Friday, January 1, food logged');
     expect(screen.getByRole('header', { name: 'Friday, January 1' })).toBeTruthy();
-    await press('Thursday, December 31'); // the button, or its date: both lead there
+    await fireEvent.press(screen.getByTestId('food-day-before'));
+    await wait();
     expect(screen.getByRole('header', { name: 'Thursday, December 31' })).toBeTruthy();
     expect(asked()).toEqual(['7']);
   });

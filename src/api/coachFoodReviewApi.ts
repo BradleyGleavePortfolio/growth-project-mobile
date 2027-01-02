@@ -48,6 +48,8 @@ interface FoodTimelinePage {
   meals?: RecordedFoodEntry[];
   /** Absent from a server of before FAST-FOOD-BE: nothing is said of fasts. */
   fasts?: ClientFast[];
+  /** The client's own zone ("America/Los_Angeles"), by which `day` is counted; absent from an older server. */
+  client_time_zone?: string | null;
   error?: string;
 }
 
@@ -59,7 +61,7 @@ export class FoodReviewUnavailableError extends Error {}
 // Servers that sort the meals slice by eat date only can repeat the
 // boundary day's entries on the next page, so each entry id is kept once.
 // The fasts come a hundred a page too, with a fastsCursor of their own.
-export async function loadCoachFoodReview(clientId: string, days: 7 | 14 | 30) {
+export async function loadCoachFoodReview(clientId: string, days: 7 | 14 | 30 | 90) {
   const meals = new Map<string, RecordedFoodEntry>();
   const fasts = new Map<string, ClientFast>();
   const query = new URLSearchParams({ days: String(days) });
@@ -76,7 +78,9 @@ export async function loadCoachFoodReview(clientId: string, days: 7 | 14 | 30) {
     const page = { meals: data.meals, fasts: Array.isArray(data.fasts) ? data.fasts : [] };
     for (const entry of page.meals) meals.set(entry.id, entry);
     for (const fast of page.fasts) fasts.set(fast.id, fast);
-    if (page.meals.length < 100 && page.fasts.length < 100) return { meals: [...meals.values()], fasts: [...fasts.values()] };
+    if (page.meals.length < 100 && page.fasts.length < 100) {
+      return { meals: [...meals.values()], fasts: [...fasts.values()], timeZone: data.client_time_zone ?? null };
+    }
     // Page from the last raw row, even when it was a repeat.
     if (page.meals.length) query.set('mealsCursor', page.meals[page.meals.length - 1].id);
     if (page.fasts.length) query.set('fastsCursor', page.fasts[page.fasts.length - 1].id);
