@@ -310,7 +310,7 @@ export default function RoutineBuilderScreen() {
         <TextInput
           accessibilityLabel="Routine name"
           style={styles.nameInput}
-          placeholder="Routine name (e.g. Push Day)"
+          placeholder="e.g. Push Day"
           placeholderTextColor={mast.muted}
           value={name}
           onChangeText={setName}
