@@ -222,6 +222,17 @@ describe('SleepRecoveryScreen', () => {
     });
   });
 
+  it('with a night in the ring the card under it does not wait for a first night', async () => {
+    mockUseWearableSamples.mockReturnValue(answered([
+      { metric: 'SLEEP_TOTAL_MIN', unit: 'min', provider_used: 'HEALTH_CONNECT', sample_count: 2,
+        samples: [nightAgo(1, 450, 'HEALTH_CONNECT'), nightAgo(0, 420, 'HEALTH_CONNECT')] },
+    ]));
+    const { getByTestId, queryByText } = await render(<SleepRecoveryScreen />);
+    expect(getByTestId('sleep-ring-time')).toHaveTextContent('7 h');
+    expect(queryByText('Sleep times appear once your tracker syncs a night')).toBeNull();
+    expect(getByTestId('consistency-copy')).toHaveTextContent('Bedtimes span 30 min');
+  });
+
   it('the line under the ring speaks of the night in the ring, not of an older one with stages', async () => {
     mockUseWearableSamples.mockReturnValue(answered([
       { metric: 'SLEEP_LIGHT_MIN', unit: 'min', provider_used: 'HEALTH_CONNECT', sample_count: 1, samples: [nightAgo(2, 300, 'HEALTH_CONNECT')] },
