@@ -1,7 +1,7 @@
 /**
  * PHONE-ONLY: names that Node, a browser and the type check know, and a phone does not, or that say something else there.
- * Every other test runs in Node, so all of them stay green while the page falls over on a phone. Read on January 2, 2027 in
- * Hermes 250829098.0.10, React Native 0.85.3 and expo 56.0.12. A name that a later version brings may leave this list.
+ * Every other test runs in Node, so all of them stay green while the page falls over on a phone. Tried on January 2, 2027 in
+ * Hermes 250829098.0.10, and read in React Native 0.85.3 and expo 56.0.12. A name that a later version brings may leave this list.
  * Not here because the phone has them: AbortSignal.timeout and .any, structuredClone, URL, TextDecoder (expo/src/winter),
  * atob, TextEncoder, Array.at, findLast, toReversed, Object.fromEntries, Promise.allSettled, \p{L} in a pattern.
  */
@@ -16,7 +16,8 @@ const NAMES: [string, RegExp, string][] = [
   ['Hermes has no groupBy: a Map and a loop', /\b(Object|Map)\.groupBy\b/, 'Object.groupBy(rows, of)'],
   ['Hermes has no Promise.withResolvers or Promise.try: new Promise()', /\bPromise\.(withResolvers|try)\b/, 'Promise.withResolvers()'],
   ['Hermes has no Array.fromAsync', /\bArray\.fromAsync\b/, 'Array.fromAsync(pages)'],
-  ['Hermes has none of these', /\b(FinalizationRegistry|SharedArrayBuffer|Atomics)\b/, 'new FinalizationRegistry(gone)'],
+  ['Hermes has none of these', /\b(FinalizationRegistry|SharedArrayBuffer|Atomics|Temporal)\b|\b(RegExp\.escape|Math\.sumPrecise|Symbol\.(asyncD|d)ispose)\b|\.getOrInsert(Computed)?\(/, 'new FinalizationRegistry(gone)'],
+  ['Hermes reads a date as 2026-01-02 or 2026-01-02T10:00:00Z, any other way is Invalid Date: typedDateToIso', /\b(new Date|Date\.parse)\(['"`](\d{1,4}\/|[A-Z][a-z]{2,8} \d)/, "new Date('Jan 2, 2026')"],
   ['Hermes has no iterator helpers: [...map.values()].map()', /\.(values|keys|entries)\(\)\s*\.(map|filter|toArray|take|drop|flatMap|some|every|find|reduce|forEach)\(/, 'byId.values().map(nameOf)'],
   ['Hermes has Intl.DateTimeFormat, NumberFormat and Collator only: write the words by hand', /\bIntl\.(PluralRules|RelativeTimeFormat|ListFormat|DisplayNames|Segmenter|DurationFormat|supportedValuesOf)\b|\.formatRange(ToParts)?\(/, "new Intl.RelativeTimeFormat('en')"],
   ['a phone has no page and no browser store: src/storage', /\b(localStorage|sessionStorage|indexedDB|BroadcastChannel|MessageChannel|EventSource)\b|\bdocument\.\w+\(|\bwindow\.(addEventListener|location|matchMedia)\b/, "localStorage.getItem('x')"],
