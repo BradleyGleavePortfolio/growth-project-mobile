@@ -7,6 +7,7 @@ The Coach Brief is the coach's once-a-day read: Roman turns the day's scattered 
 ## Entry points
 
 - Coach Home (Command Center Overview): `BriefHomeCard` in `CoachHomeCards`, behind `featureFlags.coachBrief`.
+- By itself, once a day (`brief/BriefOpensItself.tsx`, around coach Home; only with Concept A on): see below.
 - Daily push (backend `coach-brief.scheduler`, `actionScreen: 'CoachBrief'`) via `pushTapRouter` `CoachBrief`.
 - Route: `SettingsStack > CoachBrief`, always opened with `initial: false` so the Settings root stays underneath.
 
@@ -27,9 +28,19 @@ Action rows: unread message opens the client thread; a weight change opens Clien
 backend no longer sends one) opens Client Detail on Workouts and reads "Completed a workout", never an approval; dunning and revenue
 open Money; team items open Team.
 
+## It opens by itself (`brief/BriefOpensItself.tsx`, `brief/briefOpened.ts`)
+
+- When: the first time each day that Home is in front with the app open, from 4 am on the phone's clock. One mark for each
+  account on the phone (`tgp.coachBrief.opened.v1:{coachId}`); it stays at a sign-out and goes with a deleted account.
+- The mark is also set when the card or the push opened the brief, so the same day never shows it by itself after that.
+- Home stays, and nothing is said, when: the brief is not there within 2 s, fails to load or is still being prepared (asked
+  again at the next return to Home); the coach touched Home or left it meanwhile; there are no clients, or the brief could
+  not be prepared (not asked again that day).
+- Ways out: "Thank you, Roman", a suggested action, the phone's own Back. All but the action lead to Home; iOS has no swipe here.
+
 ## Action rows (Concept A, `coachBriefGate`)
 
-Behind `EXPO_PUBLIC_FF_COACH_BRIEF_GATE` (off in every profile; needs `coachBrief` too). Off: everything above is unchanged.
+Behind `EXPO_PUBLIC_FF_COACH_BRIEF_GATE` (on in every store profile; needs `coachBrief` too). Off: everything above is unchanged.
 
 `selectBriefActions` (`brief/briefActions.ts`) is the only source of the brief's action rows; `actionTarget` (where each item
 opens) lives in the same file and `CoachBriefScreen` re-exports it, so nothing under `brief/` imports a screen.
@@ -89,4 +100,5 @@ without `brief_context` (an older server) keeps the rows above unchanged: two ki
 | `src/screens/coach/brief/__tests__/briefActions.test.ts` | Action rows: messages {0,1,2,6} x weight {0,1,2,6} x check-ins {0,1,5}, whole result equal when reversed and shuffled; every order of tricky sets; repeats, names, ids, unknown kinds; head coach rows with Team Mode off and on. |
 | `src/screens/coach/brief/__tests__/CoachBriefListScreen.test.tsx` | Every counted client listed and opened; no "Client"; Back; empty list. |
 | `src/screens/coach/brief/__tests__/CoachBriefLightScreen.test.tsx` | Every state, every row's destination, haptics, mark read once, announce once, reveal never takes a hidden tap; opens when a phone clears a size event before the page is drawn (also an ESLint rule, `.eslintrc.js`). |
-| `src/navigation/__tests__/coachBriefGateFlagOff.test.ts` | Gate defaults off, no profile sets it; gate off keeps `CoachBriefScreen`, the tab bar and no list route. |
+| `src/screens/coach/brief/__tests__/BriefOpensItself.test.tsx` | Once a day and account, 4 am, 2 s, another page in front, a touch on Home, no clients. |
+| `src/navigation/__tests__/coachBriefGateFlagOff.test.ts` | Gate defaults off, only store profiles set it; gate off keeps `CoachBriefScreen`, the tab bar and no list route. |
