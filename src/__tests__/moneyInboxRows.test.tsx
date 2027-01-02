@@ -7,6 +7,7 @@
  *                       refund-dispute-handler.service.ts:517-524 (full refund)
  *   trial_ending        trial-notice.service.ts:434-452
  *   coach_new_purchase  purchase-fanout.service.ts:694-714
+ *                       and its free package form (FREE-PACKAGE, payload.is_free, is_new_client)
  * They run through the real normalizer (notificationsApi.ts), the real push
  * and in-app router (pushTapRouter.ts), the real NotificationCenterScreen and
  * the real DeliverablesScreen. Only HTTP, navigation hooks, icons and the
@@ -160,6 +161,22 @@ const COACH_PURCHASE_ROW = {
   created_at: CREATED,
 };
 
+// FREE-PACKAGE (#DYN-E133): a package nothing is paid for, now or later. The server writes the whole sentence and the
+// two marks; a server from before them sends neither, and neither does a free trial or a package paid outside the app.
+const TESS = '11111111-1111-4111-8111-111111111111';
+const freeRow = (isNewClient: boolean, body: string, payload: object = {}) => ({
+  ...COACH_PURCHASE_ROW,
+  id: isNewClient ? 'n-free-new' : 'n-free-again',
+  body,
+  payload: {
+    purchase_id: 'cp-5', buyer_id: TESS, package_name: 'Bad Knee Basics', amount_cents: 0, currency: 'usd',
+    is_free: true, is_new_client: isNewClient, ...payload,
+  },
+  deep_link: `tgp://coach/clients/${TESS}`,
+});
+const FREE_NEW = 'Tess Howard is a new client. Free package: Bad Knee Basics.';
+const FREE_AGAIN = 'Tess Howard has a new free package: Bad Knee Basics.';
+
 const FIRED_DROP = {
   id: 'drop-2',
   asset_type: 'workout_program',
@@ -208,6 +225,45 @@ describe('MONEY-INBOX-130: money rows in the Notification center', () => {
     // A title the row carries itself still wins.
     const titled = { ...DRIP_ROW, payload: { ...DRIP_ROW.payload, title: 'Week 2 is ready' } };
     expect(normalizeNotification(titled)?.title).toBe('Week 2 is ready');
+  });
+
+  it('a free package is never titled "New purchase": a new client, or a free package for somebody who already is one', () => {
+    expect(normalizeNotification(freeRow(true, FREE_NEW))?.title).toBe('New client');
+    expect(normalizeNotification(freeRow(false, FREE_AGAIN))?.title).toBe('Free package');
+    // Not said to be new: never called a new client.
+    expect(normalizeNotification(freeRow(true, FREE_NEW, { is_new_client: undefined }))?.title).toBe('Free package');
+    // The title the server sends with the row (the one older apps show) still wins.
+    expect(normalizeNotification(freeRow(true, FREE_NEW, { title: 'From the server' }))?.title).toBe('From the server');
+  });
+
+  it('a sale, a free trial, a package paid outside the app ($0) and a row of an older server keep "New purchase"', () => {
+    const paid = COACH_PURCHASE_ROW.payload;
+    for (const payload of [paid, { ...paid, is_free: false }, { ...paid, amount_cents: 0 }, { ...paid, is_new_client: true }]) {
+      expect(normalizeNotification({ ...COACH_PURCHASE_ROW, payload })?.title).toBe('New purchase');
+    }
+  });
+
+  it('in the center a free package reads as the server wrote it, and a tap opens that client', async () => {
+    mockGet.mockImplementation(async (url: string) =>
+      url.startsWith('/notifications/unread-count')
+        ? { data: { count: 2 } }
+        : { data: { items: [freeRow(true, FREE_NEW), freeRow(false, FREE_AGAIN)], nextCursor: null } },
+    );
+    setPushSession({ kind: 'app', userId: 'coach-1', role: 'coach' });
+    const navigate = attachRoot(COACH_TABS);
+    const screen = await render(<NotificationCenterScreen />);
+    await waitFor(() => expect(screen.getByText('New client')).toBeTruthy());
+    expect(screen.getByText('Free package')).toBeTruthy();
+    expect(screen.getByText(FREE_NEW)).toBeTruthy();
+    expect(screen.getByLabelText(`Unread. Free package. ${FREE_AGAIN}`)).toBeTruthy();
+    expect(screen.queryByText('New purchase')).toBeNull();
+
+    await fireEvent.press(screen.getByText('New client'));
+    await waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith('ClientsStack', {
+        screen: 'ClientDetail', params: { clientId: TESS, clientName: '' }, initial: false,
+      }),
+    );
   });
 
   it('"New content unlocked" opens the Deliverables of the purchase it belongs to', () => {

@@ -119,7 +119,7 @@ All calls go through `src/services/notificationsApi.ts`. The mock flag is `NOTIF
 | `UnpaidChoices` | `ClientsStack → UnpaidChoices` (coach; Clients list or the bell kept beneath) | The daily alert about a plan that stayed unpaid opens the coach's choice (UNPAID-CHOICE-M). No params: the page reads who still waits, and says so when nobody does. |
 | `undefined` | No navigation | Informational only |
 
-Rows without `payload.title` use their kind's push title: "New content" (`drip_released`), "Your free trial" (`trial_ending`), "Payment" (`dunning_blocker`; the blocker shows its `payload.headline`), "New purchase" (`coach_new_purchase`). Other kinds fall back to "Update".
+Rows without `payload.title` use their kind's push title: "New content" (`drip_released`), "Your free trial" (`trial_ending`), "Payment" (`dunning_blocker`; the blocker shows its `payload.headline`), "New purchase" (`coach_new_purchase`). A free package is no purchase (FREE-PACKAGE): with `payload.is_free` the same kind reads "New client" (`payload.is_new_client`) or "Free package" (somebody who already is a client); its link opens that client. Other kinds fall back to "Update".
 
 ---
 
