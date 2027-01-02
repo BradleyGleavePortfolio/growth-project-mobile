@@ -340,7 +340,7 @@ export default function CoachHomeV11(p: Props) {
           />
         ) : null}
         <LinkRow title="Streaks" count={o.win_streak_count} onPress={tap(p.onOpenStreaks)} testID="home-row-streaks" />
-        <FirstDaysRow pulled={data.refreshing} />
+        <FirstDaysRow focused={focused} pulled={data.refreshing} />
       </View>
     </View>
   ) : null;

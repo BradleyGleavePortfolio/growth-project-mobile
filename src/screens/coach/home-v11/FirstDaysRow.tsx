@@ -9,13 +9,17 @@ import { HapticService } from '../../../ui/haptics/haptics.service';
 import { useFirstDaysList } from '../first-days/coachFirstDays';
 import { LinkRow } from './HomeParts';
 
-/** `pulled`: Home's own pull is on its way. */
-export function FirstDaysRow({ pulled }: { pulled: boolean }): React.ReactElement | null {
+/** `focused`: the Home is in front. `pulled`: its own pull is on its way. */
+export function FirstDaysRow({ focused, pulled }: { focused: boolean; pulled: boolean }): React.ReactElement | null {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const { data, refetch } = useFirstDaysList();
   const again = useRef(refetch);
   again.current = refetch;
-  useEffect(() => { if (pulled) void again.current(); }, [pulled]);
+  const first = useRef(true); // the row's own first read is under way
+  useEffect(() => {
+    if (!first.current && (focused || pulled)) void again.current();
+    first.current = false;
+  }, [focused, pulled]);
   if (!data?.length) return null;
   const done = data.filter((r) => r.done).length;
   const open = () => {

@@ -9,6 +9,7 @@ import { useNavigation, type NavigationProp, type ParamListBase } from '@react-n
 import type { FirstDaysRow } from '../../../api/firstDaysApi';
 import { FirstDaysTop, Quiet, usePull } from '../../../components/firstDays/FirstDaysParts';
 import { rowLines } from '../../../components/firstDays/firstDaysWords';
+import { useRefreshOnOpen } from '../../../hooks/useRefreshOnOpen';
 import { useBackToHome } from '../../../navigation/backToHome';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { colors, layout, radius, spacing, typography } from '../../../theme/tokens';
@@ -24,6 +25,7 @@ export default function CoachFirstDaysScreen(props: { navigation: unknown; route
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const { data: rows, isError, isFetching, refetch } = useFirstDaysList();
   const refresh = usePull(refetch);
+  useRefreshOnOpen(() => void refetch());
   const n = rows?.length ?? 0;
   return (
     <Screen edges={['bottom']} contentStyle={s.content} refreshControl={refresh} testID="coach-first-days">

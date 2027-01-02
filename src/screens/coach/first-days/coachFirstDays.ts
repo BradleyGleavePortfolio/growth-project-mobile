@@ -7,12 +7,8 @@ import { errorStatus } from '../../../types/common';
 
 const PRIVATE = { staleTime: 0, meta: { persist: false } } as const;
 
-export function useFirstDaysList() {
-  const read = useQuery({ queryKey: ['coach', 'first-days'], queryFn: firstDaysApi.list, ...PRIVATE }, queryClient);
-  const { refetch } = read;
-  useRefreshOnOpen(() => void refetch());
-  return read;
-}
+/** Read by the coach's Home too, which knows itself when it is in front. */
+export const useFirstDaysList = () => useQuery({ queryKey: ['coach', 'first-days'], queryFn: firstDaysApi.list, ...PRIVATE }, queryClient);
 
 /** `gone`: the server says that the client is not this coach's any more, known at the first answer; then nothing of the page is shown. */
 export function useClientFirstDays(clientId: string) {
