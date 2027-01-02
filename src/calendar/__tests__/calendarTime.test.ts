@@ -54,6 +54,11 @@ describe('calendarTime', () => {
   });
 });
 
+it('PHONE-ONLY: a coach in a zone that this phone has no clock for costs the words, not the page', () => {
+  // An iPhone knows the names of NSTimeZone.knownTimeZoneNames and no others; the zone comes from the coach's own phone.
+  expect(coachTimeLabel('2026-10-05T16:00:00.000Z', 'Etc/Unheard_Of', 'America/New_York')).toBeNull();
+});
+
 describe('PHONE-ONLY: the name of a zone on an iPhone', () => {
   // The iPhone's formatToParts (Hermes, PlatformIntlApple.mm) cuts at every sign that is no letter or number.
   const real = Intl.DateTimeFormat.prototype.formatToParts;

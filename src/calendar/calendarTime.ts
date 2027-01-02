@@ -70,10 +70,14 @@ export function zoneWord(d: Date, tz: string): string {
   return word === long ? zoneAbbrev(d, tz) : word;
 }
 
-/** True when the two zones show a different wall clock at instant `d`. */
+/** True when the two zones show a different wall clock at instant `d`; false for a zone this phone has no clock for (Intl throws on it). */
 export function zonesDiffer(d: Date, a: string, b: string): boolean {
   if (a === b) return false;
-  return formatTime(d, a) !== formatTime(d, b) || calendarDateInZone(d, a) !== calendarDateInZone(d, b);
+  try {
+    return formatTime(d, a) !== formatTime(d, b) || calendarDateInZone(d, a) !== calendarDateInZone(d, b);
+  } catch {
+    return false;
+  }
 }
 
 /** Whose clock a coach's page shows: "In your time, Eastern (New York)"; on a phone in another zone that would be false. */
