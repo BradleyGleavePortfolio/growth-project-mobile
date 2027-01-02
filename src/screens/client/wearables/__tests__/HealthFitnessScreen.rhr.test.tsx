@@ -212,13 +212,15 @@ describe('HealthFitnessScreen resting heart rate (S14)', () => {
     expect(screen.queryByLabelText('Connect a tracker')).toBeNull();
   });
 
-  it('uses each aggregated sample value and date, not the window end or raw values', async () => {
+  it('sums the newest day of each metric and names that day, not the window end', async () => {
     const activity = [
       ['ACTIVE_ENERGY_KCAL', 125, '2026-10-06'], ['WORKOUT_DURATION_MIN', 10, '2026-10-05'],
       ['STEPS', 2500, '2026-10-04'],
     ].map(([metric, value, day]) => ({
-      ...series(String(metric), [999]),
-      buckets: [{ bucket_start: `${day}T00:00:00Z`, bucket_end: `${day}T23:59:59Z`, agg: value, count: 1 }],
+      ...series(String(metric), [0, 0]),
+      // As the server answers: the day's readings, and their sum.
+      samples: [Number(value) - 5, 5].map((part, i) => ({ start_at: `${day}T1${i}:00:00.000Z`, end_at: `${day}T1${i}:30:00.000Z`, value: part, provider: 'APPLE_HEALTHKIT' })),
+      buckets: [{ bucket_start: `${day}T00:00:00Z`, bucket_end: `${day}T23:59:59Z`, agg: value, count: 2 }],
     }));
     mockUseWearableSamples.mockReturnValue({ data: response('HEALTH_FITNESS', activity), isLoading: false });
     await render(<HealthFitnessScreen />);

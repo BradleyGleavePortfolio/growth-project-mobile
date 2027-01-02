@@ -47,15 +47,20 @@ function dayOfSample({ start_at, end_at }: { start_at: string; end_at: string })
   return new Date(at.getFullYear(), at.getMonth(), at.getDate());
 }
 
-/** A daily total's readings summed for each of the phone's days that has one, oldest first. */
-export function dayTotals(series: SampleSeries | undefined): { date: Date; total: number }[] {
-  const sums = new Map<number, number>();
+/** A metric's readings summed for each of the phone's days that has one, and how many they are, oldest first. */
+export function dayTotals(series: SampleSeries | undefined): { date: Date; total: number; count: number }[] {
+  const days = new Map<number, { total: number; count: number }>();
   for (const s of series?.samples ?? []) {
     const day = dayOfSample(s).getTime();
-    if (!Number.isNaN(day)) sums.set(day, (sums.get(day) ?? 0) + s.value);
+    const { total, count } = days.get(day) ?? { total: 0, count: 0 };
+    if (!Number.isNaN(day)) days.set(day, { total: total + s.value, count: count + 1 });
   }
-  return [...sums].sort(([a], [b]) => a - b).map(([day, total]) => ({ date: new Date(day), total }));
+  return [...days].sort(([a], [b]) => a - b).map(([day, sum]) => ({ date: new Date(day), ...sum }));
 }
+
+/** The mean of each of those days, x as the server's day buckets have it: that day's midnight in UTC. */
+export const dayMeans = (series: SampleSeries | undefined): SparkPoint[] =>
+  dayTotals(series).map(({ date, total, count }) => ({ x: Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()), y: total / count }));
 
 /** The `n` days ending today, oldest first; null = no sample that day. */
 export function localDayTotals(series: SampleSeries | undefined, now: Date, n: number): StepDay[] {

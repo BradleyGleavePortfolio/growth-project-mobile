@@ -30,6 +30,7 @@ import { crisisFlagInError, holdCrisisLine } from '../../lib/communityCrisisLine
 import { crisisWords } from '../../lib/crisisDial';
 import { layout } from '../../theme/tokens';
 import { ScreenTopBar, useScreenInsets } from '../../ui';
+import { calendarDaysBetween } from '../../utils/date';
 
 /**
  * CommunityScreen (More > Community) — member wins.
@@ -59,8 +60,8 @@ export function formatTimeAgo(iso: string | null, now: number = Date.now()): str
   if (mins < 60) return `${mins}m ago`;
   const hrs = Math.floor(mins / 60);
   if (hrs < 24) return `${hrs}h ago`;
-  const days = Math.floor(hrs / 24);
-  if (days === 1) return 'Yesterday';
+  const days = calendarDaysBetween(new Date(t), new Date(now));
+  if (days <= 1) return 'Yesterday';
   return `${days}d ago`;
 }
 
