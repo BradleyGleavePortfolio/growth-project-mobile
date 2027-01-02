@@ -15,7 +15,8 @@ jest.mock('../../theme/ThemeProvider', () => ({
 }));
 jest.mock('../../hooks/useAiWithdrawalDrain', () => ({ useAiWithdrawalDrain: () => {} }));
 jest.mock('../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'client' }) }));
-jest.mock('../../hooks/useCommunity', () => ({ useCommunityBadge: () => ({ total: 0 }) }));
+let mockUnread = 0;
+jest.mock('../../hooks/useCommunity', () => ({ useCommunityBadge: () => ({ total: mockUnread }) }));
 jest.mock('../../components/community/UnreadBadge', () => () => null);
 jest.mock('../../components/tutorial/TutorialHost', () => ({ children }: { children: React.ReactNode }) => children);
 jest.mock('../../entitlements/withProtectedScreen', () => ({ withProtectedScreen: (screen: unknown) => screen }));
@@ -167,4 +168,11 @@ it('fits "Community" inside one of six tabs on a 360 pt wide phone (B26)', () =>
   expect(width).toBeLessThanOrEqual(360 / 6);
   // Without reaching over the padding the label had 50 pt and clipped.
   expect(width).toBeGreaterThan(360 / 6 - 2 * pad);
+});
+
+it.each([[11, 'Community, 11'], [140, 'Community, 99+']])('SPEAK-13: the Community tab says its count of %i, as the coach\'s Messages tab does', async (unread, name) => {
+  mockUnread = unread;
+  const view = await render(<NavigationContainer><ClientNavigator /></NavigationContainer>);
+  expect(await view.findByLabelText(name)).toBeTruthy();
+  mockUnread = 0;
 });

@@ -291,6 +291,7 @@ export default function Day1WinScreen({ onComplete, savedWin }: Day1WinScreenPro
                 disabled={loading}
                 accessibilityLabel={card.title}
                 accessibilityRole="button"
+                accessibilityState={{ selected: isSelected, busy: loading && isSelected, disabled: loading }}
                 testID={WIN_CARD_TEST_IDS[card.id]}
               >
                 {loading && isSelected ? (
