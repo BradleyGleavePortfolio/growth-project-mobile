@@ -23,6 +23,7 @@ import { dayLeft, type Fuel } from '../../utils/log/foodTimeline';
 import PortionRuler from './PortionRuler';
 import { useUnitChange } from './useUnitChange';
 import { fitTitle, fitUnitTabs, sheetRoom } from './portionFit';
+import { useSandSheet } from '../../screens/client/active-workout/useSandSheet';
 
 interface Props {
   visible: boolean;
@@ -66,15 +67,19 @@ interface Props {
 }
 
 export default function QuantityPickerModal({ visible, ...props }: Props) {
+  // Android: a dark clock first and room under it, this page is light and the coach's food pages are green.
+  const sheet = useSandSheet(visible);
+  const ground = useTheme().semanticColors.bgPrimary;
+  const content = <QuantityPickerContent {...props} />;
   return (
-    <Modal
-      visible={visible}
+    <>{sheet.clock}<Modal
+      visible={sheet.visible}
       animationType="slide"
       presentationStyle="pageSheet"
       onRequestClose={() => { if (!props.saving) props.onCancel(); }}
     >
-      <QuantityPickerContent {...props} />
-    </Modal>
+      {sheet.room ? <View style={[{ flex: 1, backgroundColor: ground }, sheet.room]}>{content}</View> : content}
+    </Modal></>
   );
 }
 

@@ -39,6 +39,7 @@ import { patchUserCache, readUserCacheSync } from '../../lib/userCache';
 import { useRomanJoinOfferHold } from '../../lib/romanJoinOffer';
 import { presentJoinFrom } from '../../lib/joinPackage';
 import { useNextWindow } from '../../hooks/useNextWindow';
+import { useSandSheet } from '../../screens/client/active-workout/useSandSheet';
 import { useEntitlement } from '../../entitlements/EntitlementProvider';
 import { logger } from '../../utils/logger';
 import { priceLabel, purchasableFromCoachPackage } from '../../lib/planTerms';
@@ -118,6 +119,7 @@ export default function CoachCodeSheet({
   const checkSeq = useRef(0);
   // The way out to the page of the code's package.
   const { open: goOut, close: goneOut, onGone: isOut, there: goingOut } = useNextWindow<null>();
+  const sheet = useSandSheet(visible && !goingOut); // Android: a dark clock first, this page is light and Home is green
   // B-SHARE-127: the sentence above Join; its version is sent with the code.
   const sharingVersion = useCoachSharingNotice();
 
@@ -246,8 +248,8 @@ export default function CoachCodeSheet({
   const canJoin = isWellFormedCoachCode(code) && !joining;
 
   return (
-    <Modal
-      visible={visible && !goingOut}
+    <>{sheet.clock}<Modal
+      visible={sheet.visible}
       animationType="slide"
       presentationStyle="pageSheet"
       onRequestClose={close}
@@ -354,7 +356,7 @@ export default function CoachCodeSheet({
           </>
         )}
       </ScrollView></AndroidKeyboardSpace>
-    </Modal>
+    </Modal></>
   );
 }
 

@@ -283,6 +283,8 @@ export default function PushConfirmModal({
                   value={buyerNotify}
                   onValueChange={onChangeBuyerNotify}
                   trackColor={{ true: colors.accent, false: colors.border }}
+                  thumbColor={colors.textOnAccent}
+                  ios_backgroundColor={colors.border}
                   accessibilityRole="switch"
                   accessibilityLabel="Notify these clients"
                   accessibilityState={{ checked: buyerNotify }}

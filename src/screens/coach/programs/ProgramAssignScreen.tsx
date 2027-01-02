@@ -456,6 +456,8 @@ export default function ProgramAssignScreen({
                   onValueChange={setAllowRepeat}
                   disabled={running}
                   trackColor={{ false: mast.line, true: mast.chosen }}
+                  thumbColor={sc.textOnAccent}
+                  ios_backgroundColor={mast.line}
                   accessibilityLabel="Assign again to clients already on this program"
                 />
                 <Text style={[styles.help, { color: mast.ink, flex: 1 }]}>

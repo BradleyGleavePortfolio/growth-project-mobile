@@ -6,17 +6,22 @@
  * It opens at once: the coach-code sheet hands over once it has gone.
  */
 import React, { useEffect, useState } from 'react';
-import { Modal } from 'react-native';
+import { Modal, Platform } from 'react-native';
 import { subscribeJoin, takePresentedJoin, type PresentedJoin } from '../../lib/joinPackage';
 import JoinPackageScreen from '../../screens/join/JoinPackageScreen';
 import { useRomanJoinOfferHold } from '../../lib/romanJoinOffer';
 import { AskAgain } from '../../hooks/useNextWindow';
+import { useSandSheet } from '../../screens/client/active-workout/useSandSheet';
+import { useDarkClockWhile } from '../StatusBarBand';
 
 export default function JoinPackageHost() {
   const [open, setOpen] = useState<PresentedJoin | null>(null);
   const [asks, setAsks] = useState(0);
   // Owner 62y2: the Roman and AI offer waits until the package sheet closes.
   useRomanJoinOfferHold(open !== null);
+  // Android: this light page opens over a green one, or while the first one comes in, and keeps the clock it opens with.
+  const sheet = useSandSheet(open !== null);
+  useDarkClockWhile(open !== null && Platform.OS === 'android');
 
   useEffect(() => {
     const sync = () => {
@@ -30,7 +35,7 @@ export default function JoinPackageHost() {
   const page = (
     <Modal
       key={asks}
-      visible={open !== null}
+      visible={sheet.visible}
       animationType="slide"
       presentationStyle="pageSheet"
       onRequestClose={() => setOpen(null)}
@@ -41,5 +46,5 @@ export default function JoinPackageHost() {
     </Modal>
   );
   // An iPhone refuses the page while some other window stands or leaves: the next touch asks for it again.
-  return <><AskAgain asked={open !== null} again={() => setAsks((n) => n + 1)} />{page}</>;
+  return <><AskAgain asked={open !== null} again={() => setAsks((n) => n + 1)} />{sheet.clock}{page}</>;
 }

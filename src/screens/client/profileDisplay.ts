@@ -194,7 +194,7 @@ export function buildTargetRows(
     ? nonNegative(p.macro_target_fat_g) ?? nonNegative(p.fat_target)
     : nonNegative(current?.fats_g);
   if (calories === undefined) return [];
-  const rows: TargetRow[] = [{ label: 'Calories', value: `${Math.round(calories)} kcal` }];
+  const rows: TargetRow[] = [{ label: 'Calories', value: `${Math.round(calories).toLocaleString('en-US')} kcal` }];
   if (protein !== undefined) rows.push({ label: 'Protein', value: `${Math.round(protein)} g` });
   if (carbs !== undefined) rows.push({ label: 'Carbs', value: `${Math.round(carbs)} g` });
   if (fat !== undefined) rows.push({ label: 'Fat', value: `${Math.round(fat)} g` });

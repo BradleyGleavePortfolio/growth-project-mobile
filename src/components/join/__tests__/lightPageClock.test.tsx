@@ -51,7 +51,8 @@ function GreenPage() {
   return <Text>Home</Text>;
 }
 const app = (page: React.ReactElement) => render(<SafeAreaInsetsContext.Provider value={INSETS}>{page}<StatusBarBand /></SafeAreaInsetsContext.Provider>);
-const later = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
+/** Frame after frame, each one drawn at its end. */
+const later = async (ms: number) => { for (let t = 0; t < ms; t += 20) await act(async () => { await jest.advanceTimersByTimeAsync(20); }); };
 
 const real = Platform.OS;
 beforeEach(() => {

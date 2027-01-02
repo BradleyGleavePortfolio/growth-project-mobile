@@ -130,6 +130,8 @@ function AsksPage({ asks = FIRST, onDone, onClose }: Props) {
           value={when_done === 'send'}
           onValueChange={sendAnyway}
           trackColor={{ true: sc.accent, false: sc.border }}
+          thumbColor={sc.textOnAccent}
+          ios_backgroundColor={sc.border}
           accessibilityRole="switch"
           accessibilityLabel={ANYWAY}
           accessibilityState={{ checked: when_done === 'send' }}

@@ -33,6 +33,7 @@ import type { PendingDraftSummary } from '../../api/coachAi';
 import type { ClientsStackParamList } from '../../navigation/CoachNavigator';
 import type { CoachAiDraftType, CoachAiStatus } from '../../types/coachAi';
 import { errorMessage } from '../../types/common';
+import { useSandSheet } from '../../screens/client/active-workout/useSandSheet';
 import AiRefusalNotice from '../ai/AiRefusalNotice';
 import RomanFace from '../roman/RomanFace';
 import { aiRefusalOf, type AiRefusal } from '../../lib/ai/aiRefusal';
@@ -86,6 +87,11 @@ export default function CoachAiSection({
     formOpen.current = mode !== null;
     return () => { formOpen.current = false; };
   }, [mode]);
+
+  // Android: a dark clock first and room under it, these pages are light and the client's file is green.
+  const inboxSheet = useSandSheet(inboxOpen);
+  const workoutSheet = useSandSheet(mode === 'workout');
+  const insightSheet = useSandSheet(mode === 'insight');
 
   const ready = !!status?.ready;
   const look = useDraftLook(clientId, true);
@@ -346,13 +352,14 @@ export default function CoachAiSection({
       ) : null}
 
       {/* Pending drafts inbox modal */}
+      {inboxSheet.clock}
       <Modal
-        visible={inboxOpen}
+        visible={inboxSheet.visible}
         animationType="slide"
         presentationStyle="pageSheet"
         onRequestClose={() => setInboxOpen(false)}
       >
-        <View style={styles.modalContainer}>
+        <View style={[styles.modalContainer, inboxSheet.room]}>
           <ModalHeader
             title="Roman's drafts"
             onClose={() => setInboxOpen(false)}
@@ -394,13 +401,14 @@ export default function CoachAiSection({
       </Modal>
 
       {/* Workout modal */}
+      {workoutSheet.clock}
       <Modal
-        visible={mode === 'workout'}
+        visible={workoutSheet.visible}
         animationType="slide"
         presentationStyle="pageSheet"
         onRequestClose={closeModal}
       >
-        <View style={styles.modalContainer}>
+        <View style={[styles.modalContainer, workoutSheet.room]}>
           <ModalHeader title="Generate workout program" onClose={closeModal} />
           {/* Notes and Generate sit low: the sheet scrolls them above the keyboard. */}
           <AndroidKeyboardSpace><ScrollView contentContainerStyle={styles.modalContent} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
@@ -478,13 +486,14 @@ export default function CoachAiSection({
       </Modal>
 
       {/* Insight modal */}
+      {insightSheet.clock}
       <Modal
-        visible={mode === 'insight'}
+        visible={insightSheet.visible}
         animationType="slide"
         presentationStyle="pageSheet"
         onRequestClose={closeModal}
       >
-        <View style={styles.modalContainer}>
+        <View style={[styles.modalContainer, insightSheet.room]}>
           <ModalHeader title="Generate weekly insight" onClose={closeModal} />
           <ScrollView contentContainerStyle={styles.modalContent}>
             <Text style={styles.fieldLabel}>Window</Text>

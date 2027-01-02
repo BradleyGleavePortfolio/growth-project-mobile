@@ -21,6 +21,7 @@ import {
   reportNeedsEmergencyNote,
 } from '../../api/messagesApi';
 import { crisisWords } from '../../lib/crisisDial';
+import { useSandSheet } from '../../screens/client/active-workout/useSandSheet';
 
 export interface ReportMessageSheetProps {
   visible: boolean;
@@ -60,6 +61,7 @@ export function ReportMessageSheet({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>('');
   const scrollRef = useRef<ScrollView>(null);
+  const sheet = useSandSheet(visible); // Android: a dark clock first and room under it, this page is light and the chat is green
   useEffect(() => {
     if (revealError && error) scrollRef.current?.scrollToEnd({ animated: true });
   }, [revealError, error]);
@@ -134,14 +136,15 @@ export function ReportMessageSheet({
   );
 
   return (
-    <Modal
-      visible={visible}
+    <>{sheet.clock}<Modal
+      visible={sheet.visible}
       animationType="slide"
       presentationStyle="pageSheet"
       onRequestClose={handleClose}
     >
       <KeyboardAvoidingView
-        style={goal ? [styles.container, goal.container] : styles.container}
+        style={[styles.container, goal?.container, sheet.room]}
+        testID="report-message-page"
       >
         <View style={styles.header}>
           <Pressable
@@ -222,7 +225,7 @@ export function ReportMessageSheet({
           </Pressable>
         </View>
       </KeyboardAvoidingView>
-    </Modal>
+    </Modal></>
   );
 }
 

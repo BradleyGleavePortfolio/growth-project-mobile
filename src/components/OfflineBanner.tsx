@@ -1,13 +1,13 @@
 // Slim "you're offline" banner shown at the top of the root navigator.
 // Only renders when NetInfo reports the device is disconnected OR the internet
-// is explicitly unreachable. A null reachability value is treated as online to
+// is explicitly unreachable, asked twice (useOffline). A null reachability value is treated as online to
 // avoid false positives during the first few hundred ms of app launch.
 
 import React, { useContext, useEffect, useState, useSyncExternalStore } from 'react';
 import { View, Text, StyleSheet, Platform, StatusBar } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
-import { useNetworkStatus, isEffectivelyOnline } from '../hooks/useNetworkStatus';
+import { useNetworkStatus, isEffectivelyOnline, type NetworkStatus } from '../hooks/useNetworkStatus';
 import { colors, layout, lightTokens, typography } from '../theme/tokens';
 import { readUserCacheSync } from '../lib/userCache';
 import { isCoachLikeRole } from '../lib/roleSelectionGate';
@@ -37,13 +37,29 @@ export function useOfflineLine(words: string | null) {
   }, [page, words]);
 }
 
+// PHONE-LOOKS-3-M: with a connection, NetInfo asks one outside address whether the internet is there, and says no after one
+// failed answer, also while the server answers. It asks again by itself 5 seconds later (reachabilityShortTimeout), so the
+// bar waits for that second answer and the time it needs. No connection at all is said at once.
+const SECOND_ANSWER_MS = 8000;
+function useOffline(status: NetworkStatus): boolean {
+  const offline = !isEffectivelyOnline(status);
+  const oneAnswer = offline && status.isOnline;
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    if (!oneAnswer) return undefined;
+    const timer = setTimeout(() => setWaited(true), SECOND_ANSWER_MS);
+    return () => { clearTimeout(timer); setWaited(false); };
+  }, [oneAnswer]);
+  return offline && (!oneAnswer || waited);
+}
+
 export default function OfflineBanner() {
-  const status = useNetworkStatus();
+  const offline = useOffline(useNetworkStatus());
   const own = useSyncExternalStore(listen, sayingNow);
   // OFFLINE-BAND-IPHONE-M (203-D58 op 1): the phone's top inset from the one SafeAreaProvider (App.tsx), 0 with none
   // (tests, previews); read before the return below so every render runs the same hooks.
   const insetTop = useContext(SafeAreaInsetsContext)?.top ?? 0;
-  if (isEffectivelyOnline(status)) return null;
+  if (!offline) return null;
   // Read when the banner shows, which is when the network changes.
   const coach = isCoachLikeRole(readUserCacheSync()?.role);
   // iPhone: the band is laid out from the top of the screen, under the app's opaque top strip (StatusBarBand, as tall

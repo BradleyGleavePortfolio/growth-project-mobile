@@ -24,14 +24,16 @@ export const STATUS_BAR_BAND_Z_INDEX = 1000; // above app content, below modal l
 // removes only that entry, so the newest focused screen paints the band and
 // the order of one screen's blur and the next one's focus does not matter.
 let owners: { color: string; over?: boolean }[] = [];
+let darkAsked = 0;
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 };
+const tell = () => listeners.forEach((listener) => listener());
 const setOwners = (next: typeof owners) => {
   owners = next;
-  listeners.forEach((listener) => listener());
+  tell();
 };
 
 export function useStatusBarBand(color: string) {
@@ -54,6 +56,20 @@ export function useStatusBarBandWhile(color: string, focused: boolean, over = fa
   }, [color, focused, over]);
 }
 
+// PHONE-LOOKS-3-M: for a light page that opens by itself over whatever green page stands or comes in just then (JoinPackageHost):
+// the strip keeps its colour and the clock over it is dark, whoever takes the band meanwhile.
+export function useDarkClockWhile(asked: boolean) {
+  useEffect(() => {
+    if (!asked) return undefined;
+    darkAsked += 1;
+    tell();
+    return () => {
+      darkAsked -= 1;
+      tell();
+    };
+  }, [asked]);
+}
+
 // K1-OVERVIEW: the coach's client file, whose deep-forest masthead runs to the top edge.
 export function ForestStatusBar() {
   useStatusBarBand(lightTokens.surface.masthead);
@@ -63,13 +79,14 @@ export function ForestStatusBar() {
 export function StatusBarBand() {
   const insets = useSafeAreaInsets();
   const color = useSyncExternalStore(subscribe, () => (owners.find((o) => o.over) ?? owners[owners.length - 1])?.color);
+  const dark = useSyncExternalStore(subscribe, () => darkAsked > 0);
   if (insets.top <= 0) return null;
   return (
     <View
       testID="status-bar-band"
       pointerEvents="none"
       style={[styles.band, { height: insets.top, backgroundColor: color ?? STATUS_BAR_BONE }]}
-    >{color && color !== STATUS_BAR_BONE ? <StatusBar style="light" /> : null}</View>
+    >{color && color !== STATUS_BAR_BONE && !dark ? <StatusBar style="light" /> : null}</View>
   );
 }
 
