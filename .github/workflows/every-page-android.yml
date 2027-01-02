@@ -1,0 +1,56 @@
+# Throwaway, never merged: a release build with the switches of the store file opens every page on a drawn Android phone, signed in with made-up
+# people against the real server code running on this same machine. No secret, no account, nothing leaves the machine; the file is for the emulator only.
+name: Every page Android
+
+on:
+  push:
+    branches: ['ci/alm-every-page-android-*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: every-page-android
+  cancel-in-progress: false
+
+env:
+  CI: '1'
+  EXPO_NO_DOTENV: '1'
+  EXPO_NO_TELEMETRY: '1'
+  EXPO_OFFLINE: '1'
+  SENTRY_DISABLE_AUTO_UPLOAD: 'true'
+
+jobs:
+  native:
+    name: The app
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: The built app, when it was built before
+        id: built
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: app
+          key: every-page-android-6b95133b-${{ hashFiles('.github/every-page/env.js', '.github/every-page/native.sh', '.github/every-page/certs.sh') }}
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        if: steps.built.outputs.cache-hit != 'true'
+        with:
+          node-version: 22.13
+          cache: npm
+      - if: steps.built.outputs.cache-hit != 'true'
+        run: npm ci
+      - name: Build it
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          node .github/every-page/env.js >> "$GITHUB_ENV"
+          set -a; eval "$(node .github/every-page/env.js | sed "s/=\(.*\)/='\1'/")"; set +a
+          bash .github/every-page/native.sh
+      - name: Keep it
+        if: steps.built.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: app
+          key: ${{ steps.built.outputs.cache-primary-key }}
