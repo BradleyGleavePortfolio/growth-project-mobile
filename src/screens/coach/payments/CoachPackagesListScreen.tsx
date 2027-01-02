@@ -27,6 +27,7 @@ import type { NavigationProp, ParamListBase } from '@react-navigation/native';
 import { coachPackagesApi, CoachPackage, isWelcomePackage } from '../../../api/packagesApi';
 import { errorCode, errorMessage, errorStatus } from '../../../types/common';
 import { mediumTap } from '../../../utils/haptics';
+import { useBackToHome } from '../../../navigation/backToHome';
 import { track } from '../../../lib/analytics';
 import { useTheme } from '../../../theme/ThemeProvider';
 import type { SemanticTokens, Tokens } from '../../../theme/tokens';
@@ -42,6 +43,7 @@ import { isShareable, priceWords, ShareButtons, usePackageLink, usePayGate } fro
 
 interface Props {
   navigation: NavigationProp<ParamListBase>;
+  route?: { params?: object };
 }
 
 /** Seen by the owner in the picked drawing (#ALM-E209). On the page of one package it is FINISH_GET_PAID_TO_SHARE. */
@@ -72,7 +74,8 @@ function packagesConfigCopy(code: string): { title: string; body: string } {
   }
 }
 
-export default function CoachPackagesListScreen({ navigation }: Props) {
+export default function CoachPackagesListScreen({ navigation, route }: Props) {
+  useBackToHome({ navigation, route: route ?? {} });
   const { semanticColors, tokens } = useTheme();
   const styles = useMemo(() => makeStyles(semanticColors, tokens), [semanticColors, tokens]);
   const clock = useScreenInsets().top;

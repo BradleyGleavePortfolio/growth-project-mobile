@@ -12,6 +12,7 @@ import MoneyHomeCard from "../../../components/coach/money/MoneyHomeCard";
 import BriefHomeCard from "../../../components/coach/brief/BriefHomeCard";
 import { featureFlags } from "../../../config/featureFlags";
 import PushPermissionCard from "../../../components/home/PushPermissionCard";
+import { FROM_HOME } from "../../../navigation/backToHome";
 import { coachLandingTab } from "../../../navigation/coachLanding";
 import CoachSetupChecklist, {
   type ChecklistTarget,
@@ -50,20 +51,21 @@ export default function CoachHomeCards({ part = "all", brief = true }: { part?: 
         case "get_paid":
           navigation.navigate("SettingsStack", {
             screen: "CoachSetup",
-            params: { section: "get_paid" },
+            params: { section: "get_paid", ...FROM_HOME },
             initial: false,
           });
           return;
         case "invite":
           navigation.navigate("SettingsStack", {
             screen: "CoachSetup",
-            params: { section: "invite" },
+            params: { section: "invite", ...FROM_HOME },
             initial: false,
           });
           return;
         case "package":
           navigation.navigate("SettingsStack", {
             screen: "CoachPackagesList",
+            params: FROM_HOME,
             initial: false,
           });
           return;

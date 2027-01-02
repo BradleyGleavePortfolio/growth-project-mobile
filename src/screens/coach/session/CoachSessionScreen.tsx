@@ -17,6 +17,7 @@ import { useBookingOptions } from '../../../hooks/useCalendar';
 import { useMarkInWeeks, useMoveInWeeks } from '../../../hooks/useCoachCalendar';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { useApproveSession, useDeclineSession, useSession } from '../../../hooks/useScheduling';
+import { FROM_CALENDAR } from '../../../navigation/backToHome';
 import { openInboxChat } from '../../../navigation/coachInbox';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { gold, layout, spacing, typography, voiceFaces } from '../../../theme/tokens';
@@ -232,7 +233,7 @@ function SessionPage({ session: is, navigation, inView, refetch }: { session: Co
         <>
           {told ? <View testID="session-told"><Notice icon="information-circle-outline">{told}</Notice></View> : null}
           {before ? <BeforeTheCall read={week.read} file={first ? `${first}'s file` : "your client's file"} onCall={near ? () => navigation.navigate('CallPage', { clientId, clientName: name ?? 'Your client' }) : undefined} onOpen={() => navigation.getParent?.()?.navigate('ClientsStack',
-            { screen: 'ClientDetail', params: { clientId, clientName: name ?? 'Your client' }, initial: false })} /> : null}
+            { screen: 'ClientDetail', params: { clientId, clientName: name ?? 'Your client', ...FROM_CALENDAR }, initial: false })} /> : null}
           {confirmed || facts.length ? (
             <WhiteCard style={s.rows}>
               {facts.map(([key, icon, words], i) => (

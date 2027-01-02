@@ -17,6 +17,7 @@ import RomanChatScreen from '../screens/roman/RomanChatScreen';
 import ClientDetailScreen from '../screens/coach/ClientDetailScreen';
 import ClientPlanScreen, { type ClientPlanParamList } from '../screens/coach/client-plan/ClientPlanScreen';
 import ProgramsStackNavigator from './ProgramsStackNavigator';
+import { backToSettings } from './backToHome';
 // Codes: the b#658 Codes screen when the server has code tools on, else the legacy InviteCodesScreen.
 import CoachCodesEntry from '../screens/coach/CoachCodesEntry';
 import ClientMessagesScreen from '../screens/coach/ClientMessagesScreen';
@@ -200,7 +201,7 @@ export type SafetyAlertParams = {
   sentAt: string;
 };
 
-type CoachSetupParams = { section: 'get_paid' | 'invite' } | undefined;
+type CoachSetupParams = { section: 'get_paid' | 'invite'; from?: 'home' } | undefined;
 
 export type ClientsStackParamList = {
   /** view 'needs' (lookup flag on): the Needs you list at any roster size, for the coach Home's Needs you tile. */
@@ -333,7 +334,7 @@ export type SettingsStackParamList = {
   CoachConnect: undefined;
   /** S-COACH — wizard "Get paid" / "Invite" steps, reachable after setup. */
   CoachSetup: CoachSetupParams;
-  CoachPackagesList: undefined;
+  CoachPackagesList: { from?: 'home' } | undefined;
   CoachPackageEdit: { packageId: string | null };
   CoachPackageSubscribers: { packageId: string; title: string };
   /** PR-17 M2 — coach package content-authoring screen. */
@@ -437,6 +438,7 @@ function HeaderBell({ onPress, besideGear = false }: { onPress: () => void; besi
 function ClientsStackNavigator() {
   return (
     <ClientsStack.Navigator
+      screenListeners={backToSettings}
       screenOptions={({ navigation }) => ({
         headerShown: false,
         contentStyle: { backgroundColor: Colors.background },
@@ -722,6 +724,7 @@ function CalendarStackNavigator() {
   const [week, setWeek] = useState(false); // the coach's week stands: only a server that has it books a session
   return (
     <WeekStands.Provider value={setWeek}><CalendarStack.Navigator
+      screenListeners={backToSettings}
       screenOptions={{
         headerShown: true,
         headerTitle: '',
