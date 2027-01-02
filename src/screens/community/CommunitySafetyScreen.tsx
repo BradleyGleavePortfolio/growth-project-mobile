@@ -31,7 +31,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import HapticPressable from '../../components/HapticPressable';
 import { ThreadHeader } from '../../components/community';
 import { useTheme } from '../../theme/useTheme';
-import { spacing, radius } from '../../theme/tokens';
+import { spacing, radius, voiceFaces } from '../../theme/tokens';
 import { describeCommunityFailure } from '../../api/communityErrors';
 import { crisisWords } from '../../lib/crisisDial';
 import { SupportEmailFallback, useSupportEmail } from '../../components/support/SupportEmailFallback';
@@ -291,6 +291,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { padding: spacing.lg, paddingBottom: spacing['3xl'] },
   heading: {
+    fontFamily: voiceFaces.medium,
     fontSize: 13,
     fontWeight: '500',
     textTransform: 'uppercase',
@@ -303,7 +304,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     padding: spacing.lg,
   },
-  body: { fontSize: 15, lineHeight: 22 },
+  body: { fontFamily: voiceFaces.regular, fontSize: 15, lineHeight: 22 },
   item: { marginTop: spacing.sm },
   linkRow: {
     minHeight: 44,
@@ -312,7 +313,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginTop: spacing.sm,
   },
-  link: { fontSize: 15, fontWeight: '600' },
+  link: { fontFamily: voiceFaces.semibold, fontSize: 15, fontWeight: '600' },
   blockRow: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
   back: {
     minHeight: 44,
@@ -322,7 +323,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   noticeGap: { marginTop: spacing.lg },
-  noticeTitle: { fontWeight: '600' },
-  noticeDate: { fontSize: 13, marginTop: 2 },
+  noticeTitle: { fontFamily: voiceFaces.semibold, fontWeight: '600' },
+  noticeDate: { fontFamily: voiceFaces.regular, fontSize: 13, marginTop: 2 },
   unblock: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
 });

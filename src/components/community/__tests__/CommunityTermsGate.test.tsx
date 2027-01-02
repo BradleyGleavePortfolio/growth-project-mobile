@@ -105,6 +105,14 @@ describe('CommunityTermsGate', () => {
     expect(screen.getByText('Read the Terms of Service')).toBeTruthy();
   });
 
+  it('names one of the app\'s own faces on every line, so a phone never draws the guidelines in its own letters', async () => {
+    const screen = await renderGate();
+    await screen.findByTestId('community-terms-gate');
+    const lines = screen.container.queryAll((n) => n.type === 'Text' && (n.parent as { type?: unknown } | null)?.type !== 'Text');
+    expect(lines.length).toBeGreaterThan(10);
+    expect(lines.filter((n) => !/^Inter_|^ionicons$/.test(String(StyleSheet.flatten(n.props.style)?.fontFamily))).length).toBe(0);
+  });
+
   it('"Agree and continue" opens Community and stores the agreement for this person only', async () => {
     const screen = await renderGate();
     await fireEvent.press(await screen.findByTestId('community-terms-agree'));
