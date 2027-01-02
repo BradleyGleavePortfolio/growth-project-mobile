@@ -51,19 +51,21 @@ export function formatTime(d: Date, tz: string = resolveClientTimezone()): strin
   }).format(d);
 }
 
+/**
+ * The zone's name, read behind the date it stands with ("10/5/2026, GMT+1"). Not from formatToParts: on an iPhone that cuts
+ * at every sign that is no letter or number, and leaves "GMT" of "GMT+1" and "Pacific" of "Pacific Standard Time".
+ */
+const zoneName = (d: Date, tz: string, timeZoneName: 'short' | 'long'): string =>
+  new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName }).format(d).replace(/^[\d/]+,?\s*/, '');
+
 /** Short zone name at that instant, e.g. "PDT" or "GMT+1". */
 export function zoneAbbrev(d: Date, tz: string): string {
-  const part = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'short' })
-    .formatToParts(d)
-    .find((p) => p.type === 'timeZoneName');
-  return part?.value ?? tz;
+  return zoneName(d, tz, 'short') || tz;
 }
 
 /** The word people use for a zone, the same in winter and in summer: "Eastern", "Central European"; else its short name. */
 export function zoneWord(d: Date, tz: string): string {
-  const long = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'long' })
-    .formatToParts(d)
-    .find((p) => p.type === 'timeZoneName')?.value ?? '';
+  const long = zoneName(d, tz, 'long');
   const word = long.replace(/ (Standard|Daylight|Summer) Time$/, '');
   return word === long ? zoneAbbrev(d, tz) : word;
 }

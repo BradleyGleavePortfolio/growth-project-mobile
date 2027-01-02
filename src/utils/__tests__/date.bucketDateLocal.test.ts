@@ -1,4 +1,4 @@
-import { bucketDateLocal } from '../date';
+import { addDays, bucketDateLocal } from '../date';
 
 /**
  * Regression coverage for the streak miscount bug (P0-4): toISOString()
@@ -42,6 +42,34 @@ describe('bucketDateLocal', () => {
       'Asia/Tokyo',
     ]) {
       expect(bucketDateLocal(d, tz)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
+  });
+
+  it('PHONE-ONLY: is YYYY-MM-DD on a phone whose own locale data writes en-CA as 05/21/2026 (CLDR 42)', () => {
+    const Real = Intl.DateTimeFormat;
+    const phone = jest.spyOn(Intl, 'DateTimeFormat').mockImplementation(((locale?: string, o?: Intl.DateTimeFormatOptions) =>
+      new Real(locale === 'en-CA' ? 'en-US' : locale, o)) as typeof Intl.DateTimeFormat);
+    try {
+      // A zone no other test here asks for: the formatter of a zone is kept.
+      expect(bucketDateLocal(new Date('2026-05-21T12:00:00Z'), 'Europe/Lisbon')).toBe('2026-05-21');
+    } finally {
+      phone.mockRestore();
+    }
+  });
+});
+
+describe('addDays', () => {
+  it('PHONE-ONLY: the next day is the next day on a phone that flew west with the app open', () => {
+    // The engine keeps the old zone for Date (here the zone of this machine), Intl already knows the new one.
+    const Real = Intl.DateTimeFormat;
+    const phone = jest.spyOn(Intl, 'DateTimeFormat').mockImplementation(((locale?: string, o?: Intl.DateTimeFormatOptions) =>
+      new Real(locale, { timeZone: 'Pacific/Pago_Pago', ...o })) as typeof Intl.DateTimeFormat);
+    try {
+      expect(addDays('2026-05-21', 1)).toBe('2026-05-22');
+      expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
+      expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+    } finally {
+      phone.mockRestore();
     }
   });
 });
