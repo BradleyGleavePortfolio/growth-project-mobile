@@ -21,6 +21,9 @@ export interface RecordedFoodEntry {
   notes?: string | null;
   food_item: {
     name: string;
+    brand_or_restaurant?: string | null;
+    /** The food's own serving in words, "1 slice (16g)". */
+    serving_description?: string | null;
     calories: number;
     protein_g: number;
     /** Null: not known (utils/log/notKnown.ts). */
@@ -31,41 +34,57 @@ export interface RecordedFoodEntry {
   photo?: CoachMealPhoto | null;
 }
 
+/** FAST-FOOD-M (owner #DYN-E125): a fast of the client's own timer (server: src/coach/client-fasts.ts). */
+export interface ClientFast {
+  id: string;
+  start_time: string;
+  /** Null while it runs. */
+  end_time: string | null;
+  /** The client's own day it ended on, YYYY-MM-DD; their today while it runs. A plain day, never a moment. */
+  day: string;
+}
+
 interface FoodTimelinePage {
   meals?: RecordedFoodEntry[];
+  /** Absent from a server of before FAST-FOOD-BE: nothing is said of fasts. */
+  fasts?: ClientFast[];
+  /** The client's own zone ("America/Los_Angeles"), by which `day` is counted; absent from an older server. */
+  client_time_zone?: string | null;
   error?: string;
 }
 
 export class FoodReviewUnavailableError extends Error {}
+/** The client is not this coach's any more, or never was. */
+export const NOT_YOUR_CLIENT = 'This client is not available. Return to Clients and select a current client.';
 
 // The timeline returns at most 100 entries per slice, with mealsCursor
 // supported by the existing controller. A 30-day review routinely exceeds
 // one page; never present that first page as the complete food history.
 // Servers that sort the meals slice by eat date only can repeat the
 // boundary day's entries on the next page, so each entry id is kept once.
-export async function loadCoachFoodReview(clientId: string, days: 7 | 14 | 30) {
-  const meals: RecordedFoodEntry[] = [];
-  const seen = new Set<string>();
-  let cursor: string | undefined;
+// The fasts come a hundred a page too, with a fastsCursor of their own.
+export async function loadCoachFoodReview(clientId: string, days: 7 | 14 | 30 | 90) {
+  const meals = new Map<string, RecordedFoodEntry>();
+  const fasts = new Map<string, ClientFast>();
+  const query = new URLSearchParams({ days: String(days) });
   for (;;) {
-    const query = new URLSearchParams({ days: String(days) });
-    if (cursor) query.set('mealsCursor', cursor);
     const { data } = await api.get<FoodTimelinePage>(
       `/coach/clients/${clientId}/timeline?${query.toString()}`,
     );
     if (data.error) {
-      throw new FoodReviewUnavailableError('This client is not available. Return to Clients and select a current client.');
+      throw new FoodReviewUnavailableError(NOT_YOUR_CLIENT);
     }
     if (!Array.isArray(data.meals)) {
       throw new FoodReviewUnavailableError('Food logs were not returned. Refresh to load the client’s recorded meals.');
     }
-    for (const entry of data.meals) {
-      if (seen.has(entry.id)) continue;
-      seen.add(entry.id);
-      meals.push(entry);
+    const page = { meals: data.meals, fasts: Array.isArray(data.fasts) ? data.fasts : [] };
+    for (const entry of page.meals) meals.set(entry.id, entry);
+    for (const fast of page.fasts) fasts.set(fast.id, fast);
+    if (page.meals.length < 100 && page.fasts.length < 100) {
+      return { meals: [...meals.values()], fasts: [...fasts.values()], timeZone: data.client_time_zone ?? null };
     }
-    if (data.meals.length < 100) return { meals };
     // Page from the last raw row, even when it was a repeat.
-    cursor = data.meals[data.meals.length - 1].id;
+    if (page.meals.length) query.set('mealsCursor', page.meals[page.meals.length - 1].id);
+    if (page.fasts.length) query.set('fastsCursor', page.fasts[page.fasts.length - 1].id);
   }
 }

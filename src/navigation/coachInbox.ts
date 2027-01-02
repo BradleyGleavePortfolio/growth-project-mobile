@@ -42,7 +42,7 @@ export const CoachUnread = createContext<number | undefined>(undefined);
  * over the inbox (`initial: false`), so the bar shows Messages and Back returns
  * to the inbox, like any inbox; off, in Clients over the client list, as today.
  * With the six tabs, every chat button in a client's file (both Message {first}
- * buttons, Summary's Messages, Logs' Send feedback) opens it the inbox way
+ * buttons, Summary's Messages, Message on the food page) opens it the inbox way
  * (SAFETY-CARD, #CARD-MESSAGE-DEST, #CARD-MESSAGE-ALL op 1), and so do Message
  * {first} on a safety alert and Send check-in on a weekly insight, which keeps
  * its drafted text (SAFETY-CHAT-ROUTE); off, those open over the screen.

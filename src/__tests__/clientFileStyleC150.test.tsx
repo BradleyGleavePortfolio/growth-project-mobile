@@ -42,7 +42,6 @@ function mockMarker(id: string) {
 }
 jest.mock('../screens/coach/client-detail/SummaryTab', () => ({ SummaryTab: mockMarker('summary-body') }));
 jest.mock('../screens/coach/client-detail/WorkoutsTab', () => ({ WorkoutsTab: mockMarker('workouts-body') }));
-jest.mock('../screens/coach/client-detail/FoodLogReviewSection', () => ({ FoodLogReviewSection: mockMarker('logs-body') }));
 jest.mock('../screens/coach/client-detail/TimelineTab', () => ({ TimelineTab: mockMarker('timeline-body') }));
 jest.mock('../screens/coach/client-detail/ProgressTab', () => ({ ProgressTab: mockMarker('progress-body') }));
 jest.mock('../screens/coach/client-detail/HealthFitnessTab', () => ({ HealthFitnessTab: () => null }));
@@ -74,6 +73,7 @@ const file = () => (
         <Stack.Screen name="ClientDetail" component={ClientDetailScreen} />
         <Stack.Screen name="ClientMessages">{() => null}</Stack.Screen>
         <Stack.Screen name="CallPage">{() => null}</Stack.Screen>
+        <Stack.Screen name="ClientFood">{() => null}</Stack.Screen>
         <Stack.Screen name="Messages">{() => null}</Stack.Screen>
       </Stack.Navigator>
     </NavigationContainer>
@@ -249,7 +249,8 @@ it('the open tab scrolls into view', async () => {
 // Tap map: every tap lands somewhere real.
 it.each<[string, string, (v: Awaited<ReturnType<typeof render>>) => void]>([
   ['Workouts card', 'file-card-workouts', (v) => expect(v.getByText('workouts-body')).toBeTruthy()],
-  ['Food card', 'file-card-food', (v) => expect(v.getByText('logs-body')).toBeTruthy()],
+  ['Food card', 'file-card-food', () => expect(ref.getCurrentRoute()).toMatchObject({ name: 'ClientFood', params })],
+  ['Logs tab', 'file-tab-logs', () => expect(ref.getCurrentRoute()).toMatchObject({ name: 'ClientFood', params })],
   ['Check-ins card', 'file-card-checkins', (v) => expect(v.getByText('timeline-body')).toBeTruthy()],
   ['Weigh-ins card', 'file-card-weighins', (v) => expect(v.getByText('progress-body')).toBeTruthy()],
   ['Summary tab', 'file-tab-summary', (v) => expect(v.getByText('summary-body')).toBeTruthy()],
@@ -299,7 +300,7 @@ it('a failed This week read offers Try again in place', async () => {
 });
 
 // B2 (FIXK1OV): the old header's message icon is gone with the flag on, so Message {first} is pinned on every section.
-it.each(TABS)('Message stays pinned on the %s tab and opens the thread in Messages', async (key) => {
+it.each(TABS.filter((key) => key !== 'logs'))('Message stays pinned on the %s tab and opens the thread in Messages', async (key) => {
   const view = await render(file());
   await view.findByText('1 this week · 1 to review');
   await fireEvent.press(view.getByTestId(`file-tab-${key}`));

@@ -57,7 +57,7 @@ jest.mock('../lookup/ClientPeekSheet', () => ({
     const { Pressable, View } = jest.requireActual('react-native');
     const tap = (id: string, run: () => void) => h(Pressable, { testID: id, onPress: run });
     return p.client ? h(View, null, mockText(`peek ${p.client.id}`),
-      tap('stub-logs', () => p.onOpen(p.client, { screen: 'ClientDetail', tab: 'logs' })),
+      tap('stub-logs', () => p.onOpen(p.client, { screen: 'ClientFood' })),
       tap('stub-pay', () => p.onOpen(p.client, { screen: 'ClientPayments' })),
       tap('stub-message', () => p.onOpen(p.client, { screen: 'chat' })),
       tap('stub-nudge', () => p.onNudge(p.client)), p.children) : null;
@@ -71,6 +71,7 @@ import { CoachTeamEntryContext } from '../../../navigation/coachTeamEntry';
 import { useCoachStore } from '../../../store/coachStore';
 import { useBlockedUsersStore } from '../../../store/blockedUsersStore';
 import { featureFlags } from '../../../config/featureFlags';
+import { cacheStorage } from '../../../storage/mmkv';
 import { layout } from '../../../theme/tokens';
 
 // Pins EXPO_PUBLIC_FF_COACH_TABS_V2 off: this file opens chats over the Clients list (coachInbox.ts:18 sends them to Messages when on).
@@ -179,7 +180,8 @@ describe('UI-4 Needs you (under 15 clients)', () => {
     await fireEvent.press(screen.getByTestId('lookup-row-c2'));
     expect(screen.getByText('peek c2')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('stub-logs'));
-    expect(navigate).toHaveBeenLastCalledWith('ClientDetail', { clientId: 'c2', clientName: 'Theo Grant', initialTab: 'logs' });
+    // The food over the client's file, so Back leads there.
+    expect(navigate.mock.calls.slice(-2)).toEqual([['ClientDetail', { clientId: 'c2', clientName: 'Theo Grant' }], ['ClientFood', { clientId: 'c2', clientName: 'Theo Grant' }]]);
     expect(screen.queryByText('peek c2')).toBeNull();
     await fireEvent.press(screen.getByTestId('lookup-row-c2'));
     await fireEvent.press(screen.getByTestId('stub-pay'));
@@ -440,6 +442,27 @@ describe('UI-4 Search first (15 or more)', () => {
     await fireEvent.press(screen.getByTestId('lookup-az-m0'));
     expect(screen.getByText('peek m0')).toBeTruthy();
     await waitFor(() => expect(JSON.parse(mockCache.get('coach_lookup_recent:coach-1') ?? '[]')).toEqual(['m0', 'moved-away', 'm9']));
+  });
+  it('CALM-LOAD: the list comes with Opened recently in it, and a client opened now joins it only once the coach has left the page', async () => {
+    mockCache.set('coach_lookup_recent:coach-1', JSON.stringify(['m9']));
+    const heard: Record<string, (() => void)[]> = {};
+    const page = { ...(nav as object), addListener: (e: string, cb: () => void) => ((heard[e] ??= []).push(cb), () => undefined) } as never;
+    mockGetClients.mockImplementation(async (status: string) => ({ data: status === 'archived' ? [] : MANY }));
+    mockUnread.mockResolvedValue({ data: { total: 0, by_client: {} } });
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((r) => { answer = r; });
+    const recent = (k: string) => k === 'coach_lookup_recent:coach-1'; // the page reads other keys of this phone too
+    const read = jest.spyOn(cacheStorage, 'getStringAsync').mockImplementation(async (k) => { if (recent(k)) await held; return mockCache.get(k); });
+    await render(<ClientLookupScreen navigation={page} />);
+    await waitFor(() => expect(screen.getByTestId('lookup-count')).toBeTruthy());
+    expect([read.mock.calls.filter(([k]) => recent(k)).length, !!screen.queryByTestId('lookup-everyone'), !!screen.queryByText('Loading clients')]).toEqual([1, false, true]);
+    await act(async () => answer());
+    expect([!!screen.queryByTestId('lookup-everyone'), !!screen.queryByTestId('lookup-row-m9')]).toEqual([true, true]);
+    await fireEvent.press(screen.getByTestId('lookup-az-m0'));
+    await waitFor(() => expect(JSON.parse(mockCache.get('coach_lookup_recent:coach-1') ?? '[]')).toEqual(['m0', 'm9']));
+    expect(!!screen.queryByTestId('lookup-row-m0')).toBe(false); // nothing moved under the finger
+    await act(async () => heard.blur.forEach((cb) => cb()));
+    expect(screen.getByTestId('lookup-row-m0')).toBeTruthy();
   });
   it('the side index appears once Everyone is near the top; a touch, a slide or a screen reader step jumps to a letter', async () => {
     await mount(MANY);

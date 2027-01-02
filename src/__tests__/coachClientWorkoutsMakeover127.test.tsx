@@ -54,7 +54,6 @@ const mockDetail = {
 jest.mock('../screens/coach/client-detail/useClientDetailData', () => ({ useClientDetailData: () => mockDetail }));
 jest.mock('../screens/coach/client-detail/SummaryTab', () => ({ SummaryTab: ({ openWorkoutRequest }: { openWorkoutRequest: boolean }) =>
   jest.requireActual('react').createElement(jest.requireActual('react-native').Text, null, openWorkoutRequest ? 'AI generator requested' : 'Summary content') }));
-jest.mock('../screens/coach/client-detail/FoodLogReviewSection', () => ({ FoodLogReviewSection: () => jest.requireActual('react').createElement(jest.requireActual('react-native').Text, null, 'Logs content') }));
 jest.mock('../screens/coach/client-detail/ProgressTab', () => ({ ProgressTab: () => jest.requireActual('react').createElement(jest.requireActual('react-native').Text, null, 'Progress content') }));
 jest.mock('../screens/coach/client-detail/HealthFitnessTab', () => ({ HealthFitnessTab: () => jest.requireActual('react').createElement(jest.requireActual('react-native').Text, null, 'Fitness content') }));
 jest.mock('../screens/coach/client-detail/SleepRecoveryTab', () => ({ SleepRecoveryTab: () => jest.requireActual('react').createElement(jest.requireActual('react-native').Text, null, 'Recovery content') }));
@@ -77,8 +76,8 @@ const session = (id: string, weight = 135, rpe: number | null = 8): WorkoutSessi
   }]),
 });
 const tabProps = { colors: testColors, styles: makeStyles(testColors), clientName: 'Sam Lee' };
-const screenProps = (navigate: Props['navigation']['navigate'], goBack: Props['navigation']['goBack']): Props => ({
-  navigation: { navigate, goBack } as Props['navigation'],
+const screenProps = (navigate: Props['navigation']['navigate'], goBack: Props['navigation']['goBack'], push = jest.fn()): Props => ({
+  navigation: { navigate, goBack, push, isFocused: () => true } as unknown as Props['navigation'],
   route: { key: 'client-detail', name: 'ClientDetail', params: { clientId: 'client-1', clientName: 'Sam Lee' } },
 });
 beforeEach(() => { jest.clearAllMocks(); jest.spyOn(Alert, 'alert').mockImplementation(() => undefined); });
@@ -167,14 +166,18 @@ it('REFINE-2-6: a day is written as "Jan 1", with its year only when that is not
 });
 
 it('preserves all eight tab destinations and both AI actions, including client-copy navigation', async () => {
-  const navigate = jest.fn(); const goBack = jest.fn();
-  const props = screenProps(navigate, goBack);
+  const navigate = jest.fn(); const goBack = jest.fn(); const push = jest.fn();
+  const props = screenProps(navigate, goBack, push);
   const s = await render(<ClientDetailScreen {...props} />);
-  for (const label of ['Summary', 'Logs', 'Progress', 'Fitness', 'Recovery', 'Timeline', 'Weekly']) {
+  for (const label of ['Summary', 'Progress', 'Fitness', 'Recovery', 'Timeline', 'Weekly']) {
     await fireEvent.press(s.getByText(label));
     expect(s.getByText(`${label} content`)).toBeTruthy();
     expect(s.getByRole('tab', { name: label })).toHaveStyle({ minWidth: 44, minHeight: 48 });
   }
+  // FAST-FOOD-M: Logs is the client's food on a page of its own, over the file and the tab that was open.
+  await fireEvent.press(s.getByText('Logs'));
+  expect(push).toHaveBeenCalledWith('ClientFood', { clientId: 'client-1', clientName: 'Sam Lee', today: undefined });
+  expect(s.getByText('Weekly content')).toBeTruthy();
   expect(mockDetail.loadTimeline).toHaveBeenCalledWith(90);
   expect(mockDetail.loadWeeklySummaries).toHaveBeenCalledWith(90);
   await fireEvent.press(s.getByText('Workouts'));

@@ -52,7 +52,6 @@ export const makeDrStyles = (colors: ThemeColors) =>
     paddingBottom: 12,
   },
   chip: {
-    // As the chips of Logs (styles.foodReviewChip).
     minHeight: layout.touchMin,
     justifyContent: 'center',
     paddingVertical: 6,
