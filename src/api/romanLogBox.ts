@@ -24,7 +24,7 @@ const FoodSchema = PortionSchema.extend({
   brand: z.string().nullable().catch(null),
   source: z.enum(SOURCES).nullable().catch(null),
   /** The food as GET /foods/search gives it; null on a logged line. */
-  item: z.record(z.string(), z.unknown()).nullable().catch(null).transform((v) => v as RawFoodItem | null),
+  item: z.record(z.string(), z.unknown()).nullable().catch(null).transform((v) => v as unknown as RawFoodItem | null),
 });
 const LineSchema = z.object({
   /** `{message id}:{line}`: the entry's one-time key (client_uuid). */

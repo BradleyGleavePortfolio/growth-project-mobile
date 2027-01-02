@@ -249,7 +249,7 @@ export function QuantityPickerContent({
         />
         {under}
         {inBox ? (
-          <View style={styles.boxLinks}>
+          <View style={[styles.boxLinks, screenSize.fontScale > 1.2 ? styles.boxLinksNear : null]}>
             <TextLink label="Choose another food" tone="accent" disabled={saving} onPress={inBox.onOther} testID="quantity-other-food" />
             {inBox.onRemove ? <TextLink label="Remove" tone="accent" disabled={saving} onPress={inBox.onRemove} testID="quantity-remove" /> : null}
           </View>
@@ -356,6 +356,7 @@ const makeStyles = (sc: ReturnType<typeof useTheme>['semanticColors']) => StyleS
   typedUnit: { marginRight: 'auto', marginTop: 14, flexShrink: 1 },
   hint: { textAlign: 'center' },
   boxLinks: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 24, marginTop: 4 },
+  boxLinksNear: { columnGap: 4 }, // both links on one line at 360 with large letters, as drawn
   amountUnit: {
     fontFamily: typography.body.fontFamily,
     fontSize: 16,

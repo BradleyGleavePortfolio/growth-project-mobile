@@ -117,8 +117,7 @@ export default function LogBoxSheet({ line, start, mealType, day, userId, onLog,
       browseUnavailable={browseUnavailable}
       browseLoading={browseLoading}
       onSelectFood={(food) => {
-        const first = bank.first(food);
-        setAmount(firstAmount(food, { ...NO_PORTION, name: food.name, brand: null, source: null, item: null, ...first }, false));
+        setAmount(firstAmount(food, bank.first(food), false));
         setPicked({ food, own: false });
       }}
       manualMode={!!manual}

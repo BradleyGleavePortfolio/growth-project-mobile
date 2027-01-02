@@ -6,9 +6,11 @@
 import React from 'react';
 import { AccessibilityInfo, Alert, Keyboard } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
-import boxes from './boxes.json';
+import made from './boxes.json';
+import type { RomanLogBox } from '../../../../api/romanLogBox';
 
-type Name = keyof typeof boxes;
+type Name = keyof typeof made;
+const boxes = made as unknown as Record<Name, { message: string; say: string; box: RomanLogBox }>;
 type Body = { client_uuid: string; food_item_id: string; quantity_multiplier: number; meal_type: string; date: string; original_quantity: number; original_unit: string };
 const mockNet = { isOnline: true, isInternetReachable: true as boolean | null };
 /** The stand-in server. */
@@ -90,8 +92,10 @@ jest.mock('../../../../services/sentry', () => ({ captureError: jest.fn(), setSe
 jest.mock('../../../../lib/analytics', () => ({ track: jest.fn() }));
 jest.mock('../../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'client-1', firstName: 'Margaret' }) }));
 jest.mock('../../../../hooks/useCoachlessClient', () => ({ useCoachlessClient: () => false }));
-const mockNavigation = { goBack: jest.fn(), navigate: jest.fn(), heard: {} as Record<string, () => void>,
-  addListener: jest.fn((event: string, run: () => void) => { mockNavigation.heard[event] = run; return () => undefined; }), getParent: () => ({ navigate: mockNavigation.navigate }) };
+const mockNavigate = jest.fn();
+const mockHeard: Record<string, () => void> = {};
+const mockNavigation = { goBack: jest.fn(), navigate: mockNavigate, getParent: () => ({ navigate: mockNavigate }),
+  addListener: (event: string, run: () => void) => { mockHeard[event] = run; return () => undefined; } };
 jest.mock('@react-navigation/native', () => ({ NavigationContext: jest.requireActual('react').createContext(mockNavigation) }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('../../../../components/roman/RomanAvatar', () => () => null);
@@ -176,7 +180,7 @@ describe('a breakfast in one sentence', () => {
     expect(mockDay.refreshShownDay).toHaveBeenCalledWith('client-1', '2027-01-02', true);
     await tap(r, '-food');
     expect(mockDay.loadDayData).toHaveBeenCalledWith('client-1', '2027-01-02');
-    expect(mockNavigation.navigate).toHaveBeenCalledWith('Log', { screen: 'FoodDay', pop: true });
+    expect(mockNavigate).toHaveBeenCalledWith('Log', { screen: 'FoodDay', pop: true });
   });
 
   it('a lost answer: the box says what is in and what is not, and Confirm again makes no second entry', async () => {
@@ -211,7 +215,7 @@ describe('a breakfast in one sentence', () => {
     await waitFor(() => expect(r.getByText('Breakfast, 3 foods')).toBeTruthy());
     mockServer.rows.clear();
     await new Promise((done) => { setTimeout(done, 5); });
-    await act(async () => { mockNavigation.heard.focus(); });
+    await act(async () => { mockHeard.focus(); });
     await waitFor(() => expect(r.getByText('Confirm')).toBeTruthy());
   });
 });
@@ -412,7 +416,7 @@ describe('the chat around it', () => {
     expect(r.getByText(boxes.eggs.say)).toBeTruthy();
     expect(r.queryByTestId('roman-log-box')).toBeNull();
     const { reads } = mockServer;
-    await act(async () => { mockNavigation.heard.focus?.(); });
+    await act(async () => { mockHeard.focus?.(); });
     expect(mockServer.reads).toBe(reads); // no more asked of the server than before
   });
 
@@ -453,7 +457,7 @@ describe('the chat around it', () => {
   it('a sentence of Roman stands above the box where the server says so', async () => {
     const r = await askFor('eggs', { content: 'Good start.' });
     expect(r.queryByText('Good start.')).toBeNull();
-    const words = boxes.eggs.box as { replaces_text: boolean };
+    const words = boxes.eggs.box;
     words.replaces_text = false;
     try {
       const again = await open();
