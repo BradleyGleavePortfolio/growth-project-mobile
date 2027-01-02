@@ -94,6 +94,7 @@ import { logger } from '../../../utils/logger';
 
 const onRefresh = jest.fn(async () => undefined);
 const props: RingsHomeScreenProps = {
+  user: mockUser as RingsHomeScreenProps['user'],
   day: {
     ready: true, error: null, retrying: false, calories: 1030, calorieTarget: 1850, carbsTarget: 200, fatTarget: 60,
     protein: 73, carbs: 100, fat: 38, proteinTarget: 150, simple: false, waterOz: 48,
