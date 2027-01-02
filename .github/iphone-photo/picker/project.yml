@@ -1,0 +1,17 @@
+name: Picker
+options:
+  deploymentTarget: { iOS: '16.4' }
+targets:
+  PickerUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Tests]
+    settings:
+      GENERATE_INFOPLIST_FILE: YES
+      PRODUCT_BUNDLE_IDENTIFIER: org.example.picker
+      CODE_SIGN_IDENTITY: '-'
+      SWIFT_VERSION: '5.0'
+schemes:
+  PickerUITests:
+    build: { targets: { PickerUITests: [test] } }
+    test: { targets: [PickerUITests] }
