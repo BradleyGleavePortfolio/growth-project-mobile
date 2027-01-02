@@ -12,6 +12,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   Animated,
+  BackHandler,
   Easing,
   LayoutAnimation,
   Pressable,
@@ -48,6 +49,7 @@ import {
   type BriefKind,
   type BriefTarget,
 } from './briefActions';
+import { markBriefOpened } from './briefOpened';
 
 export const BRIEF_LIGHT_POLL_MS = 5_000;
 export const BRIEF_LIGHT_POLL_TRIES = 12;
@@ -117,17 +119,22 @@ function useScreenReader(): boolean {
   return on;
 }
 
-export default function CoachBriefLightScreen() {
+/** `brief`: the one BriefOpensItself has just read, so the page opens with its words. In memory alone, never stored. */
+export type CoachBriefParams = { brief?: CoachBrief };
+
+export default function CoachBriefLightScreen({ route }: { route?: { params?: CoachBriefParams } }) {
   const navigation = useNavigation<Nav>();
   const focused = useIsFocused();
   useStatusBarBandWhile(FIELD_TOP, focused);
   const user = useCurrentUser();
+  const coachId = user?.id;
   const reduced = useReducedMotion();
   const reader = useScreenReader();
   const still = reduced || reader;
   const insets = useScreenInsets();
   const { width } = useWindowDimensions();
-  const [state, setState] = useState<LoadState>({ kind: 'loading' });
+  const given = route?.params?.brief;
+  const [state, setState] = useState<LoadState>(given ? { kind: 'ready', brief: given } : { kind: 'loading' });
   const [revealed, setRevealed] = useState(false);
   const [fit, setFit] = useState({ room: 0, view: 0, content: 0, rows: 0 });
   const one = needsOneScroll(fit.room, fit.content, fit.rows);
@@ -190,8 +197,14 @@ export default function CoachBriefLightScreen() {
   }, [settle]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (!given || !settle(given)) void load();
+  }, [given, load, settle]);
+
+  // However it was opened, its words were on the screen: it does not come up by itself again today (BriefOpensItself).
+  const read = state.kind === 'ready';
+  useEffect(() => {
+    if (read && coachId) void markBriefOpened(coachId);
+  }, [read, coachId]);
 
   const regenerate = useCallback(async (): Promise<boolean> => {
     try {
@@ -271,6 +284,17 @@ export default function CoachBriefLightScreen() {
     if (still) return close();
     Animated.timing(fade, { toValue: 0, duration: 250, useNativeDriver: true }).start(() => close());
   };
+  // The phone's own Back leaves as "Thank you, Roman" does, to Home and not to the Settings page underneath.
+  const back = useRef(leave);
+  back.current = leave;
+  useEffect(() => {
+    if (!focused) return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      back.current();
+      return true;
+    });
+    return () => sub.remove();
+  }, [focused]);
   const list = (kind: BriefKind, items: CoachBriefActionItem[]) => navigation.navigate('CoachBriefList', { kind, items });
   const open = (action: BriefAction) => {
     void HapticService.softImpact();
