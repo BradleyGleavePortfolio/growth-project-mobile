@@ -17,8 +17,10 @@ const mockServer = {
   rows: new Map<string, Body & { id: string }>(), saves: [] as Body[], deletes: [] as string[], posts: [] as [string, unknown][], reads: 0,
   /** What the next saves meet: a cut line before or after the server stored it, or a refusal. */
   cut: [] as ('before' | 'after' | 'refused')[],
+  moved: false,
   view() {
     const { box } = boxes[this.name];
+    if (this.moved) return { ...box, lines: box.lines.map((l) => ({ ...l, key: `${l.key}:moved` })), state: 'expired' };
     const lines = box.lines.map((l, n) => ({ ...l, entry_id: this.rows.get(l.key)?.id ?? null, removed: this.removed.includes(n) }));
     const saved = lines.filter((l) => l.entry_id).length;
     const open = lines.some((l) => !l.entry_id && !l.removed && l.status !== 'not_found');
@@ -105,7 +107,7 @@ const sync = require('../../../../services/foodLogSync');
 const realFetch = global.fetch;
 const sent: string[] = [];
 beforeEach(async () => {
-  Object.assign(mockServer, { isNew: true, name: 'eggs', asked: false, dismissed: false, removed: [], more: {}, rows: new Map(), saves: [], deletes: [], posts: [], reads: 0, cut: [] });
+  Object.assign(mockServer, { isNew: true, name: 'eggs', asked: false, dismissed: false, removed: [], more: {}, rows: new Map(), saves: [], deletes: [], posts: [], reads: 0, cut: [], moved: false });
   mockNet.isOnline = true;
   sent.length = 0;
   await AsyncStorage.clear();
@@ -423,6 +425,15 @@ describe('the chat around it', () => {
     const r = await askFor('eggs', { safety_actions: ['call_911'] });
     expect(r.getByText(boxes.eggs.say)).toBeTruthy();
     expect(r.queryByTestId('roman-log-box')).toBeNull();
+  });
+
+  it('a box that a correction replaced points to the new one and cannot be confirmed', async () => {
+    mockServer.asked = true;
+    mockServer.moved = true;
+    const r = await open();
+    await waitFor(() => expect(r.getByText('See the new box below.')).toBeTruthy());
+    expect(r.getByText('Breakfast, 3 foods')).toBeTruthy();
+    expect(r.queryByText('Confirm')).toBeNull();
   });
 
   it('a sentence of Roman stands above the box where the server says so', async () => {

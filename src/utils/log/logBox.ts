@@ -29,7 +29,7 @@ const shownNumber = (n: number) => {
   const part = PARTS.find(([v]) => Math.abs(n - whole - v) <= 0.02)?.[1];
   return part ? `${whole || ''}${part}` : String(Math.round(n * 100) / 100);
 };
-const NO_PLURAL = /^(?:extra|large|medium|small|big|whole|white|raw|cooked|dry|drained|ml)$/;
+const NO_PLURAL = /^(?:inch|extra|large|medium|small|big|whole|white|raw|cooked|dry|drained|ml)$/;
 const many = (n: number, word: string) => {
   const one = word.replace(/(ss|x|ch)es$/, '$1').replace(/([^s])s$/, '$1');
   return n <= 1 || NO_PLURAL.test(word) ? one : `${one}${/(?:ss|x|ch)$/.test(one) ? 'es' : 's'}`;
@@ -131,8 +131,12 @@ export function linesOf(box: RomanLogBox, drafts: Record<number, LineDraft>, kep
   });
 }
 
-/** `ask`: a question stands first. `part`: some are logged and some are not, after a save that got no answer. */
-export type BoxState = 'ask' | 'waiting' | 'part' | 'done' | 'offline' | 'dismissed' | 'expired';
+/**
+ * `ask`: a question stands first. `part`: some are logged and some are not, after a save that got no answer. `moved`: the client
+ * corrected it ("make it 3"), and a newer box of the chat holds its foods under the same keys.
+ */
+export type BoxState = 'ask' | 'waiting' | 'part' | 'done' | 'offline' | 'dismissed' | 'expired' | 'moved';
+const isMoved = (l: ShownLine) => l.key.endsWith(':moved');
 const isOpen = (l: ShownLine) => !l.saved && !l.removed;
 /** The line Roman asks about now: one question at a time, before Confirm. */
 export const askedLine = (lines: ShownLine[]) => lines.find((l) => isOpen(l) && (l.status === 'choose' || l.status === 'ask_amount'));
@@ -141,8 +145,8 @@ export function stateOf(box: RomanLogBox, lines: ShownLine[], put: boolean | nul
   const saved = lines.filter((l) => l.saved);
   if (saved.length && !lines.some((l) => isOpen(l) && l.status !== 'not_found')) return saved.some((l) => l.saved === 'offline') ? 'offline' : 'done';
   if (saved.length) return askedLine(lines) ? 'ask' : 'part';
+  if (box.state === 'expired') return lines.some(isMoved) ? 'moved' : 'expired';
   if (put ?? box.state === 'dismissed') return 'dismissed';
-  if (box.state === 'expired') return 'expired';
   return askedLine(lines) ? 'ask' : 'waiting';
 }
 /** The lines Confirm logs. */

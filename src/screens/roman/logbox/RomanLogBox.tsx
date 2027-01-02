@@ -64,7 +64,7 @@ export default function RomanLogBox({ box, userId, readBoxes, onSeeFood, onTouch
   const isGold = todo.some((l) => !l.amount_said);
   const open = (n: number, start: 'amount' | 'search') => { if (!busy) { setChoosing(false); setSheet({ n, start }); } };
 
-  const eyebrow = state === 'done' ? 'Done' : state === 'offline' ? 'Saved offline' : state === 'dismissed' || state === 'expired' ? 'Not logged'
+  const eyebrow = state === 'done' ? 'Done' : state === 'offline' ? 'Saved offline' : state === 'dismissed' || state === 'expired' || state === 'moved' ? 'Not logged'
     : state !== 'ask' ? 'Roman suggests' : askedLine(lines)?.status === 'choose' ? 'Which one?' : 'Roman asks';
   const head = (title: string, right?: React.ReactNode) => (
     <>
@@ -115,6 +115,7 @@ export default function RomanLogBox({ box, userId, readBoxes, onSeeFood, onTouch
 
   const body = () => {
     const asked = askedLine(lines);
+    if (state === 'moved') return <>{head(`${meal}, ${foodsWord(shown.length)}`)}<Text style={s.note}>See the new box below.</Text></>;
     if (state === 'dismissed' || state === 'expired') {
       return (
         <>

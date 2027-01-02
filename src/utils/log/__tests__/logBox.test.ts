@@ -18,8 +18,8 @@ it('a changed amount is counted by the rule of the Food tab and said as the serv
   const three = portionOf(item('eggs', 0), 3, 'serving')!;
   expect([three.label, three.kcal]).toEqual(['3 large', 215]);
   expect(portionOf(item('bigmac', 0), 2, 'serving')!.label).toBe('2 sandwiches');
-  expect([amountWords(null, 1.5, 'cup'), amountWords(null, 1, 'g'), amountWords({ serving_size: '2 tbsp (32g)' }, 1, 'serving'), amountWords({ serving_size: '12 fl oz' }, 2, 'serving')])
-    .toEqual(['1½ cups', '1 gram', '2 tablespoons', '24 fluid ounces']);
+  expect([amountWords(null, 1.5, 'cup'), amountWords(null, 1, 'g'), amountWords({ serving_size: '2 tbsp (32g)' }, 1, 'serving'), amountWords({ serving_size: '12 fl oz' }, 2, 'serving'),
+    amountWords({ serving_size: '6 inch sub' }, 1, 'serving')]).toEqual(['1½ cups', '1 gram', '2 tablespoons', '24 fluid ounces', '6 inch sub']);
 });
 
 it('the same portion as the server sent gives the same numbers and the same words', () => {
@@ -70,6 +70,9 @@ it('a box waits, asks one question at a time, is part, done, put away or over', 
   expect(at(box('eggs'), save(box('eggs'), 0))).toBe('part');
   expect(at(box('cake'), save(box('cake'), 0))).toBe('done'); // the cake is in no list: it waits in the finished box
   expect([at(box('eggs', { state: 'dismissed' })), at(box('eggs', { state: 'dismissed' }), {}, false), at(box('eggs', { state: 'expired' }))]).toEqual(['dismissed', 'waiting', 'expired']);
+  // "Make it 3": the newer box of the chat holds its foods now.
+  const moved = box('eggs', { state: 'expired' });
+  expect(at({ ...moved, lines: moved.lines.map((l) => ({ ...l, key: `${l.key}:moved` })) })).toBe('moved');
   expect(toLog(linesOf(box('cake'), {}, {}, {})).map((l) => l.asked)).toEqual(['eggs']);
 });
 
