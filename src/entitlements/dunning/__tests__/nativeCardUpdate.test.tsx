@@ -495,8 +495,9 @@ describe('outcome copy (integer minor units, no exclamation marks)', () => {
     expect(updateCardIntro(PAST_DUE, '$150.00')).toBe(updateCardIntro(PAST_DUE));
     for (const status of [PAST_DUE, LOCKED, { ...PAST_DUE, plan_closed: true }]) {
       const said = updateCardIntro(status, '$450.00');
-      expect(said).not.toContain('$');
-      expect(said).toContain('the open balance is charged to it right away');
+      expect(said).toContain('Your last payment to');
+      expect(said).toContain('Add a card that works and $450.00 is charged to it right away.');
+      expect(said.match(/\$[\d.]+/g)).toEqual(['$450.00']);
     }
     // Ten unpaid days closed this plan; another one of this client stays open, so the state is not "locked".
     const closed = updateCardIntro({ ...PAST_DUE, plan_closed: true });
@@ -781,6 +782,9 @@ describe('S-DUNNING-R3 money truth on the device', () => {
       await fireEvent.press(getByTestId('update-card-add'));
     });
     await findByText('Saving this card pays $450.00 now.');
+    // The sentence and the figure under it carry the same number: the one the server says is due.
+    await findByText(/Add a card that works and \$450\.00 is charged to it right away\./);
+    expect(getByTestId('update-card-figure', { includeHiddenElements: true })).toHaveTextContent('$450.00');
     expect(queryByText(/\$150\.00/)).toBeNull();
   });
 
