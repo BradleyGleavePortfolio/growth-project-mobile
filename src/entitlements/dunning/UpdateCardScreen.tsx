@@ -75,9 +75,13 @@ function inDunning(status: ClientDunningStatus | null | undefined): boolean {
   return Boolean(status?.enabled && (status.state === 'past_due' || status.state === 'locked'));
 }
 
-/** What this screen will do with the money, said before the client acts. */
-export function updateCardIntro(status: ClientDunningStatus | null | undefined): string {
-  const amount = formatDunningAmount(status?.amount_cents ?? null, status?.currency ?? null);
+/**
+ * What this screen will do with the money, said before the client acts. MONEY-WALK: the status names one missed
+ * payment. When the quote asks for more (a later month is unpaid too), the words name no amount, the figure does.
+ */
+export function updateCardIntro(status: ClientDunningStatus | null | undefined, quoteTotal: string | null = null): string {
+  const missed = formatDunningAmount(status?.amount_cents ?? null, status?.currency ?? null);
+  const amount = quoteTotal && quoteTotal !== missed ? null : missed;
   const coach = status?.coach_name ?? 'your coach';
   if (inDunning(status) && isRefundCycle(status)) {
     if (status?.billing_paused === false) {
@@ -91,12 +95,13 @@ export function updateCardIntro(status: ClientDunningStatus | null | undefined):
     // R-DISPUTE-PAUSE (B-353-3 / B-353-7): the three facts; no charge, no
     // comeback, no support fix and no future-payment line are promised.
     // B-353-8: a dispute or inquiry, never "took back" (an inquiry moves no money).
-    return `Your bank opened a dispute or inquiry about a payment${amount ? ` of ${amount}` : ''} to ${coach}. ${disputePauseFacts(
+    return `Your bank opened a dispute or inquiry about a payment${missed ? ` of ${missed}` : ''} to ${coach}. ${disputePauseFacts(
       status?.coach_name,
       disputeScope(status),
     )}`;
   }
-  if (inDunning(status) && status?.state === 'locked') {
+  // A plan closed for this payment is paused, also while another plan of the client keeps the app open.
+  if (inDunning(status) && (status?.state === 'locked' || status?.plan_closed)) {
     return amount
       ? `Your payment of ${amount} to ${coach} did not go through, so your plan is paused. Add a card that works and ${amount} is charged to it right away. Your plan comes back as soon as it clears.`
       : `Your last payment to ${coach} did not go through, so your plan is paused. Add a card that works and the open balance is charged to it right away. Your plan comes back as soon as it clears.`;
@@ -492,7 +497,7 @@ export function UpdateCardScreen({ route, navigation }: UpdateCardScreenProps) {
         </View>
       ) : null}
       <Text style={[payText.body, { color: ink.body }]} testID="update-card-intro">
-        {updateCardIntro(status)}
+        {updateCardIntro(status, quoteTotal)}
       </Text>
       {cardOnFile || figure ? (
         <PayCard edge="top">
