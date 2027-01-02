@@ -35,6 +35,11 @@ jest.mock('../../../api/packagesApi', () => ({
 }));
 const mockConnect = jest.fn();
 jest.mock('../../../api/coachSetupApi', () => ({ coachSetupApi: { connectStatus: () => mockConnect() } }));
+const mockCode = jest.fn();
+jest.mock('../../../api/coachCodesApi', () => ({
+  ...jest.requireActual('../../../api/coachCodesApi'),
+  coachCodesApi: { create: (...a: unknown[]) => mockCode(...a) },
+}));
 
 import CoachPackagesListScreen from '../payments/CoachPackagesListScreen';
 import CoachPackageEditScreen from '../payments/CoachPackageEditScreen';
@@ -109,6 +114,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   for (const k of ['list', 'update', 'publish', 'unpublish', 'archive', 'mintShareLink']) mockApi[k] = jest.fn(never);
   mockConnect.mockReset().mockResolvedValue({ state: 'active' });
+  mockCode.mockReset().mockImplementation(never);
   jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.sharedAction } as never);
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -237,6 +243,76 @@ describe('the card of a package', () => {
       expect(alerts().map(([title]) => title)).toEqual(['Could not show the code']);
       expect(busy(view)).toEqual([false, false]);
     });
+  });
+});
+
+// The web page of a package's own link takes a card, so nobody gets a free package there. A coach code that carries it does.
+describe('a free package is shared with the coach code that gives it', () => {
+  const FREE = pkg({ title: 'First week', priceCents: 0, billingInterval: 'one_time' }); // its own link is there, and is not used
+  const JOIN = 'https://app.trygrowthproject.com/join/TGP-AAA1111';
+  const code = (over: object = {}) => ({ code: { id: 'k1', code: 'TGP-AAA1111', status: 'active', package: { id: 'p1', name: 'First week' }, grant_mode: 'free', ...over }, replayed: false });
+  const qr = (url: string) => qrPath(qrMatrix(url), 4);
+  const asked = () => mockCode.mock.calls.map(([, key]) => key);
+
+  it('Share sends the link of the code and QR code shows the same one; two quick taps and the next ones ask once', async () => {
+    mockCode.mockResolvedValue(code());
+    const view = await LIST(FREE);
+    await twice(await view.findByLabelText('Share First week'));
+    expect(mockCode.mock.calls).toEqual([[{ label: 'First week', package_id: 'p1', grant_mode: 'free' }, 'free-package-p1']]);
+    expect(sheet().mock.calls).toEqual([[{ message: `Join my coaching package: First week\n${JOIN}`, url: JOIN }]]);
+    await fireEvent.press(view.getByLabelText('QR code for First week'));
+    const page = within(view.getByTestId('package-code-page'));
+    expect(page.getByText('Free')).toBeTruthy();
+    expect(drawnCode(page.getByTestId('coach-code-qr'))).toBe(qr(JOIN));
+    await fireEvent.press(page.getByLabelText('Share First week'));
+    expect(sheet().mock.calls.map(([m]) => m.url)).toEqual([JOIN, JOIN]);
+    expect(mockCode).toHaveBeenCalledTimes(1);
+    expect(mockApi.mintShareLink).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the coach turned off', { status: 'revoked' }],
+    ['lost the package when it had a price for a while', { package: null, grant_mode: 'none' }],
+  ])('a code that %s is followed by one new code', async (_n, over) => {
+    mockCode.mockResolvedValueOnce(code({ id: 'k0', code: 'TGP-OLD0000', ...over })).mockResolvedValueOnce(code());
+    const view = await LIST(FREE);
+    await fireEvent.press(await view.findByLabelText('Share First week'));
+    expect(asked()).toEqual(['free-package-p1', 'free-package-k0']);
+    expect(sheet().mock.calls.map(([m]) => m.url)).toEqual([JOIN]);
+  });
+
+  it('a code that cannot be made: the words of today, and the next tap asks again', async () => {
+    mockCode.mockRejectedValue(offline());
+    const view = await LIST(FREE);
+    await fireEvent.press(await view.findByLabelText('Share First week'));
+    expect(alerts()).toEqual([['Could not share', 'The share link could not be made. Tap Share to try again.']]);
+    expect(sheet()).not.toHaveBeenCalled();
+    await fireEvent.press(view.getByLabelText('Share First week'));
+    expect(asked()).toEqual(['free-package-p1', 'free-package-p1']);
+  });
+
+  it('a name longer than a code may have is left out, so the code is made all the same', async () => {
+    mockCode.mockResolvedValue(code());
+    const view = await LIST(pkg({ ...FREE, title: 'A'.repeat(61) }));
+    await fireEvent.press(await view.findByLabelText(/^Share A/));
+    expect(mockCode.mock.calls[0][0]).toEqual({ label: undefined, package_id: 'p1', grant_mode: 'free' });
+  });
+
+  it('the coach puts a price on it while the page with its code is open: the page shows the link that sells it', async () => {
+    mockCode.mockResolvedValue(code());
+    const view = await LIST(FREE);
+    await fireEvent.press(await view.findByLabelText('QR code for First week'));
+    await fireEvent.press(view.getByLabelText('Close'));
+    let read: (v: unknown) => void = () => undefined;
+    mockApi.list.mockImplementation(() => new Promise((ok) => { read = ok; }));
+    await away();
+    await back();
+    await fireEvent.press(view.getByLabelText('QR code for First week'));
+    expect(drawnCode(view.getByTestId('coach-code-qr'))).toBe(qr(JOIN));
+    await act(async () => { read({ data: [pkg({ title: 'First week', priceCents: 4900, billingInterval: 'one_time' })] }); });
+    expect(drawnCode(view.getByTestId('coach-code-qr'))).toBe(codeOf('tok_1'));
+    await fireEvent.press(within(view.getByTestId('package-code-page')).getByLabelText('Share First week'));
+    expect(sheet().mock.calls.map(([m]) => m.url)).toEqual([buildPackageShareUrl('tok_1')]);
   });
 });
 
