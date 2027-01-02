@@ -814,8 +814,10 @@ describe('S-DUNNING-R3 money truth on the device', () => {
       await findByText('Saving this card pays $300.00 now.');
       currentStatus = CLEAR;
       currentQuote = { ...QUOTE, lines: [], totals: [] };
+      let scroll = getByTestId('update-card-intro').parent;
+      while (scroll && !scroll.props.refreshControl) scroll = scroll.parent;
       await act(async () => {
-        getByTestId('update-card-screen').props.refreshControl.props.onRefresh();
+        scroll?.props.refreshControl.props.onRefresh();
       });
       await findByText(/^Add a new card for your plan\./);
       expect(queryByTestId('update-card-figure', figure)).toBeNull();

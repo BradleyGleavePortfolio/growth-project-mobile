@@ -143,6 +143,7 @@ export function UpdateCardScreen({ route, navigation }: UpdateCardScreenProps) {
     (pending?.kind === 'approval' && formatDunningTotals(pending.quote.totals) !== quoteTotal);
   const approvedRef = useRef<ApprovedInvoice[]>([]);
   const autostarted = useRef(false);
+  const pressed = useRef(Boolean(route?.params?.autostart));
   // B-353-2: every action is owned by this mounted screen and the auth
   // generation it started under. After any await, a retired owner writes no
   // state, shows nothing, and starts no further request or native step.
@@ -237,6 +238,7 @@ export function UpdateCardScreen({ route, navigation }: UpdateCardScreenProps) {
   const startCard = useCallback(
     () =>
       run('card', async (isCurrent) => {
+        pressed.current = true;
         setResult(null);
         setPending(null);
         if (quoteStale) setQuote(null); // the old total does not come back while the new one is read
@@ -302,6 +304,28 @@ export function UpdateCardScreen({ route, navigation }: UpdateCardScreenProps) {
       void startCard();
     }
   }, [route?.params?.autostart, startCard]);
+
+  // The email, a push and the payment notice open this page without the press: what a card pays now is read for the first
+  // look too, and again with each new status, until the press reads it for the card form. Not read: the status speaks.
+  const owes = inDunning(status) && !isDisputeCycle(status) && !isRefundCycle(status);
+  useEffect(() => {
+    if (pressed.current) return undefined;
+    if (!owes) {
+      setQuote(null);
+      return undefined;
+    }
+    const isCurrent = claimOwner();
+    let newestRead = true;
+    dunningApi.getPaymentQuote().then(
+      (read) => {
+        if (newestRead && !pressed.current && isCurrent()) setQuote(read);
+      },
+      () => undefined,
+    );
+    return () => {
+      newestRead = false;
+    };
+  }, [claimOwner, owes, status]);
 
   const leave = useCallback(() => {
     if (navigation?.canGoBack?.()) navigation.goBack?.();
