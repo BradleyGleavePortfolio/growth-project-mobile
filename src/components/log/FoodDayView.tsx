@@ -44,7 +44,7 @@ import { addDays, formatDate, getTodayString } from '../../utils/date';
 import { assignmentDay } from '../../utils/workout/workoutDay';
 import { drawnPlanName } from '../../utils/workout/planDisplayName';
 import { buildPlanDay, buildUsualDay, dayWord, joinNames, loggedOn, newestReads, nextSlot, weekBefore, type DaySlot, type PastDay } from '../../utils/log/foodDay';
-import { buildTimeline, clockOf, dayLeft, mealOfClock, minutesOf, type TimelineItem } from '../../utils/log/foodTimeline';
+import { buildTimeline, clockOf, clockOn, dayLeft, mealOfClock, minutesOf, type TimelineItem } from '../../utils/log/foodTimeline';
 import { useMealPhotos } from '../../utils/log/mealPhotoLinks';
 import type { PlanLink } from '../../utils/log/planLink';
 import { hasParts } from '../../utils/log/mealFoods';
@@ -237,7 +237,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
   const workout = useMemo(() => {
     const row = (workouts.data ?? []).find((w) => assignmentDay(w) === p.selectedDate && !(w as { skipped_at?: string | null }).skipped_at);
     const name = row ? drawnPlanName((row.snapshot?.plan_name ?? row.workout_plan?.name ?? '').trim(), 'card') : '';
-    return row && name ? { name, time: row.scheduled_time ?? null } : null;
+    return row && name ? { name, time: row.scheduled_time ?? null, done: row.completed_at ? { min: clockOn(row.completed_at, p.selectedDate) } : null } : null;
   }, [workouts.data, p.selectedDate]);
   // A refused food sits with the extras at its time, marked (main's OFFLINE-FOOD-M rule).
   const items = useMemo(() => (day ? buildTimeline({ day: refused.length ? { ...day, extras: [...day.extras, ...refused] } : day, nowMin, workout }) : []),
@@ -438,7 +438,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
   const row = (it: TimelineItem) => {
     if (it.kind === 'now') return nowRow(s, it.min, () => p.onSomethingElse(mealOfClock(it.min)));
     if (it.kind === 'extra') return extraRow(s, it.log, reduced, p.onEditFood, isPlan, photoOf([it.log]), drawn);
-    if (it.kind === 'workout') return workoutRow(s, it.name, it.min);
+    if (it.kind === 'workout') return workoutRow(s, it, reduced);
     return it.slot === next ? nextRow(it.slot, it.min) : slotRow(it.slot, it.min);
   };
 
