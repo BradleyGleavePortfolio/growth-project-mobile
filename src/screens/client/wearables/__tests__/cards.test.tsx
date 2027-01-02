@@ -15,7 +15,7 @@ import { SleepStagesCard } from '../cards/SleepStagesCard';
 import { HrvTrendCard } from '../cards/HrvTrendCard';
 import { RespirationCard } from '../cards/RespirationCard';
 import { SleepConsistencyCard } from '../cards/SleepConsistencyCard';
-import { colors } from '../../../../theme/tokens';
+import { colors, lightTokens } from '../../../../theme/tokens';
 import { testColors } from '../recoveryTestColors';
 import type { SleepStagesView } from '../recoveryData';
 import { makeAccessibilitySubscription } from '../testSupport/accessibilityMocks';
@@ -131,6 +131,31 @@ describe('SleepStagesCard — plain language', () => {
     stages.slices.forEach(({ key }) => {
       const fill = StyleSheet.flatten(getByTestId(`sleep-stage-${key}`).props.style).backgroundColor;
       expect(StyleSheet.flatten(getByTestId(`sleep-stage-dot-${key}`).props.style).backgroundColor).toBe(fill);
+    });
+  });
+});
+
+describe('SleepStagesCard — told apart without colour (SLEEP-TONES-A)', () => {
+  const night = (...keys: ('light' | 'awake')[]): SleepStagesView => ({
+    totalMinutes: 30 * keys.length,
+    slices: keys.map((key) => ({ key, label: key === 'light' ? 'Light sleep' : 'Awake', minutes: 30, fraction: 1 / keys.length })),
+  });
+  const hollow = { backgroundColor: 'transparent', borderColor: lightTokens.textMuted, borderWidth: 1.5 };
+
+  it('Awake is an empty shape, in the bar and in the list; sleep is filled', async () => {
+    const { getByTestId } = await render(<SleepStagesCard stages={night('light', 'awake')} colors={testColors} />);
+    const style = (id: string) => StyleSheet.flatten(getByTestId(id).props.style);
+    for (const id of ['sleep-stage-awake', 'sleep-stage-dot-awake']) expect(style(id)).toMatchObject(hollow);
+    for (const id of ['sleep-stage-light', 'sleep-stage-dot-light']) expect(style(id).borderWidth).toBeUndefined();
+    // its edge follows the round end of the bar and starts straight beside its neighbour
+    expect(style('sleep-stage-awake')).toMatchObject({ borderTopRightRadius: 7, borderBottomRightRadius: 7 });
+    expect(style('sleep-stage-awake').borderTopLeftRadius ?? 0).toBe(0);
+  });
+
+  it('a night with only Awake is round at both ends, so its edge is whole', async () => {
+    const { getByTestId } = await render(<SleepStagesCard stages={night('awake')} colors={testColors} />);
+    expect(StyleSheet.flatten(getByTestId('sleep-stage-awake').props.style)).toMatchObject({
+      ...hollow, borderTopLeftRadius: 7, borderBottomLeftRadius: 7, borderTopRightRadius: 7, borderBottomRightRadius: 7,
     });
   });
 });
