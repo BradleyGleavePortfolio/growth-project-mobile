@@ -8,7 +8,7 @@
  */
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { act, render, screen, waitFor } from '@testing-library/react-native';
+import { act, render, screen } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import api from '../../../../services/api';
 import type { RecordedFoodEntry } from '../../../../api/coachFoodReviewApi';
@@ -52,14 +52,18 @@ function answer(...pages: Array<RecordedFoodEntry[] | Error>) {
   });
 }
 let cache: QueryClient;
+/** The answers come in a turn of their own (react-query). */
+const settled = () => act(async () => { await new Promise((done) => { setTimeout(done, 20); }); });
 async function open(words: string) {
   await render(<QueryClientProvider client={cache}><ClientFoodScreen /></QueryClientProvider>);
-  await waitFor(() => expect(screen.getByText(words)).toBeTruthy());
+  await settled();
+  expect(screen.getByText(words)).toBeTruthy();
 }
 /** These pictures fail at the same moment. */
-const fail = (...ids: string[]) => {
+const fail = async (...ids: string[]) => {
   const errors = ids.map((id) => screen.getByTestId(`coach-meal-photo-image-${id}`, H).props.onError as () => void);
-  return act(async () => errors.forEach((error) => error()));
+  await act(async () => errors.forEach((error) => error()));
+  await settled();
 };
 
 beforeEach(() => { jest.clearAllMocks(); cache = new QueryClient({ defaultOptions: { queries: { retryDelay: 1, gcTime: Infinity } } }); });
@@ -100,7 +104,7 @@ it('one failed picture shows the empty frame and reads the answer again exactly 
   await open('Food m1');
   expect(get).toHaveBeenCalledTimes(1);
   await fail('m1');
-  await waitFor(() => expect(screen.getByTestId('coach-meal-photo-image-m1', H).props.source).toEqual({ uri: FRESH }));
+  expect(screen.getByTestId('coach-meal-photo-image-m1', H).props.source).toEqual({ uri: FRESH });
   expect(get).toHaveBeenCalledTimes(2);
   expect(get).toHaveBeenLastCalledWith('/coach/clients/client-a/timeline?days=7');
   // The fresh link fails too: the frame stays empty and nothing more is read.

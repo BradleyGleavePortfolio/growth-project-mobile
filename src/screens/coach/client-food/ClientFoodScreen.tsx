@@ -90,7 +90,7 @@ function ClientFood({ clientId, clientName, today: known }: Params) {
       )}
       footer={weeksBack(before, today) < WEEKS ? (
         <View style={[s.foot, { borderTopColor: sc.border }]}>
-          <PrimaryButton testID="food-day-before" icon="chevron-back" label={formatDate(before)} onPress={() => go(before)} />
+          <PrimaryButton wrap testID="food-day-before" icon="chevron-back" label={formatDate(before)} onPress={() => go(before)} />
         </View>
       ) : undefined}
     >

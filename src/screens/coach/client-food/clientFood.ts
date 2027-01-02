@@ -61,11 +61,14 @@ export function mealsOfDay(foods: RecordedFoodEntry[], day: string, zone: string
   return meals.map(({ at, ...meal }) => ({ ...meal, time: at !== null && zone ? clockIn(at, zone) : null }));
 }
 
-/** "1,089 of 2,200 kcal, 101 of 165 g protein"; what has no goal stands alone. It parts at the comma only. */
+/** A line of numbers goes on to the next line at a comma only, never inside "28 g carbs". */
+const atCommas = (line: string) => line.replace(/([^,]) /g, `$1${NB}`);
+
+/** "1,089 of 2,200 kcal, 101 of 165 g protein"; what has no goal stands alone. */
 export function daySum(foods: RecordedFoodEntry[], goal: NutritionTargets | null): string {
   const { calories, protein } = sumFoodEntries(foods);
-  const part = (is: number, asked: number | null | undefined, unit: string) => `${kcalText(Math.round(is))}${asked ? ` of ${kcalText(asked)}` : ''} ${unit}`.replace(/ /g, NB);
-  return `${part(calories, goal?.calories, 'kcal')}, ${part(protein, goal?.protein, 'g protein')}`;
+  const part = (is: number, asked: number | null | undefined, unit: string) => `${kcalText(Math.round(is))}${asked ? ` of ${kcalText(asked)}` : ''} ${unit}`;
+  return atCommas(`${part(calories, goal?.calories, 'kcal')}, ${part(protein, goal?.protein, 'g protein')}`);
 }
 
 export const kcalWords = (foods: RecordedFoodEntry[]) => `${kcalText(Math.round(sumFoodEntries(foods).calories))}${NB}kcal`;
@@ -81,6 +84,6 @@ export function foodNumbers(food: RecordedFoodEntry): string {
   return grams(protein, carbs, fat, 10, notKnownOf(food.food_item));
 }
 function grams(protein: number, carbs: number, fat: number, to: 1 | 10, not?: { carbs: boolean; fat: boolean }): string {
-  const g = (n: number) => `${Math.round(n * to) / to}${NB}g`;
-  return `${g(protein)} protein, ${carbsFatWords(g(carbs), g(fat), not)}`;
+  const g = (n: number) => `${Math.round(n * to) / to} g`;
+  return atCommas(`${g(protein)} protein, ${carbsFatWords(g(carbs), g(fat), not)}`);
 }
