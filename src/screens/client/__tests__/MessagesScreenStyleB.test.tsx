@@ -582,6 +582,23 @@ describe('no signal: the chat read before is on the page', () => {
     expect([box(u), !!u.queryByLabelText(/Message: from the coach/)]).toEqual([false, false]);
   });
 
+  // A short chat has nothing older: a button that stood there until the answer came would take the whole chat up with it.
+  it.each([
+    [2, false],
+    [100, true],
+  ])('with a signal, a kept chat of %i messages: Load older on the page is %s, before the answer of the server as after it', async (many, older) => {
+    const rows = Array.from({ length: many }, (_, i) => row({ id: `m${i}`, sender_id: 'coach-9', body: `line ${i}` }));
+    mockList.mockResolvedValue({ data: rows });
+    const u = await readThenLeave();
+    let answer: () => void = () => undefined;
+    mockList.mockImplementation(() => new Promise((r) => { answer = () => r({ data: rows }); }));
+    await back(u);
+    const now = () => [!!u.queryByLabelText(/Message: line 0/), box(u), !!u.queryByText('Load older')];
+    expect(now()).toEqual([true, false, older]);
+    await act(async () => answer());
+    expect(now()).toEqual([true, true, older]);
+  });
+
   it.each([
     ['closed', async () => ({ data: [], headers: { 'x-conversation-closed': 'true' } })],
     ['without a coach', async () => { throw Object.assign(axiosErr(), { response: { status: 409, data: { code: 'NO_COACH_ASSIGNED' } } }); }],
