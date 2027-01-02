@@ -14,10 +14,12 @@ import {
 import { canFinish, clockSeconds, goesOn, paused, stepsOf, whenAnswer, type RunAnswers, type Step } from '../../../utils/run/runAnswers';
 import { inter, serif } from '../active-workout/line/LineRows';
 import { lineColors } from '../active-workout/line/lineRules';
-import { Answer, BigNumber, Chip, MoreRow, Question, Quiet, RunFrame, Sentence, styles as frame, useRoom, useRunSizes } from './RunFrame';
-import { runWords as w, saidSoFar } from './runWords';
+import { Answer, BigNumber, Chip, MoreRow, PauseStop, Question, Quiet, RunFrame, Sentence, styles as frame, useRoom, useRunSizes } from './RunFrame';
+import { liveWords as l, runWords as w, saidSoFar } from './runWords';
 
 const c = lineColors.light;
+/** A question's size on a low phone. */
+const LOW = 40;
 /** The server keeps no longer one; the whole day is long enough for a hike. */
 const MOST_MINUTES = 1440;
 const MOST_METERS = 1_000_000;
@@ -39,19 +41,23 @@ export interface RunAskProps {
   onLeave?: () => void;
   onFinish?: () => void;
   onMore?: () => void;
+  onUnits?: (system: UnitSystem) => void;
+  /** After Stop of a run that was measured: the words at the top take the Stop back, the phone's own Back leaves (`onLeave`), and the last answer saves. */
+  live?: { paused: boolean; goOn: () => void };
 }
 
 export function RunAsk(props: RunAskProps): React.ReactElement {
-  const { answers, step, system, last = [], inside = false, change = false, onAnswer, onStep, onBack, onLeave, onFinish, onMore } = props;
+  const { answers, step, system, last = [], inside = false, change = false, onAnswer, onStep, onBack, onLeave, onFinish, onMore, onUnits, live } = props;
   // "Something else", "Another day" and its days lie behind a question: back leads to it.
+  const { small } = useRunSizes();
   const [behind, setBehind] = useState<{ step: Step; at: string } | null>(null);
   const at = behind?.step === step ? behind.at : null;
   const open = (next: string | null) => setBehind(next ? { step, at: next } : null);
   // The clock has no question before it: Back is the cross, which asks.
-  const back = at ? () => open(at === 'more' || at === 'days' || at === instantDay(Date.now()) ? null : 'days') : step === 'clock' && onLeave ? undefined : onBack;
+  const back = at ? () => open(at === 'more' || at === 'days' || at === instantDay(Date.now()) ? null : 'days') : live ? live.goOn : step === 'clock' && onLeave ? undefined : onBack;
 
   const goBack = useRef(onLeave);
-  useEffect(() => { goBack.current = back ?? onLeave; });
+  useEffect(() => { goBack.current = live ? onLeave : back ?? onLeave; });
   useEffect(() => {
     const heard = BackHandler.addEventListener('hardwareBackPress', () => { goBack.current?.(); return !!goBack.current; });
     return () => heard.remove();
@@ -59,25 +65,27 @@ export function RunAsk(props: RunAskProps): React.ReactElement {
 
   const kind = runKind(answers.kind);
   const steps = stepsOf(answers).slice(1);
-  const bar = change || step === 'kind' ? undefined : steps.map((one) => (steps.indexOf(one) < Math.max(0, steps.indexOf(step)) ? 1 : 0));
+  const bar = change || live || step === 'kind' ? undefined : steps.map((one) => (steps.indexOf(one) < Math.max(0, steps.indexOf(step)) ? 1 : 0));
   const top = {
-    onBack: back, bar,
-    ...(change ? {} : onMore ? { onMore } : onFinish && canFinish(answers) && step !== 'kind' ? { word: { label: w.finish, onPress: onFinish } } : { onCross: onLeave }),
+    onBack: back, bar, ...(live ? { backWord: live.paused ? l.notDonePaused : l.notDone } : {}),
+    ...(change || live ? {} : onMore ? { onMore } : onFinish && canFinish(answers) && step !== 'kind' ? { word: { label: w.finish, onPress: onFinish } } : { onCross: onLeave }),
   };
   if (step === 'clock' && answers.clock) return <ClockPage {...props} />;
-  if (step === 'kind' || !kind) return <KindPage last={last} system={system} more={at === 'more'} onMore={() => open('more')} onKind={(one) => onAnswer({ kind: one.exercise })} top={{ ...top, bar: undefined }} />;
+  if (step === 'kind' || !kind) return <KindPage last={last} system={system} onUnits={onUnits} more={at === 'more'} onMore={() => open('more')} onKind={(one) => onAnswer({ kind: one.exercise })} top={{ ...top, bar: undefined }} />;
 
-  const said = saidSoFar(answers, system).filter((part) => part.step !== step);
-  const head = change || !said.length ? null : <Sentence said={said} onPress={onStep} fixed={inside ? 'kind' : undefined} />;
+  const all = saidSoFar(answers, system).filter((part) => part.step !== step);
+  const said = live ? (['kind', 'far', 'long'] as const).flatMap((one) => all.filter((part) => part.step === one)) : all;
+  const head = change || !said.length ? null : <Sentence said={said} onPress={onStep} fixed={live ? 'all' : inside ? 'kind' : undefined} />;
   if (step === 'long' || step === 'far') return <NumberPage {...props} kind={kind} head={head} top={top} />;
   if (step === 'hour') return <HourPage answers={answers} at={at} onAt={open} onHour={(hour) => onAnswer({ ...whenAnswer('earlier'), hour })} head={head} top={top} />;
   const pills = step === 'when'
-    ? [['now', w.now], ['done', w.done], ...(inside ? [] : [['earlier', w.earlier]])].map(([id, words]) => ({ id, words, on: false, onPress: () => onAnswer(whenAnswer(id as 'now' | 'done' | 'earlier')) }))
+    ? [...(inside ? [['now', w.now]] : []), ['done', w.done], ...(inside ? [] : [['earlier', w.earlier]])].map(([id, words]) => ({ id, words, on: false, onPress: () => onAnswer(whenAnswer(id as 'now' | 'done' | 'earlier')) }))
     : FELT.map(([felt, words]) => ({ id: String(felt), words, on: answers.felt === felt, onPress: () => onAnswer({ felt }) }));
   return (
     <RunFrame testID={`run-${step}`} {...top}>
       {head}
-      <Question text={step === 'when' ? w.when : w.felt} />
+      <Question text={step === 'when' ? w.when : w.felt} short={LOW} />
+      {live ? <Text allowFontScaling={false} style={inter(small, c.soft)}>{l.thenSaved}</Text> : null}
       <View style={local.air} />
       {pills.map(({ id, ...pill }) => <Answer key={id} testID={`run-answer-${id}`} {...pill} />)}
       {step === 'felt' ? <Quiet words={w.skip} onPress={() => onAnswer({ felt: null })} testID="run-skip" /> : null}
@@ -85,20 +93,23 @@ export function RunAsk(props: RunAskProps): React.ReactElement {
   );
 }
 
-type Top = Pick<React.ComponentProps<typeof RunFrame>, 'onBack' | 'onCross' | 'onMore' | 'word' | 'bar'>;
+type Top = Pick<React.ComponentProps<typeof RunFrame>, 'onBack' | 'backWord' | 'onCross' | 'onMore' | 'word' | 'bar'>;
 
 /** The last one stands first, with its numbers; the rest in their order. */
-function KindPage({ last, more, system, onMore, onKind, top }: { last: readonly SavedRun[]; more: boolean; system: UnitSystem; onMore: () => void; onKind: (kind: RunKind) => void; top: Top }) {
-  const { grow, small } = useRunSizes();
+export function KindPage({ last, more, now, line, system, onMore, onKind, onUnits, top }: {
+  last: readonly SavedRun[]; more: boolean; system: UnitSystem; onMore: () => void; onKind: (kind: RunKind) => void; onUnits?: (system: UnitSystem) => void; top: Top;
+  /** The kind of the run that goes on, and a line under the question. */ now?: RunKind; line?: string;
+}) {
+  const { grow, small, low } = useRunSizes();
   const [first] = last;
-  const rows = more ? MORE_KINDS : [...(first ? [first.kind] : []), ...RUN_KINDS.filter((one) => one !== first?.kind)];
-  const size = Math.round((more ? 27 : 32) * grow);
+  const rows = more ? MORE_KINDS : [...(now && !RUN_KINDS.includes(now) ? [now] : []), ...(first ? [first.kind] : []), ...RUN_KINDS.filter((one) => one !== first?.kind)];
+  const size = Math.round((more ? 27 : low ? 29 : 32) * grow);
   const facts = first ? [numbersText(first, unitFor(first.kind, system)), capital(dayText(first.day))].filter(Boolean).join(', ') : '';
   const row = (kind: RunKind | null, under = '') => (
     <HapticPressable
       key={kind?.exercise ?? 'other'} intent="light" onPress={() => (kind ? onKind(kind) : onMore())} accessibilityRole="button"
-      accessibilityLabel={[kind?.word ?? w.other, under].filter(Boolean).join('. ')} testID={`run-kind-${kind?.exercise ?? 'other'}`}
-      style={({ pressed }: { pressed: boolean }) => [local.kind, more && local.low, under && [local.last, frame.on], pressed && frame.pressed]}
+      accessibilityLabel={[kind?.word ?? w.other, under].filter(Boolean).join('. ')} accessibilityState={{ selected: !!now && kind === now }} testID={`run-kind-${kind?.exercise ?? 'other'}`}
+      style={({ pressed }: { pressed: boolean }) => [local.kind, more && local.low, low && local.short, (under || (now && kind === now)) && [local.last, frame.on], pressed && frame.pressed]}
     >
       <Text allowFontScaling={false} style={serif(size)}>{kind?.word ?? w.other}</Text>
       {under ? <Text allowFontScaling={false} style={inter(small, c.soft)}>{under}</Text> : null}
@@ -106,19 +117,27 @@ function KindPage({ last, more, system, onMore, onKind, top }: { last: readonly 
   );
   return (
     <RunFrame testID="run-kind" {...top}>
-      <Question text={w.which} style={more ? undefined : local.which} />
-      <View style={local.air} />
+      <Question text={w.which} short={LOW} style={more || now || low ? undefined : local.which} />
+      {line ? <Text allowFontScaling={false} style={[inter(small, c.soft), local.day]}>{line}</Text> : null}
+      <View style={[local.air, low && local.little]} />
       {rows.map((kind, i) => row(kind, !more && i === 0 && first ? w.lastTime(facts) : ''))}
       {more ? null : row(null)}
+      {onUnits && !more ? (
+        <View style={local.units}>
+          {(['imperial', 'metric'] as const).map((one) => <Chip key={one} words={w.units[one]} on={one === system} onPress={() => onUnits(one)} testID={`run-units-${one}`} />)}
+        </View>
+      ) : null}
     </RunFrame>
   );
 }
 
-function NumberPage({ step, answers, system, last = [], change, onAnswer, kind, head, top }: RunAskProps & { kind: RunKind; head: React.ReactNode; top: Top }) {
-  const { small } = useRunSizes();
-  const { room, page, part } = useRoom();
+function NumberPage({ step, answers, system, last = [], change, live, onAnswer, onUnits, kind, head, top }: RunAskProps & { kind: RunKind; head: React.ReactNode; top: Top }) {
+  const { small, low } = useRunSizes();
   const long = step === 'long';
+  const treadmill = !!live && !long && /treadmill/i.test(kind.exercise);
+  const { room, page, part } = useRoom();
   const unit = unitFor(kind, system);
+  const other = system === 'metric' ? 'imperial' : 'metric';
   const places = long ? 0 : placesOf(unit);
   const before = long ? answers.seconds : answers.meters;
   const was = before ? String(long ? Math.round(before / 60) : fromMeters(before, unit)) : '';
@@ -135,11 +154,12 @@ function NumberPage({ step, answers, system, last = [], change, onAnswer, kind, 
   const meters = long ? answers.meters : text === was && before ? before : toMeters(n, unit);
   const given = n > 0 && !tooLong;
   const next = () => { if (given) onAnswer(long ? { seconds } : { meters }); };
-  const back = !given ? '' : paceText(kind, seconds, meters, unit) || (long && n >= 60 ? longText(seconds as number) : '');
+  // With minutes missing the two numbers say no true pace, until the person tells how far it was.
+  const back = !given || (answers.missing && (long || text === was)) ? '' : paceText(kind, seconds, meters, unit) || (long && n >= 60 ? longText(seconds as number) : '');
   const again = long ? undefined : last.find((one) => one.kind === kind && one.meters)?.meters;
   return (
     <RunFrame testID={`run-${step}`} {...top} button={given ? { label: change ? w.ok : w.next, onPress: next } : undefined} onRoom={page}>
-      <View {...part('head')}>{head}<Question text={long ? w.long : w.far} /></View>
+      <View {...part('head')}>{treadmill && low ? null : head}<Question text={long ? w.long : treadmill ? l.treadmillFar : w.far} short={treadmill ? 31 : LOW} /></View>
       <BigNumber
         value={text} onChange={type} onSubmit={next} whole={places === 0} room={room} label={long ? w.long : w.far}
         unit={long ? 'min' : unitWord(unit, n || undefined)}
@@ -150,6 +170,7 @@ function NumberPage({ step, answers, system, last = [], change, onAnswer, kind, 
             <View style={local.chips}>
               {again ? <Chip words={w.asLastTime(farText(again, unit))} onPress={() => onAnswer({ meters: again })} testID="run-as-last-time" /> : null}
               <Chip words={w.unknown} onPress={() => onAnswer(long ? { seconds: null } : { meters: null })} testID="run-unknown" />
+              {onUnits && !long && kind.way === 'road' ? <Chip words={w.inUnits[other]} onPress={() => onUnits(other)} testID={`run-units-${other}`} /> : null}
             </View>
           )}
       </View>
@@ -179,7 +200,7 @@ function HourPage({ answers, at, onAt, onHour, head, top }: {
     return (
       <RunFrame testID="run-days" {...top}>
         {head}
-        <Question text={w.whichDay} />
+        <Question text={w.whichDay} short={LOW} />
         <View style={local.air} />
         {[1, 2, 3, 4, 5, 6, 7].map((n) => addDays(today, -n)).map((day) => (
           <HapticPressable key={day} intent="light" onPress={() => onAt(day)} accessibilityRole="button" testID={`run-day-${day}`} style={({ pressed }: { pressed: boolean }) => [local.kind, local.low, pressed && frame.pressed]}>
@@ -194,7 +215,7 @@ function HourPage({ answers, at, onAt, onHour, head, top }: {
     return (
       <RunFrame testID="run-day-hours" {...top}>
         {head}
-        <Question text={w.hour} />
+        <Question text={w.hour} short={LOW} />
         <Text allowFontScaling={false} style={[inter(small, c.soft), local.day]}>{capital(dayText(at, now))}</Text>
         {halfHoursOf(at, now, answers.seconds).map(({ part, hours }) => (
           <View key={part}><Text allowFontScaling={false} style={[inter(small, c.soft), local.partOfDay]}>{part}</Text>{grid(hours)}</View>
@@ -208,7 +229,7 @@ function HourPage({ answers, at, onAt, onHour, head, top }: {
   return (
     <RunFrame testID="run-hour" {...top}>
       {head}
-      <Question text={w.hour} />
+      <Question text={w.hour} short={LOW} />
       <View style={local.air} />
       {grid(newest)}
       <View style={local.moreRows}>
@@ -248,25 +269,25 @@ function ClockPage({ answers, onAnswer, onLeave, onMore, onBack }: RunAskProps) 
       <Text allowFontScaling={false} style={serif(Math.round(31 * grow))}>{runKind(answers.kind)?.word}</Text>
       <Text allowFontScaling={false} style={[inter(label, c.soft), local.day]} testID="run-clock-began">{halted ? w.isPaused : w.began(hourText(clock.startedAt))}</Text>
       <View style={local.air} />
-      <Answer words={halted ? w.on : w.pause} onPress={() => onAnswer({ clock: halted ? goesOn(clock) : paused(clock) })} testID="run-pause" />
-      <HapticPressable intent="medium" onPress={stop} accessibilityRole="button" accessibilityLabel={w.stop} testID="run-stop" style={({ pressed }: { pressed: boolean }) => [local.stop, pressed && frame.pressed]}>
-        <Text allowFontScaling={false} style={[inter(Math.round(22 * grow), c.onButton), frame.bold]}>{w.stop}</Text>
-      </HapticPressable>
+      <PauseStop halted={halted} words={w} onPause={() => onAnswer({ clock: halted ? goesOn(clock) : paused(clock) })} onStop={stop} />
     </RunFrame>
   );
 }
 
 const local = StyleSheet.create({
   air: { flex: 1, minHeight: 20 },
+  /** Low: the last answer and the two units stay whole on one page. */
+  little: { minHeight: 6 },
   which: { marginTop: 60 },
   kind: { minHeight: 66, justifyContent: 'center' },
   low: { minHeight: 56 },
+  short: { minHeight: 48 },
   last: { marginHorizontal: -14, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16 },
-  chips: { gap: 10, marginTop: 6 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 6 },
+  units: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 },
   hours: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   moreRows: { marginTop: 12 },
   unknown: { marginTop: 12 },
   day: { marginTop: 4 },
   partOfDay: { marginTop: 18, marginBottom: 8 },
-  stop: { minHeight: 92, borderRadius: 46, backgroundColor: c.button, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
 });

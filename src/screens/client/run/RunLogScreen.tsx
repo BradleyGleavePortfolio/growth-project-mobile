@@ -1,7 +1,7 @@
 /**
  * RUN-LOG-M: a run, a walk, a ride, a row or a swim, asked question by question and saved with the last answer. It is kept
  * on the phone first (the workout queue) and only then is it called saved; the same sender takes it to the server, now or
- * when there is a signal. A run that is saved already is opened here on its page, to change one answer of it.
+ * when there is a signal. One that starts now is measured first (LiveRun). A run that is saved already is opened here on its page, to change one answer of it.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, View } from 'react-native';
@@ -16,10 +16,11 @@ import { queueWorkout, sendQueuedWorkout } from '../../../offline';
 import { keepRunDraft, loadRunDraft } from '../../../storage/runDraft';
 import { logger } from '../../../utils/logger';
 import { YOUR_COACH, atStart } from '../../../utils/userName';
-import { runPayload, type SavedRun } from '../../../utils/run/runLog';
-import { answersOf, canFinish, goesOn, isRunning, leftOut, nextStep, runOf, stepsOf, withAnswer, type RunAnswers, type Step } from '../../../utils/run/runAnswers';
+import { runPayload, type SavedRun, type UnitSystem } from '../../../utils/run/runLog';
+import { answersOf, canFinish, leftOut, nextStep, runOf, stepsOf, withAnswer, type RunAnswers, type Step } from '../../../utils/run/runAnswers';
 import { trainCoachName } from '../train/TrainToday';
 import { lineColors } from '../active-workout/line/lineRules';
+import { LiveRun } from './LiveRun';
 import { RunAsk } from './RunAsk';
 import { RunSaved, type Sent } from './RunSaved';
 import { runWords as w } from './runWords';
@@ -29,14 +30,15 @@ import { useRunComment } from './useRuns';
 const SLOW_MS = 4000;
 
 export default function RunLogScreen(): React.ReactElement {
-  const { last, open } = useRoute<RouteProp<WorkoutStackParamList, 'RunLog'>>().params ?? {};
+  const { last, open, start } = useRoute<RouteProp<WorkoutStackParamList, 'RunLog'>>().params ?? {};
   const navigation = useNavigation<NavigationProp<WorkoutStackParamList>>();
   const user = useCurrentUser();
   const userId = user?.id ?? '';
   const coachless = useCoachlessClient();
   const coaches = useMyCoaches(!coachless && !!userId).data;
   const coach = coachless || !user?.coach_id ? null : trainCoachName(coaches, user.coach_id) ?? atStart(YOUR_COACH);
-  const system = usePreferences().prefs.units;
+  const { prefs: { units: system }, updatePrefs } = usePreferences();
+  const onUnits = useCallback((units: UnitSystem) => updatePrefs({ units }), [updatePrefs]);
   const queries = useQueryClient();
 
   const [answers, setAnswers] = useState<RunAnswers>(() => (open ? answersOf(open) : {}));
@@ -46,30 +48,30 @@ export default function RunLogScreen(): React.ReactElement {
   const [words, setWords] = useState(open?.words ?? '');
   const [asking, setAsking] = useState(!open);
   const [sent, setSent] = useState<Sent>(open?.refused ? 'dead_letter' : open?.key ? 'kept' : 'sent');
-  const [ready, setReady] = useState(!!open);
+  const [ready, setReady] = useState(!!open || !!start);
   const busy = useRef(false);
   const here = useRef(true);
   useEffect(() => () => { here.current = false; }, []);
   const comment = useRunComment(saved, !coachless);
 
-  // A clock that runs, or answers the app was closed over, are there again.
+  // Answers the app was closed over are there again.
   useEffect(() => {
-    if (open) return;
+    if (open || start) return;
     void loadRunDraft(userId).then((draft) => {
       if (draft) { setAnswers(draft); setStep(nextStep(draft) ?? 'felt'); }
       setReady(true);
     });
-  }, [open, userId]);
+  }, [open, start, userId]);
 
   const keep = useCallback((a: RunAnswers | null) => {
-    keepRunDraft(userId, a && (a.clock || canFinish(a)) ? a : null).catch((err: unknown) => logger.warn('RunLog', 'the answers were not kept', err));
+    keepRunDraft(userId, a && canFinish(a) ? a : null).catch((err: unknown) => logger.warn('RunLog', 'the answers were not kept', err));
   }, [userId]);
 
-  const save = async (a: RunAnswers): Promise<boolean> => {
+  const save = async (a: RunAnswers, fresh = `${userId}:${Date.now()}`): Promise<boolean> => {
     const run = runOf(a, words.trim());
     if (!run || busy.current) return false;
     busy.current = true;
-    const key = saved?.key ?? `${userId}:${Date.now()}`;
+    const key = saved?.key ?? fresh;
     try {
       const payload = runPayload(run, system);
       await queueWorkout({
@@ -82,7 +84,7 @@ export default function RunLogScreen(): React.ReactElement {
     } finally {
       busy.current = false;
     }
-    if (!saved) keep(null);
+    if (!saved && !start) keep(null);
     setSaved({ ...run, id: saved?.id ?? null, key, beganAt: null, writtenAt: null });
     setAnswers(leftOut(a, run));
     setAsking(false);
@@ -98,18 +100,14 @@ export default function RunLogScreen(): React.ReactElement {
 
   const onAnswer = (patch: Partial<RunAnswers>) => {
     const next = withAnswer(answers, patch);
-    const then = patch.clock && !patch.clock.stoppedAt && step === 'clock' ? 'clock' : nextStep(next);
+    const then = nextStep(next);
     setAnswers(next);
     if (then === null) { void save(next); return; }
     setStep(then);
     if (!saved) keep(next);
   };
   const go = (to: Step) => {
-    // Back to the clock: it goes on, and what it said at Stop is not the time any more.
-    const next = to === 'clock' && answers.clock ? { ...answers, clock: goesOn(answers.clock), seconds: undefined } : answers;
-    setAnswers(next);
     setStep(to);
-    if (!saved) keep(next);
   };
   const back = () => {
     if (saved) { setAnswers(answersOf(saved)); setAsking(false); return; }
@@ -117,14 +115,7 @@ export default function RunLogScreen(): React.ReactElement {
     const i = steps.indexOf(step);
     go(i > 0 ? steps[i - 1] : nextStep(answers) ?? 'felt');
   };
-  const leave = () => {
-    if (!isRunning(answers)) { keep(null); navigation.goBack(); return; }
-    Alert.alert(w.leaveTitle, w.leaveBody, [
-      { text: w.leaveOn, onPress: () => navigation.goBack() },
-      { text: w.throwAway, style: 'destructive', onPress: () => { keep(null); navigation.goBack(); } },
-      { text: w.stay, style: 'cancel' },
-    ]);
-  };
+  const leave = () => { keep(null); navigation.goBack(); };
 
   if (!ready) return <View style={{ flex: 1, backgroundColor: lineColors.light.page }} testID="run-loading" />;
   if (saved && !asking) {
@@ -139,9 +130,18 @@ export default function RunLogScreen(): React.ReactElement {
       />
     );
   }
+  if (start && !saved) {
+    return (
+      <LiveRun
+        userId={userId} last={last} system={system} coach={coach} onUnits={onUnits} onClose={() => navigation.goBack()}
+        // One name for one run: kept twice, because the app was closed in between, it is still one.
+        onSave={(a) => save(a, `${userId}:${a.clock?.startedAt}`)}
+      />
+    );
+  }
   return (
     <RunAsk
-      answers={answers} step={step} system={system} last={last} change={!!saved} onAnswer={onAnswer} onStep={go}
+      onUnits={onUnits} answers={answers} step={step} system={system} last={last} change={!!saved} onAnswer={onAnswer} onStep={go}
       onBack={step === 'kind' ? undefined : back} onLeave={leave} onFinish={() => void save(answers)}
     />
   );

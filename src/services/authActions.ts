@@ -35,6 +35,7 @@ import { IMPORT_PAIRING_MIRROR_KEY_PREFIX } from '../storage/importPairingMirror
 import { IMPORT_OFFER_DECISION_KEY_PREFIX } from '../storage/importOfferDecision';
 import { PHYSICIAN_LAST_KEY, PHYSICIAN_OK_KEY, stopKeepingPhysicianAnswer } from '../storage/physicianOk';
 import { RUN_DRAFT_PREFIX, loadRunDraft } from '../storage/runDraft';
+import { KEPT_UNITS_PREFIX } from '../storage/keptUnits';
 import { liveRun } from '../utils/run/live/liveRun';
 import { LIVE_RUN_KEY, LIVE_RUN_PREFIX } from '../utils/run/live/engine';
 import { OWN_DRAFT_PREFIX, loadOwnDraft } from '../storage/ownDraft';
@@ -141,6 +142,8 @@ const ASYNC_SIGN_OUT_PREFIXES = [
   'active_workout_session:',
   // RUN-LOG-M: the answers of a run that is not saved yet, its clock among them.
   RUN_DRAFT_PREFIX,
+  // LIVE-RUN-PAGES: miles or kilometers as this person chose them.
+  KEPT_UNITS_PREFIX,
   // LIVE-RUN: the sum of a run that is being measured.
   LIVE_RUN_PREFIX,
   // OWN-WORKOUT-M: an own workout that is not saved yet.

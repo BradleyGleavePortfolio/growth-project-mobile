@@ -447,12 +447,13 @@ export default function WorkoutScreen() {
   // TRAIN-DONE: the day turns at the client's own midnight, also while the tab is open.
   useToday(featureFlags.clientTrainV2);
   const today = getTodayString();
-  // RUN-LOG-M: the runs of this day, and a clock that runs.
-  const { runs, clock } = useRuns(historySessions, userId);
+  // RUN-LOG-M: the runs of this day.
+  const { runs } = useRuns(historySessions, userId);
   const todaysRuns = runs.filter((run) => run.day === today);
+  const startRun = () => navigation.navigate('RunLog', { last: lastOfEachKind(runs), start: true });
   const logRun = () => navigation.navigate('RunLog', { last: lastOfEachKind(runs) });
   const openRun = (run: SavedRun) => navigation.navigate('RunLog', { open: run });
-  const runRows = <TrainRuns runs={todaysRuns} coached={!coachless} onLog={logRun} onOpen={openRun} />;
+  const runRows = <TrainRuns runs={todaysRuns} userId={userId} coached={!coachless} onStart={startRun} onLog={logRun} onOpen={openRun} />;
 
   const queryClient = useContext(QueryClientContext);
   const startWait = useStartWait();
@@ -816,7 +817,7 @@ export default function WorkoutScreen() {
 
         <WorkoutSyncCards userId={currentUser?.id} onSynced={loadData} assignments={Array.isArray(assignmentsQuery.data) ? assignmentsQuery.data : undefined} />
 
-        <RunningClock clock={clock} onOpen={logRun} />
+        <RunningClock userId={userId} onOpen={startRun} />
 
         {trainV2 ? (
           <TrainDay workout={featured} rows={assignmentRows} saved={historyRows} onOpen={openAssigned} reading={reading && !LINE_PAGES} wait={startWait} physician={physician} hasAny={assignmentRows.length > 0} state={trainState} coachless={coachless}

@@ -21,7 +21,7 @@ export function RunSaved({ run, words, onWords, sent, coach, comment, system, on
   system: UnitSystem; onChange: (step: Step) => void;
   onDone: () => void;
 }): React.ReactElement {
-  const { grow, label, small } = useRunSizes();
+  const { grow, label, small, low } = useRunSizes();
   const back = useRef(onDone);
   useEffect(() => { back.current = onDone; });
   useEffect(() => {
@@ -29,10 +29,11 @@ export function RunSaved({ run, words, onWords, sent, coach, comment, system, on
     return () => heard.remove();
   }, []);
   const unit = unitFor(run.kind, system);
-  const pace = paceText(run.kind, run.seconds, run.meters, unit);
+  const pace = run.missing ? '' : paceText(run.kind, run.seconds, run.meters, unit);
+  const correct = run.missing && run.meters ? w.missing(unit, longText(run.missing), farText(run.meters, unit)) : run.meters || run.seconds ? w.correct : '';
   const began = run.beganAt ?? (run.began === null ? null : hourText(run.began));
-  const lit: TextStyle = { ...serif(Math.round(62 * Math.min(grow, 1.25)), c.ink, 1.13), fontFamily: 'CormorantGaramond_600SemiBold' };
-  const line = serif(Math.round(29 * grow), c.ink, 1.2);
+  const lit: TextStyle = { ...serif(Math.round(low ? 50 * Math.min(grow, 1.15) : 62 * Math.min(grow, 1.25)), c.ink, 1.13), fontFamily: 'CormorantGaramond_600SemiBold' };
+  const line = serif(Math.round((low ? 25 : 29) * grow), c.ink, 1.2);
   const part = (step: Step, text: string, style: TextStyle, thick = 2) => (
     <Pressable key={step} onPress={() => onChange(step)} accessibilityRole="button" accessibilityLabel={`Change ${text}`} testID={`run-saved-${step}`} style={({ pressed }) => [styles.part, pressed && frame.pressed]}>
       <Lined thick={thick}><Text allowFontScaling={false} style={style}>{text}</Text></Lined>
@@ -53,10 +54,11 @@ export function RunSaved({ run, words, onWords, sent, coach, comment, system, on
         <Ionicons name="checkmark" size={22} color={c.fill} />
         <Text allowFontScaling={false} style={inter(label)}>{w.saved}</Text>
       </View>
-      <Question text={run.kind.word} />
+      <Question text={run.kind.word} short={38} />
       {run.meters ? part('far', farText(run.meters, unit), lit, 3) : null}
       {run.seconds ? part('long', longText(run.seconds), lit, 3) : null}
       {pace ? <Text allowFontScaling={false} style={[inter(small + 1, c.soft), styles.pace]}>{pace}</Text> : null}
+      {correct ? <Text allowFontScaling={false} style={[inter(small + 1, c.soft), pace ? undefined : styles.pace]} testID="run-correct">{correct}</Text> : null}
       {part('hour', [capital(dayText(run.day)), began].filter(Boolean).join(', '), line)}
       {run.felt && feltWord(run.felt) ? part('felt', feltWord(run.felt) as string, line) : null}
       {comment ? <Text allowFontScaling={false} style={[inter(label), styles.comment]} testID="run-comment">{`${comment.coach}: ${comment.body}`}</Text> : null}
@@ -75,7 +77,7 @@ export function RunSaved({ run, words, onWords, sent, coach, comment, system, on
 const styles = StyleSheet.create({
   saved: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
   part: { minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start', marginTop: 2 },
-  pace: { marginTop: 10, marginBottom: 8 },
+  pace: { marginTop: 10 },
   comment: { marginTop: 12 },
   adds: { marginTop: 14 },
   own: { minHeight: 56, justifyContent: 'center', borderBottomWidth: 1, borderBottomColor: c.edge },
