@@ -266,10 +266,11 @@ describe('ROUND-989: the B-list frame head on Roman\'s drafts list (B-list-390-1
     expect(loading.getByText('Roman')).toBeTruthy();
   });
 
-  it('(h) the kind tiles show with a Stream 2 kind and not with check-in drafts only', async () => {
+  it('(h) no kind tiles, with a Stream 2 kind or without (REFINE-2-3): the cards say it', async () => {
     mockListPending.mockResolvedValue({ drafts: [bound('d-7', 'client-1', 'ci-7'), stream2('w-1', 'client-2')] });
     const mixed = await draw();
-    expect(await mixed.findByTestId('pending-ai-drafts-kinds')).toBeTruthy();
+    expect(await mixed.findByText('2 drafts to review')).toBeTruthy();
+    expect(mixed.queryByTestId('pending-ai-drafts-kinds')).toBeNull();
     await mixed.unmount();
     qc.clear();
     mockListPending.mockResolvedValue({ drafts: [bound('d-7', 'client-1', 'ci-7'), bound('d-8', 'client-1', 'ci-8')] });
@@ -299,7 +300,7 @@ describe('ROUND-989: the B-list frame head on Roman\'s drafts list (B-list-390-1
     expect(flat(card.getByLabelText('Review draft'))).toMatchObject({ minHeight: 48 });
   });
 
-  it('the head, the queue line and the kind tiles ride the list\'s scroller (LS-952 B1, LO-952 B1)', async () => {
+  it('the head and the queue line ride the list\'s scroller (LS-952 B1, LO-952 B1)', async () => {
     mockListPending.mockResolvedValue({ drafts: [bound('d-7', 'client-1', 'ci-7'), stream2('w-1', 'client-2')] });
     const view = await draw();
     await view.findByText('2 drafts to review');
@@ -307,7 +308,6 @@ describe('ROUND-989: the B-list frame head on Roman\'s drafts list (B-list-390-1
     expect(scroller.getByTestId('pending-ai-drafts-head')).toBeTruthy();
     expect(scroller.getByText('Roman')).toBeTruthy();
     expect(scroller.getByText('2 drafts to review')).toBeTruthy();
-    expect(scroller.getByTestId('pending-ai-drafts-kinds')).toBeTruthy();
   });
 
   it('(n) empty, failed and restricted keep their words; empty and failed take the new head, restricted stays as it was', async () => {

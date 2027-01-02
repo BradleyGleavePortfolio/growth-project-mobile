@@ -40,12 +40,12 @@ async function draw() {
   return render(<QueryClientProvider client={client}><PendingAiDraftsScreen /></QueryClientProvider>);
 }
 
-it('counts the plan changes the list shows in the headline, not in the kind tiles', async () => {
+it('counts the plan changes the list shows in the headline, and no tile of a kind stands under it', async () => {
   mockPath = [{ id: 'p1', clientId: 'client-1' }, { id: 'p2', clientId: 'client-2' }];
   const view = await draw();
   expect(view.getByText('4 drafts to review')).toBeTruthy();
-  expect(view.getByLabelText('1 Workout')).toBeTruthy();
-  expect(view.getByLabelText('1 Nudge')).toBeTruthy();
+  expect(view.queryByLabelText('1 Workout')).toBeNull();
+  expect(view.queryByLabelText('1 Nudge')).toBeNull();
   view.unmount();
 });
 
