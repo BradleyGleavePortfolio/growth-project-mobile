@@ -63,7 +63,7 @@ it('the app is closed while the first of three is made small: the originals are 
   mockPhone.library = async () => ({ canceled: false, assets: ['one.heic', 'two.heic', 'three.heic'].map((name) => ({ uri: copied(name), width: 3000, height: 4000 })) });
   mockPhone.render = () => new Promise<void>(() => undefined); // never ends: the app is closed here
   const [first] = await photos.pickFromLibrary(3);
-  void photos.makeSmall(A, first);
+  photos.makeSmall(A, first).catch(() => undefined); // ends by itself after 30 s, in the closed app nobody hears it
   jest.resetModules(); // opened again
   photos = require('../chatPhotos');
   await photos.sweep(A, () => false);
