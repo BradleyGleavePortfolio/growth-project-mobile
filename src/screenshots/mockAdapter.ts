@@ -192,6 +192,14 @@ const ROUTES: Route[] = [
       ...(config.params?.include === 'home' ? { home } : {}),
     };
   } },
+  // BRIEF-TRY (throwaway): the server's own answer for a coach with one client and nothing to do.
+  { method: 'GET', pattern: /^\/coach\/brief\/today$/, handler: () => ({
+    id: 'demo-brief', coach_id: DEMO_USER.coach_id, brief_date: '2026-05-02', status: 'generated', brief_mode: 'solo_coach',
+    generated_at: '2026-05-02T15:00:00Z', created_at: '2026-05-02T15:00:00Z',
+    summary: { date: '2026-05-02', brief_mode: 'solo_coach', generated_by: 'fallback', action_items: [],
+      narrative: 'Good morning, Sam. No check-ins yet today from your 1 client. No payments came in today.',
+      brief_context: { brief_mode: 'solo_coach', date: '2026-05-02', checkins_to_review: 0, joined_last_24h: 0, roster_size: 1 } },
+  }) },
   { method: 'GET', pattern: /^\/coach\/command-center\/at-risk$/, handler: () => demoCoachDay().atRisk },
   // Coach Home v11 (coachHomeV11 with coachTabsV2): as calm as the overview above (no alerts, nothing
   // waiting for approval, no plan ended this week, no new notification), and a fifth of the AI budget used.

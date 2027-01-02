@@ -67,6 +67,8 @@ export function useCoachChallengeBoard(id: string, on: boolean) {
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next_cursor ?? undefined,
     enabled: on,
+    staleTime: 0, // read anew on every opening, as the challenge above it: the two never say different numbers
+    refetchOnMount: 'always',
     meta: { persist: false }, // names of other people: never in the phone's store (queryClient.ts)
   });
 }

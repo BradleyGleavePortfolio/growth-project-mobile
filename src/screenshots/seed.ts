@@ -75,7 +75,7 @@ export async function seedDemoUser(audience: 'client' | 'coach' = 'client'): Pro
     // The demo client skipped the tips, so no frame has one (tour/tourStore). The walk brings them back in Settings.
     await AsyncStorage.setItem(tourCopyKey(DEMO_USER.id), JSON.stringify({ skipped: true, seen: [] }));
   } else {
-    await AsyncStorage.setItem(briefOpenedKey(DEMO_USER.coach_id!), getTodayString()); // the frame is Home, not the day's brief
+    void briefOpenedKey; // BRIEF-TRY 2 (throwaway): this walk is about the brief that opens by itself
   }
 }
 
