@@ -44,7 +44,7 @@ export interface PushNavigator {
 }
 
 /** Open work a root link never closes: its tab opens as the client left it (NAV-FIX C1). */
-const KEEP_OPEN = new Set(['ActiveWorkout', 'RoutineBuilder', 'WorkoutHistoryEdit', 'RunLog']);
+const KEEP_OPEN = new Set(['ActiveWorkout', 'RoutineBuilder', 'WorkoutHistoryEdit', 'RunLog', 'OwnWorkout']);
 
 function holdsOpenWork(nav: PushNavigator, root: string): boolean {
   const tab = nav.getRootState()?.routes?.find((r) => r.name === root);
@@ -169,6 +169,8 @@ export const COACH_PUSH_ROUTES: Record<string, Resolver> = {
   // ({ alertId }), Clients list kept beneath. The screen itself falls back to
   // Command Center > Actions when the alert can't be read.
   CoachSafetyAlert: () => ({ root: 'ClientsStack', screen: 'CoachSafetyAlert', initial: false }),
+  // UNPAID-CHOICE-M: the daily alert about an unpaid plan opens the coach's choice, Clients list or the bell kept beneath.
+  UnpaidChoices: () => ({ root: 'ClientsStack', screen: 'UnpaidChoices', initial: false }),
   // Owner 61a (backend b#943): the flagged-client join alert opens that
   // client's consultation answers ({ clientId }), Clients list kept beneath.
   ClientConsultation: () => ({ root: 'ClientsStack', screen: 'ClientConsultation', initial: false }),

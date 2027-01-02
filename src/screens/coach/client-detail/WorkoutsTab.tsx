@@ -19,6 +19,7 @@ import { spacing, typography } from '../../../theme/tokens';
 import { LINE_PAGES } from '../../client/active-workout/line/lineSwitch';
 import { lineWords } from '../../client/active-workout/line/lineWords';
 import { CoachRunCard } from './CoachRunCard';
+import { CoachOwnCard } from './CoachOwnCard';
 
 export function WorkoutsTab({
   workoutSessions,
@@ -121,6 +122,13 @@ export function WorkoutsTab({
             return (
               <View key={session.id} testID={`coach-session-${session.id}`} style={[rule, { paddingVertical: spacing.xl }]}>
                 <CoachRunCard run={session.run} comment={session.comment} clientId={clientId} first={clientName?.trim().split(/\s+/)[0]} look={{ heading, body, meta }} onSent={onSent} />
+              </View>
+            );
+          }
+          if (session.own) {
+            return (
+              <View key={session.id} testID={`coach-session-${session.id}`} style={[rule, { paddingVertical: spacing.xl }]}>
+                <CoachOwnCard own={session.own} first={clientName?.trim().split(/\s+/)[0]} look={{ heading, body, meta }} />
               </View>
             );
           }

@@ -1,5 +1,5 @@
 /** RUN-LOG-M: "Saved" in plain words. What is underlined can be changed, what is missing can be added, each by its own question. */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { BackHandler, Pressable, StyleSheet, Text, TextInput, View, type TextStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { capital, dayText, farText, feltWord, hourText, longText, paceText, unitFor, type SavedRun, type UnitSystem } from '../../../utils/run/runLog';
@@ -13,18 +13,17 @@ const c = lineColors.light;
 /** 'sending': it is on this phone; the server has not answered yet. */
 export type Sent = 'sending' | 'sent' | 'kept' | 'dead_letter';
 
-export function RunSaved({ run, sent, coach, comment, system, onChange, onDone }: {
+export function RunSaved({ run, words, onWords, sent, coach, comment, system, onChange, onDone }: {
   run: SavedRun; sent: Sent;
+  /** The client's own, as they stand in the field. */ words: string; onWords: (words: string) => void;
   /** Null: no coach, and no line names one. */ coach: string | null;
   comment?: { coach: string; body: string } | null;
   system: UnitSystem; onChange: (step: Step) => void;
-  /** With the client's own words, if they were changed. */ onDone: (words?: string) => void;
+  onDone: () => void;
 }): React.ReactElement {
   const { grow, label, small } = useRunSizes();
-  const [words, setWords] = useState(run.words);
-  const done = () => onDone(words.trim() === run.words ? undefined : words.trim());
-  const back = useRef(done);
-  useEffect(() => { back.current = done; });
+  const back = useRef(onDone);
+  useEffect(() => { back.current = onDone; });
   useEffect(() => {
     const heard = BackHandler.addEventListener('hardwareBackPress', () => { back.current(); return true; });
     return () => heard.remove();
@@ -47,7 +46,7 @@ export function RunSaved({ run, sent, coach, comment, system, onChange, onDone }
   const line2 = sent === 'sent' ? (coach ? w.sees(coach, run.kind.noun) : '') : sent === 'kept' ? w.kept(coach) : sent === 'dead_letter' ? w.refused : '';
   return (
     <RunFrame
-      testID="run-saved" button={{ label: w.ok, onPress: done }}
+      testID="run-saved" button={{ label: w.ok, onPress: onDone }}
       under={<Text allowFontScaling={false} style={[inter(small, c.soft), styles.sees]} accessibilityLiveRegion="polite" testID="run-sent">{line2 || ' '}</Text>}
     >
       <View style={styles.saved} accessible accessibilityRole="text" accessibilityLabel={w.saved}>
@@ -65,7 +64,7 @@ export function RunSaved({ run, sent, coach, comment, system, onChange, onDone }
         {!run.meters && run.kind.way !== null ? add('far', w.addFar) : null}
         {run.seconds ? null : add('long', w.addLong)}
         <TextInput
-          value={words} onChangeText={setWords} placeholder={w.ownWords} placeholderTextColor={c.soft} multiline maxLength={1000} allowFontScaling={false}
+          value={words} onChangeText={onWords} placeholder={w.ownWords} placeholderTextColor={c.soft} multiline maxLength={1000} allowFontScaling={false}
           accessibilityLabel={w.ownWords} testID="run-words" selectionColor={c.mark} cursorColor={c.fill} style={[styles.own, styles.words, inter(label)]}
         />
       </View>

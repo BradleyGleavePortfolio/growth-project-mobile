@@ -46,12 +46,17 @@ beforeEach(() => {
   mockApi.create.mockResolvedValue({ data: { id: 'food-1' } });
   mockApi.log.mockResolvedValue({ data: { id: 'entry-1' } });
   // A server with the one list, and nothing on it.
-  onList = [];
-  mockApi.list.mockImplementation(async () => ({ data: { date: '2026-12-04', meals: [], recipes: onList.length ? [{ id: 'r1', title: 'Skillet', servings: 4, foods: 2, open: onList.length }] : [], items: onList.map((id) => ({ ...FOOD, id })) } }));
-  mockApi.put.mockImplementation(async () => { onList = ['a', 'b']; return { data: { added: 2 } }; });
-  mockApi.change.mockImplementation(async ({ ids, off }: { ids: string[]; off?: boolean }) => { if (off) onList = onList.filter((id) => !ids.includes(id)); return { data: { changed: ids.length } }; });
+  onList = []; bought = [];
+  mockApi.list.mockImplementation(async () => ({ data: { date: '2026-12-04', meals: [], recipes: onList.length ? [{ id: 'r1', title: 'Skillet', servings: 4, foods: 2, open: onList.filter((id) => !bought.includes(id)).length }] : [], items: onList.map((id) => ({ ...FOOD, id, is_checked: bought.includes(id) })) } }));
+  mockApi.put.mockImplementation(async () => { onList = ['a', 'b']; bought = []; return { data: { added: 2 } }; });
+  mockApi.change.mockImplementation(async ({ ids, off, is_checked }: { ids: string[]; off?: boolean; is_checked?: boolean }) => {
+    if (off) onList = onList.filter((id) => !ids.includes(id));
+    if (is_checked !== undefined) bought = [...bought.filter((id) => !ids.includes(id)), ...(is_checked ? ids : [])]; // the server remembers a tick
+    return { data: { changed: ids.length } };
+  });
 });
 let onList: string[] = [];
+let bought: string[] = [];
 const FOOD = { name: 'onion', quantity: 1, unit: 'cup', size: null, grams: null, words: null, is_checked: false, meal_id: null, recipe_id: 'r1', added_at: null };
 const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
 /** The link, the sheet and its button: one tap more than before (the owner, #CABO-E15). */
@@ -124,6 +129,9 @@ describe('SHOP-V1-M: one green button, and the same place once the recipe is on 
     expect(await screen.findByRole('button', { name: 'On your list' })).toBeTruthy();
     await act(async () => tick(client, ['a'], true, true)); // bought on the list page, also without a signal
     expect(screen.getByRole('button', { name: 'Add to shopping list' })).toBeTruthy();
+    await allAnswered(client); // and it stays so once the server has the tick and the list is read anew
+    expect(screen.getByRole('button', { name: 'Add to shopping list' })).toBeTruthy();
+    expect(mockApi.change.mock.calls).toEqual([[{ ids: ['a'], is_checked: true }]]);
   });
   it('"Take off" works at once, also without a signal; Undo brings it back and nothing was sent', async () => {
     onList = ['a', 'b'];

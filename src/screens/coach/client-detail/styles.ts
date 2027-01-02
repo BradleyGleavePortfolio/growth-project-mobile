@@ -164,7 +164,7 @@ export const makeStyles = (colors: ThemeColors) =>
   },
   successBannerText: { fontFamily: 'Inter_500Medium', fontSize: 13, fontWeight: '500', color: colors.success },
   nudgeModalOverlay: { flex: 1, backgroundColor: 'rgba(26,26,24,0.5)', justifyContent: 'center', alignItems: 'center' },
-  nudgeModalContent: { width: '85%', backgroundColor: colors.background, borderRadius: radius.card, padding: 24 },
+  nudgeModalContent: { width: '85%', flexShrink: 1, backgroundColor: colors.background, borderRadius: radius.card, padding: 24 },
   nudgeModalTitle: {
     fontFamily: 'CormorantGaramond_500Medium',
     fontSize: 22,
@@ -176,16 +176,18 @@ export const makeStyles = (colors: ThemeColors) =>
     marginBottom: 6,
   },
   nudgeModalDesc: { fontFamily: 'Inter_400Regular', fontSize: 13, color: colors.textSecondary, textAlign: 'center', marginBottom: 16, lineHeight: 18 },
-  nudgeLabel: {
-    fontFamily: 'Inter_500Medium',
-    fontSize: 11,
-    fontWeight: '500',
-    letterSpacing: 1.98,
-    color: colors.textMuted,
-    textTransform: 'uppercase',
-    marginBottom: 6,
-    marginTop: 8,
+  nudgeBody: { flexGrow: 0, flexShrink: 1 },
+  nudgeSentences: { gap: 8 },
+  nudgeSentence: {
+    minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', gap: 12,
+    paddingVertical: 12, paddingHorizontal: 14, borderRadius: radius.input, borderWidth: 1, borderColor: colors.border,
   },
+  nudgeSentenceOn: { borderColor: colors.primary, backgroundColor: colors.primaryPale + '99' },
+  nudgeSentenceText: { flex: 1, fontFamily: 'Inter_400Regular', fontSize: 15, lineHeight: 21, color: colors.textPrimary },
+  nudgeMark: { width: 22, height: 22, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center' }, // its place is kept, so no sentence breaks anew
+  nudgeMarkOn: { backgroundColor: colors.primary },
+  nudgeLink: { alignSelf: 'flex-start', minHeight: layout.touchMin, justifyContent: 'center', marginTop: 4 },
+  nudgeLinkText: { fontFamily: 'Inter_500Medium', fontSize: 15, lineHeight: 21, color: colors.primary, textDecorationLine: 'underline' },
   nudgeInput: {
     backgroundColor: colors.surfaceElevated,
     borderRadius: radius.input,
@@ -196,23 +198,19 @@ export const makeStyles = (colors: ThemeColors) =>
   },
   nudgeInputMulti: { minHeight: 90, maxHeight: 120, textAlignVertical: 'top' }, // long text scrolls inside the field
   nudgeErrorText: { color: colors.error, fontSize: 13, marginTop: 10, textAlign: 'center' },
-  nudgeButtons: { flexDirection: 'row', gap: 12, marginTop: 20 },
+  nudgeButtons: { flexDirection: 'row', gap: 12, marginTop: 12 },
   nudgeCancelBtn: { flex: 1, minHeight: 44, justifyContent: 'center', paddingVertical: 12, borderRadius: radius.button, backgroundColor: colors.surfaceElevated, alignItems: 'center' },
   nudgeCancelText: {
     fontFamily: 'Inter_500Medium',
-    fontSize: 12,
+    fontSize: 15,
     fontWeight: '500',
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
     color: colors.textSecondary,
   },
   nudgeSendBtn: { flex: 1, minHeight: 44, justifyContent: 'center', paddingVertical: 12, borderRadius: radius.button, backgroundColor: colors.primary, alignItems: 'center' },
   nudgeSendText: {
     fontFamily: 'Inter_500Medium',
-    fontSize: 12,
+    fontSize: 15,
     fontWeight: '500',
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
     color: colors.textOnPrimary,
   },
   // Logs

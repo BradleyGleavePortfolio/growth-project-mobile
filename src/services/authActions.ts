@@ -34,6 +34,8 @@ import { IMPORT_PAIRING_MIRROR_KEY_PREFIX } from '../storage/importPairingMirror
 import { IMPORT_OFFER_DECISION_KEY_PREFIX } from '../storage/importOfferDecision';
 import { PHYSICIAN_OK_KEY } from '../storage/physicianOk';
 import { RUN_DRAFT_PREFIX } from '../storage/runDraft';
+import { OWN_DRAFT_PREFIX, loadOwnDraft } from '../storage/ownDraft';
+import { hasWork } from '../utils/own/ownSteps';
 import { retireOnDeviceStateAtSignOut } from './health/onDeviceState';
 import { stopOnDeviceHealthWork } from './health/sessionFence';
 import { LEGACY_DRAFT_PREFIX, purgeConsultationDraft } from '../lib/consultation/storage';
@@ -134,6 +136,8 @@ const ASYNC_SIGN_OUT_PREFIXES = [
   'active_workout_session:',
   // RUN-LOG-M: the answers of a run that is not saved yet, its clock among them.
   RUN_DRAFT_PREFIX,
+  // OWN-WORKOUT-M: an own workout that is not saved yet.
+  OWN_DRAFT_PREFIX,
   // Per-user deep-link landing for invite acceptance (R15). The deep-link
   // handler writes `pending_invite_code:<userId>` (or `:anonymous`); the
   // bare `pending_invite_code` legacy key is wiped via ASYNC_SIGN_OUT_KEYS.
@@ -185,6 +189,10 @@ const PER_USER_KEY_PREFIXES = [
   OUTBOX_KEY_PREFIX,
   // GROCERY-PAGE-M: ticks and removals on the grocery list that wait for a signal.
   'grocery_changes_', // = screens/client/grocery/changes GROCERY_CHANGES_KEY_PREFIX
+  // CALL-PAGE: a coach's private notes that wait for a signal.
+  'client_notes_unsent_', // = screens/coach/call-page/notes CLIENT_NOTES_KEY_PREFIX
+  // BOWL-PHONE: the restaurants' menus kept for the builder.
+  'chain_menus_', // = lib/builtMeal/keptMenus KEPT_MENUS_KEY_PREFIX
 ];
 
 // Belt-and-braces wipe for the cacheStorage MMKV namespace. clearAllStorage()
@@ -379,13 +387,14 @@ const WORKOUT_REMOVE_MS = 3000;
 
 /** `queued` is null when the workout database gave no answer within `countMs` or failed; 0 for `countMs` does not ask it. */
 async function readUnsynced(userId: string, countMs: number) {
-  const [[queued, open, foods, messages, waterWeight], others] = await Promise.all([
+  const [[queued, open, own, foods, messages, waterWeight], others] = await Promise.all([
     Promise.all([
       // No answer is not "none": the box says so, and the rest below is still named, and sent first.
       countMs > 0
         ? withStartupTimeout(countQueuedWorkouts(userId, { includeParked: true }), 'unsent workouts', countMs).catch(() => null)
         : null,
       AsyncStorage.getItem(activeWorkoutSessionKey(userId)),
+      loadOwnDraft(userId),
       foodQueueLength({ includeParked: true }),
       outboxLength(userId),
       // OFFLINE-WATER-WEIGHT-M (M4): the same queue's glasses and weigh-ins, named as such (never as foods).
@@ -394,7 +403,7 @@ async function readUnsynced(userId: string, countMs: number) {
     // FIX-942: the space texts and voice notes (services/signOutQueues); one that cannot be read counts none.
     Promise.all(signOutQueues().map(async (q) => ({ q, n: await q.count(userId).catch(() => 0) }))),
   ]);
-  return { queued, open: open ? 1 : 0, foods, messages, water: waterWeight.water, weighIns: waterWeight.weighIns, others };
+  return { queued, open: (open ? 1 : 0) + (hasWork(own) ? 1 : 0), foods, messages, water: waterWeight.water, weighIns: waterWeight.weighIns, others };
 }
 
 const toUnsyncedLogs = (left: Awaited<ReturnType<typeof readUnsynced>>): UnsyncedLogs => ({

@@ -413,3 +413,77 @@ it('the new server gets the fields at once; kilometers by the setting; what the 
   await next();
   await waitFor(() => expect(screen.getByTestId('train-run-0').props.accessibilityLabel).toBe('Outdoor run. 5 km, 28 min. Sam: Take Session A tomorrow.'));
 });
+
+describe('what was typed on the page "Saved" stays', () => {
+  const KNEE = 'My left knee hurt on the hill';
+  const write = async (text: string) => { await fireEvent.changeText(screen.getByTestId('run-words'), text); };
+  /** 28 min, just finished, and no more said: the page "Saved" from "How far?". */
+  const finished = async () => {
+    await open();
+    await begin();
+    await tap('run-answer-done');
+    await type('28');
+    await next();
+    expect(question()).toBe('How far?');
+    await tap('run-finish');
+    await screen.findByTestId('run-saved');
+  };
+
+  it('own words stay when an underlined part is answered anew, and go with that answer', async () => {
+    await open();
+    await theRun();
+    await waitFor(() => expect(held).toHaveLength(1));
+    await write(KNEE);
+    await tap('run-saved-felt');
+    await tap('run-answer-9');
+    await screen.findByTestId('run-saved');
+    expect(screen.getByTestId('run-words').props.value).toBe(KNEE);
+    await waitFor(() => expect(held).toMatchObject([{ notes: KNEE, exercises: [{ rpe: 9 }] }]));
+  });
+
+  it('own words stay when an underlined part is opened and left with Back, and Done sends them', async () => {
+    await open();
+    await theRun();
+    await waitFor(() => expect(held).toHaveLength(1));
+    await write(KNEE);
+    await tap('run-saved-long');
+    await goBack();
+    await screen.findByTestId('run-saved');
+    expect(screen.getByTestId('run-words').props.value).toBe(KNEE);
+    await next();
+    await waitFor(() => expect(held).toMatchObject([{ notes: KNEE }]));
+  });
+
+  it('a distance added after Finish is saved by its own Done, and no other question follows', async () => {
+    await finished();
+    await tap('run-add-far');
+    await type('3.1');
+    await next();
+    expect(screen.queryByTestId('run-felt')).toBeNull();
+    await screen.findByTestId('run-saved');
+    expect(screen.getByText('3.1 miles')).toBeTruthy();
+    await waitFor(() => expect(held).toMatchObject([{ workout_name: 'Outdoor run, 3.1 miles, 28 min' }]));
+  });
+
+  it('an hour changed after Finish does not ask "How far?" a second time', async () => {
+    await finished();
+    await tap('run-saved-hour');
+    await tap('run-hour-6:30 pm');
+    await screen.findByTestId('run-saved');
+    expect(screen.getByText('Today, 6:30 pm')).toBeTruthy();
+  });
+
+  it('after Finish at "When did it begin?" a distance that is added does not ask for the hour again', async () => {
+    await open();
+    await begin();
+    await tap('run-answer-earlier');
+    await type('28');
+    await next();
+    await tap('run-finish');
+    await tap('run-add-far');
+    await type('3.1');
+    await next();
+    await screen.findByTestId('run-saved');
+    await waitFor(() => expect(held).toMatchObject([{ workout_name: 'Outdoor run, 3.1 miles, 28 min' }]));
+  });
+});

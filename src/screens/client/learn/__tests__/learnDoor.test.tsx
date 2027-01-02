@@ -115,7 +115,7 @@ describe('Learn door on the You list (#LEARN-DOOR op 2, #LEARN-COACHLESS op 1)',
     ['nothing written', [], null, 'c1', false],
     ['no coach, nothing kept', [], null, null, false],
     ['no coach, a kept lesson', [LESSON], null, null, true],
-  ])('the You home (C9-S1) Support group: %s, the Learn row shows = %s', async (_label, rows, guide, coach, shows) => {
+  ])('the You home (C9-S1): %s, the Learn row shows = %s', async (_label, rows, guide, coach, shows) => {
     mockUser = { id: 'me', coach_id: coach };
     answer(rows, guide);
     await show(YouScreen);
@@ -128,7 +128,7 @@ describe('Learn door on the You list (#LEARN-DOOR op 2, #LEARN-COACHLESS op 1)',
   });
 
   // LEARN-OFF-M: the row is listed only with learnHub on; with it on, its place, its words and its title stay.
-  it('with learnHub on, Learn stays last on More under its own title, and between Report and Shortcuts on You', async () => {
+  it('with learnHub on, Learn stays last on More under its own title, and last on You, after Community', async () => {
     await show(MoreScreen);
     expect(screen.getAllByRole('header').map((h) => h.props.children).at(-1)).toBe('Learning');
     expect(screen.getByLabelText('Learn').props.accessibilityHint).toBe('Opens learning content');
@@ -138,7 +138,7 @@ describe('Learn door on the You list (#LEARN-DOOR op 2, #LEARN-COACHLESS op 1)',
     await show(YouScreen);
     const rows = screen.getAllByTestId(/^you-row-/).map((r) => r.props.testID);
     const at = rows.indexOf('you-row-Learn');
-    expect(rows.slice(at - 1, at + 2)).toEqual(['you-row-Report', 'you-row-Learn', 'you-row-Widgets']);
+    expect(rows.slice(at - 1, at + 2)).toEqual(['you-row-Community', 'you-row-Learn']);
   });
 
   it('without a coach the row stays hidden when no lesson is kept, and no guidelines are read', async () => {
