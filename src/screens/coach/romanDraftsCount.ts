@@ -47,7 +47,7 @@ export function romanDraftsCount(
 export function draftChips(k: DraftKinds): DraftKindCount[] {
   return ([
     [k.workouts, 'Workout', 'Workouts'], [k.mealPlans, 'Meal plan', 'Meal plans'], [k.nudges, 'Nudge', 'Nudges'],
-    [k.workoutChanges, 'Workout change', 'Workout changes'], // #197-E5: the approvals clients asked for
+    [k.workoutChanges, 'Suggested change', 'Suggested changes'], // #197-E5: the approvals clients asked for; a day or a calorie target, COPILOT_COPY.suggested
   ] as const)
     .filter(([c]) => c > 0)
     .map(([c, one, many]) => ({ count: c, label: c === 1 ? one : many }));

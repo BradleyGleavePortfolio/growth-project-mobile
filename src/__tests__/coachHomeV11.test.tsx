@@ -620,12 +620,12 @@ describe('Needs you in the client-wins style (NEEDS-YOU-M, GOAL planning/MOCKUP3
     mockSources.pathChangeDrafts.mockResolvedValue([{ id: 'p1' }, { id: 'p2' }]);
     const v = await renderHome();
     await waitFor(() => expect(label(v, 'home-drafts')).toBe("Approve Roman's drafts, 5"));
-    expect(v.getByText('Workout changes')).toBeTruthy();
+    expect(v.getByText('Suggested changes')).toBeTruthy();
     expect(label(v, 'home-needs')).toMatch(/^Needs you, 2\. /);
   });
   it('flag off: no workout-change read and no tile', async () => {
     const v = await renderHome();
-    expect([mockSources.pathChangeDrafts.mock.calls.length, v.queryByText(/Workout change/)]).toEqual([0, null]);
+    expect([mockSources.pathChangeDrafts.mock.calls.length, v.queryByText(/Suggested change/)]).toEqual([0, null]);
   });
 });
 

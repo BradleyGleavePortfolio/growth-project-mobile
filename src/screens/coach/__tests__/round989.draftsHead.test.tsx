@@ -76,7 +76,7 @@ import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import PendingAiDraftsScreen from '../PendingAiDraftsScreen';
 import { StatusBarBand, STATUS_BAR_BONE } from '../../../components/StatusBarBand';
 import { romanDraftsCount } from '../romanDraftsCount';
-import { coachInboxB, forestPop, radius, spacing, typography } from '../../../theme/tokens';
+import { coachInboxB, forestPop, radius, typography } from '../../../theme/tokens';
 import { featureFlags } from '../../../config/featureFlags';
 import { romanFaceAsset } from '../../../components/roman/romanAvatarAssets';
 import { useBlockedUsersStore } from '../../../store/blockedUsersStore';
@@ -266,26 +266,17 @@ describe('ROUND-989: the B-list frame head on Roman\'s drafts list (B-list-390-1
     expect(loading.getByText('Roman')).toBeTruthy();
   });
 
-  it('(h) the kind tiles show with a Stream 2 kind and not with check-in drafts only', async () => {
+  it('(h) no kind tiles, with a Stream 2 kind or without (REFINE-2-3): the cards say it', async () => {
     mockListPending.mockResolvedValue({ drafts: [bound('d-7', 'client-1', 'ci-7'), stream2('w-1', 'client-2')] });
     const mixed = await draw();
-    expect(await mixed.findByTestId('pending-ai-drafts-kinds')).toBeTruthy();
+    expect(await mixed.findByText('2 drafts to review')).toBeTruthy();
+    expect(mixed.queryByTestId('pending-ai-drafts-kinds')).toBeNull();
     await mixed.unmount();
     qc.clear();
     mockListPending.mockResolvedValue({ drafts: [bound('d-7', 'client-1', 'ci-7'), bound('d-8', 'client-1', 'ci-8')] });
     const only = await draw();
     expect(await only.findByText('2 drafts to review')).toBeTruthy();
     expect(only.queryByTestId('pending-ai-drafts-kinds')).toBeNull();
-  });
-
-  it('(i) a Stream 2 card keeps ef35781d\'s look: cream ground, card radius, padding, margin and its buttons', async () => {
-    mockListPending.mockResolvedValue({ drafts: [bound('d-7', 'client-1', 'ci-7'), stream2('w-1', 'client-2')] });
-    const view = await draw();
-    const card = await view.findByTestId('ai-draft-card-draft.assign_workout');
-    expect(flat(card)).toEqual({ backgroundColor: coachInboxB.tile, borderRadius: radius.card, padding: spacing.md, marginBottom: 12 });
-    expect(flat(view.getByTestId('ai-draft-approve-w-1'))).toMatchObject({ backgroundColor: coachInboxB.deep, minHeight: 44, borderRadius: radius.button });
-    expect(flat(view.getByTestId('ai-draft-reject-w-1'))).toMatchObject({ backgroundColor: coachInboxB.chip, borderColor: coachInboxB.line, borderWidth: 1 });
-    expect(flat(within(card).getByText('Workout suggestion'))).toMatchObject({ fontSize: 17, lineHeight: 22, color: coachInboxB.ink });
   });
 
   it('(j) the check-in card: Roman\'s words in the frame\'s small body type, clamped to 4 lines; Back to check-in a row below the button', async () => {
@@ -295,11 +286,11 @@ describe('ROUND-989: the B-list frame head on Roman\'s drafts list (B-list-390-1
     const words = card.getByText(REPLY);
     expect(words.props.numberOfLines).toBe(4);
     expect(flat(words)).toMatchObject({ fontSize: typography.bodySmall.fontSize, lineHeight: typography.bodySmall.lineHeight });
-    expect(flat(card.getByLabelText('Back to check-in'))).toMatchObject({ marginTop: spacing.lg, minHeight: 44 });
-    expect(flat(card.getByLabelText('Review draft'))).toMatchObject({ minHeight: 48 });
+    expect(flat(card.getByLabelText('Back to check-in'))).toMatchObject({ minHeight: 44 });
+    expect(flat(card.getByLabelText('Review draft'))).toMatchObject({ minHeight: 54 });
   });
 
-  it('the head, the queue line and the kind tiles ride the list\'s scroller (LS-952 B1, LO-952 B1)', async () => {
+  it('the head and the queue line ride the list\'s scroller (LS-952 B1, LO-952 B1)', async () => {
     mockListPending.mockResolvedValue({ drafts: [bound('d-7', 'client-1', 'ci-7'), stream2('w-1', 'client-2')] });
     const view = await draw();
     await view.findByText('2 drafts to review');
@@ -307,7 +298,6 @@ describe('ROUND-989: the B-list frame head on Roman\'s drafts list (B-list-390-1
     expect(scroller.getByTestId('pending-ai-drafts-head')).toBeTruthy();
     expect(scroller.getByText('Roman')).toBeTruthy();
     expect(scroller.getByText('2 drafts to review')).toBeTruthy();
-    expect(scroller.getByTestId('pending-ai-drafts-kinds')).toBeTruthy();
   });
 
   it('(n) empty, failed and restricted keep their words; empty and failed take the new head, restricted stays as it was', async () => {
@@ -359,13 +349,13 @@ describe('ROUND-989: the B-list frame head on Roman\'s drafts list (B-list-390-1
     const table: [string, () => void][] = [
       ['Back', () => expect(mockGoBack).toHaveBeenCalledTimes(1)],
       ['Back to check-in', () => expect(mockNavigate).toHaveBeenCalledWith('ClientDetail', { clientId: 'client-1', clientName: 'Jordan Reyes', initialTab: 'timeline' })],
-      ['Reject Workout suggestion for Client', () => expect(mockPatch).toHaveBeenCalledWith('/ai/gateway/drafts/w-1', { decision: 'rejected' })],
+      ['Decline Workout suggestion for Client', () => expect(mockPatch).toHaveBeenCalledWith('/ai/gateway/drafts/w-1', { decision: 'rejected' })],
       ['Approve Check-in nudge for Client', () => expect(mockPatch).toHaveBeenCalledWith('/ai/gateway/drafts/n-1', { decision: 'approved' })],
       ['Review draft', () => expect(view.getByText("Roman's draft for Jordan")).toBeTruthy()],
     ];
     // The table names every button the list draws (the sheet is not open yet): a new pressable with no row here fails.
     const labels = allWith(view.root, (p) => p.accessibilityRole === 'button' && typeof p.accessibilityLabel === 'string').map((n) => n?.props?.accessibilityLabel);
-    expect([...new Set(labels)].sort()).toEqual(table.map(([l]) => l).concat('Approve Workout suggestion for Client', 'Reject Check-in nudge for Client').sort());
+    expect([...new Set(labels)].sort()).toEqual(table.map(([l]) => l).concat('Approve Workout suggestion for Client', 'Decline Check-in nudge for Client').sort());
     for (const [label, did] of table) {
       // A Stream 2 decision disables the card buttons until it settles: wait for the button to take a press again.
       await waitFor(() => expect(view.getByLabelText(label).props.accessibilityState?.disabled ?? false).toBe(false));

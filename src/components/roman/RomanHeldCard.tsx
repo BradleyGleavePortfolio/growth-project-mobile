@@ -20,7 +20,8 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { CormorantGaramond_400Regular_Italic, useFonts } from '@expo-google-fonts/cormorant-garamond';
+import { CormorantGaramond_400Regular_Italic } from '@expo-google-fonts/cormorant-garamond/400Regular_Italic';
+import { useFonts } from '@expo-google-fonts/cormorant-garamond/useFonts';
 import RomanAvatar from './RomanAvatar';
 import { ROMAN_INTERRUPTED_NOTE } from './romanVoice';
 import { colors, forestPop, layout, radius, spacing, typography } from '../../theme/tokens';

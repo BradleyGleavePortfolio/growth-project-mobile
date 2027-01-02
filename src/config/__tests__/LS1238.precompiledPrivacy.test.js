@@ -17,6 +17,8 @@ const declared = new Set(
 
 // The other cure: package.json builds the package from source, and pod install then copies its reasons as before.
 const fromSource = require('../../../package.json').expo?.autolinking?.ios?.buildFromSource ?? [];
+/** The script takes the pod's name or the package's (expo-modules-autolinking, precompiled_modules.rb, build_from_source?). */
+const isFromSource = (...names) => fromSource.some((pattern) => names.some((name) => new RegExp(`^${pattern}$`).test(name)));
 
 /** The files of a .tar.gz, name to content. */
 function unpack(file) {
@@ -40,20 +42,31 @@ const CALLS = {
 };
 
 const archives = fs.readdirSync(NM)
-  .map((name) => path.join(NM, name, 'prebuilds/output/release/xcframeworks'))
-  .filter((dir) => fs.existsSync(dir))
-  .flatMap((dir) => fs.readdirSync(dir).filter((f) => f.endsWith('.tar.gz')).map((f) => [f.replace('.tar.gz', ''), path.join(dir, f)]));
+  .map((name) => [name, path.join(NM, name, 'prebuilds/output/release/xcframeworks')])
+  .filter(([, dir]) => fs.existsSync(dir))
+  .flatMap(([from, dir]) => fs.readdirSync(dir).filter((f) => f.endsWith('.tar.gz')).map((f) => [f.replace('.tar.gz', ''), path.join(dir, f), from]));
 
 test('the packages that come precompiled are found', () => {
   expect(archives.map(([name]) => name)).toEqual(expect.arrayContaining(['ExpoFileSystem', 'ExpoVideo']));
 });
 
-test.each(archives)('%s: each required-reason API in the finished framework has a reason in its own file or in app.json', (name, file) => {
-  if (fromSource.some((pattern) => new RegExp(`^${pattern}$`).test(name))) return;
+test.each(archives)('%s: each required-reason API in the finished framework has a reason in its own file or in app.json', (name, file, from) => {
+  if (isFromSource(name, from)) return;
   const files = unpack(file);
   if (Object.keys(files).some((f) => /ios-arm64\/.*\/PrivacyInfo\.xcprivacy$/.test(f) && !path.basename(f).startsWith('._'))) return;
   const code = files[Object.keys(files).find((f) => f.endsWith(`ios-arm64/${name}.framework/${name}`))];
   expect(code).toBeDefined();
   const uses = Object.keys(CALLS).filter((category) => CALLS[category].some((call) => code.includes(call)));
   expect(uses.filter((category) => !declared.has(category))).toEqual([]);
+});
+
+// CHAT-PHOTO-M, C1 of both reviews: beside its own framework a package can bring those of other makers (prebuilds/spm-deps),
+// SDWebImage for one, which Apple names in its list of parts that must hold their own privacy file. app.json cannot give it for them.
+test('each framework of another maker that a finished package brings holds its own privacy file', () => {
+  const brought = archives.filter(([name, , from]) => !isFromSource(name, from)).flatMap(([, file, from]) => {
+    const deps = path.join(file, '../../../../spm-deps');
+    return (fs.existsSync(deps) ? fs.readdirSync(deps) : []).map((part) => [from, part, path.join(deps, part, 'release', `${part}.xcframework`, 'ios-arm64')]);
+  });
+  const bare = brought.filter(([, , dir]) => !fs.readdirSync(dir, { recursive: true }).some((f) => /(^|\/)PrivacyInfo\.xcprivacy$/.test(String(f))));
+  expect(bare.map(([from, part]) => `${from}: ${part}`)).toEqual([]);
 });
