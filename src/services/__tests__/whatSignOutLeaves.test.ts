@@ -173,9 +173,10 @@ it('the foods of the cupboard a client has to buy go at sign-out, as the page it
   expect((await AsyncStorage.getAllKeys()).filter((key) => key.startsWith('grocery_'))).toEqual([]);
 });
 
-it.each([['signing out', {}], ['deleting the account', { accountDeleted: true }]])('after %s the list a coach picked, the money file made for taxes and a voice note that was not sent are gone', async (_how, opts) => {
+it.each([['signing out', {}], ['deleting the account', { accountDeleted: true }]])('after %s the list a coach picked, the money file made for taxes, a voice note that was not sent and the pictures that were looked at are gone', async (_how, opts) => {
   // A take is written to ExpoAudio/ on an iPhone and to Audio/ on Android (expo-audio), and Delete, Re-record and Cancel leave it there.
-  ['DocumentPicker/invites.csv', `${CSV_EXPORT_DIR}/tgp-money-2026.csv`, 'ExpoAudio/recording-1.m4a', 'Audio/recording-2.m4a', 'other.bin'].forEach((file) => mockFiles.add(`file:///cache/${file}`));
+  // On Android each picture that was loaded (coach chat, meals) is kept in image_cache/ (Fresco, under React Native's Image).
+  ['DocumentPicker/invites.csv', `${CSV_EXPORT_DIR}/tgp-money-2026.csv`, 'ExpoAudio/recording-1.m4a', 'Audio/recording-2.m4a', 'image_cache/v2.ols100.1/42/photo.cnt', 'other.bin'].forEach((file) => mockFiles.add(`file:///cache/${file}`));
   await signOut(undefined, opts);
   for (let i = 0; i < 20; i += 1) await new Promise((done) => setImmediate(done));
   expect([...mockFiles]).toEqual(['file:///cache/other.bin']);
