@@ -65,6 +65,7 @@ function verdict(r, want, ev) {
   const why = []; const text = r.words.join(' | ');
   if (r.boundary || /something went wrong/i.test(text)) why.push('SOMETHING WENT WRONG');
   const t = r.words.find((w) => TROUBLE.test(w)); if (t && !why.length) why.push('says: ' + t.slice(0, 140));
+  const l = r.words.find((w) => /^(loading|checking|getting)\b.*(…|\.\.\.)?$/i.test(w) && w.length < 40); if (l) why.push('still says: ' + l);
   if (r.words.filter((w) => w.replace(/[^a-z0-9]/gi, '').length > 1).length < 3 && !r.inputs?.length) why.push('EMPTY PAGE');
   if (want.route && !r.route.includes(want.route)) why.push(`stands on ${r.route.join(' > ') || 'nothing'}`);
   if (want.see && !text.toLowerCase().includes(String(fill(want.see)).toLowerCase())) why.push('words missing: ' + fill(want.see));
@@ -84,6 +85,7 @@ async function look(who, want, started) {
   const one = { who, want: want.route, n: want.n, name: want.name, ok: !why.length, why, silent, stands: r.route, params: r.params, alert: r.alert, seconds: started ? Math.round((Date.now() - started) / 100) / 10 : null, settle, pics, how: want.how, words: all.map((w) => w.slice(0, 200)).slice(0, 120), buttons: r.buttons.map((b) => b.label || b.text || '#' + b.id).slice(0, 60) };
   results.push(one); seenRoutes.add(who + ':' + leaf(r)); save();
   log(one.ok ? 'yes' : 'NO ', who, want.route || leaf(r), why.join(' ; '), silent.length ? `(${silent.length} silent: ${silent[0].slice(0, 160)})` : '');
+  if (r.boundary || !r.route.length && !/^new-/.test(who)) { log('a new start after that page'); await restart(); await tipsAway(); await events(); }
   return r;
 }
 const mailOf = (e) => new Promise((ok) => require('node:https').get({ host: 'localhost', port: Number(process.env.WALK_FRONT || 8443), path: '/supa/__rig/confirm?email=' + encodeURIComponent(e), rejectUnauthorized: false }, (r) => { r.resume(); r.on('end', () => ok(r.statusCode)); }).on('error', () => ok(0))); // the stand-in on this machine: the tap on the letter
