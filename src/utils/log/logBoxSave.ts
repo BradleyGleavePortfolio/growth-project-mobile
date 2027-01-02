@@ -68,7 +68,7 @@ export const dropBoxLines = (keys: readonly string[]): Promise<boolean> => witho
 
 /** A food typed by hand, made on the server so that the box can log it as any other. It is not logged here. */
 export async function makeTypedFood(args: ManualLogArgs): Promise<{ food: SearchResult; quantity: number; unit: string }> {
-  const { foodPayload, logPayload } = buildManualPayload(args);
+  const { foodPayload } = buildManualPayload(args);
   const { data } = await forWhoTapped(sessionGeneration(), foodApi.create(foodPayload));
   return { food: { ...mapFoodItem(foodPayload), id: String(data.id) }, quantity: 1, unit: 'serving' };
 }

@@ -4,7 +4,7 @@
  * server's code (boxes.json). No model is called.
  */
 import React from 'react';
-import { AccessibilityInfo, Alert } from 'react-native';
+import { AccessibilityInfo, Alert, Keyboard } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import boxes from './boxes.json';
 
@@ -329,6 +329,17 @@ describe('when something is not clear', () => {
     await waitFor(() => expect(mockServer.saves[1]).toMatchObject({ original_quantity: 1.5, original_unit: 'cup' }));
   });
 
+  it('another amount: the page opens on it, closing it answers nothing, and a number does', async () => {
+    const r = await askFor('mixed');
+    await tap(r, '-other');
+    await act(async () => { fireEvent.press(r.getByTestId('food-search-dim', { includeHiddenElements: true })); });
+    expect(r.getByText('How much oatmeal?')).toBeTruthy();
+    await tap(r, '-other');
+    await act(async () => { fireEvent.changeText(r.getByLabelText('Food quantity'), '0.5'); });
+    await act(async () => { fireEvent.press(r.getByText('Back to breakfast')); });
+    expect(line(r, 1)).toContain('Oatmeal, ½ cup, 83 kcal');
+  });
+
   it('several foods fit: a tap only picks one', async () => {
     const r = await askFor('whey');
     expect(r.getByText('Which one?')).toBeTruthy();
@@ -424,6 +435,13 @@ describe('the chat around it', () => {
       await waitFor(() => expect(again.getByText('Good start.')).toBeTruthy());
       expect(again.getByTestId('roman-log-box')).toBeTruthy();
     } finally { words.replaces_text = true; }
+  });
+
+  it('the keyboard goes when the box comes, so that its buttons are in sight', async () => {
+    jest.spyOn(Keyboard, 'isVisible').mockReturnValue(true);
+    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
+    await askFor('eggs');
+    expect(dismiss).toHaveBeenCalledTimes(1);
   });
 
   it('"More below" stands while the buttons are out of sight, and goes to them', async () => {

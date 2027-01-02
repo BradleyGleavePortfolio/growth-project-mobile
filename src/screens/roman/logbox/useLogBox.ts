@@ -159,4 +159,3 @@ export function useLogBox(box: RomanLogBox, userId: string | undefined, readBoxe
     },
   };
 }
-export type LogBoxPart = ReturnType<typeof useLogBox>;

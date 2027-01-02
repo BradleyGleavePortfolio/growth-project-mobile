@@ -3,7 +3,7 @@
  * here), or the food search with the client's word typed in. It is Food's own Add food sheet. "Back to breakfast" and closing the
  * amount page both keep the amount on it. After Confirm a food that was not in the list is logged from here ("Log food").
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import FoodSearchModal from '../../../components/log/FoodSearchModal';
 import type { ManualFields } from '../../../components/log/ManualFoodEntryForm';
@@ -43,6 +43,7 @@ export default function LogBoxSheet({ line, start, mealType, day, userId, onLog,
   const [picked, setPicked] = useState<{ food: SearchResult; own: boolean } | null>(own && { food: own, own: true });
   // A word without a weight, of a food without measures: the page opens in grams.
   const [{ quantity, unit }, setAmount] = useState(() => firstAmount(own, line.food, line.status === 'ask_amount' && !line.measures.length));
+  const opened = useRef({ quantity, unit });
   const [manual, setManual] = useState<ManualFields | null>(null);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -75,7 +76,9 @@ export default function LogBoxSheet({ line, start, mealType, day, userId, onLog,
   const done = () => { const food = chosen(); if (food) void log(food); };
   const close = () => {
     if (saving) return;
-    const food = picked?.own ? chosen() : null;
+    // A question is not answered by looking at its page: the amount it opened with was not the client's.
+    const isOnlyLooked = line.status === 'ask_amount' && quantity === opened.current.quantity && unit === opened.current.unit;
+    const food = picked?.own && !isOnlyLooked ? chosen() : null;
     if (food) onKeep(food);
     else if (picked && !picked.own) { setPicked(null); setFailed(false); } // back to the foods found
     else onClose();

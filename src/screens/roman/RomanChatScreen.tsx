@@ -393,7 +393,8 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
       if (m.role !== 'assistant') continue;
       if (m.id !== lastAnnouncedId.current) {
         lastAnnouncedId.current = m.id;
-        if (m.safetyActions && awaited.current && i === messages.length - 1 && Keyboard.isVisible()) {
+        // ROMAN-LOGS-M: so it is for the box that logs a meal: what comes next is a tap in it.
+        if ((m.safetyActions || m.logBox) && awaited.current && i === messages.length - 1 && Keyboard.isVisible()) {
           followLatest.current = true; // the list grows as the keyboard goes
           Keyboard.dismiss();
         }
@@ -795,7 +796,7 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
             onEndReachedThreshold={0.4}
             onEndReached={nextCursor != null ? loadOlder : undefined}
             onContentSizeChange={place.onContentSizeChange}
-            onLayout={(e) => { place.onLayout(e); if (followLatest.current) scrollToLatest(); }}
+            onLayout={(e) => place.onLayout(e, followLatest.current)}
             onScroll={place.onScroll}
             onScrollToIndexFailed={place.onNoPlace}
             scrollEventThrottle={32}

@@ -59,7 +59,12 @@ export function useLogBoxPlace({ list, last, toEnd, isStill }: {
       if (!touched.current) settle();
       look();
     },
-    onLayout: (e: LayoutChangeEvent) => { at.current.room = e.nativeEvent.layout.height; look(); },
+    /** The room grew or shrank. `follows`: the keyboard is up, and the list follows its latest message. */
+    onLayout: (e: LayoutChangeEvent, follows: boolean) => {
+      at.current.room = e.nativeEvent.layout.height;
+      if (!touched.current && (follows || waiting.current)) settle();
+      look();
+    },
     onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
       const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
       at.current = { offset: contentOffset.y, room: layoutMeasurement.height, all: contentSize.height };
