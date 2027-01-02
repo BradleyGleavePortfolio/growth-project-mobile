@@ -119,6 +119,17 @@ describe('FOOD-COACH-124 normal-day regressions', () => {
     expect(screen.getByText('Client note: Before training')).toBeTruthy();
   });
 
+  it('REAL-MENDS-1: a day reads breakfast, lunch, dinner, snacks, each in the order of its time, however the server lists them', async () => {
+    const at = (id: string, meal_type: string, time: string) => ({ ...meal(id), meal_type, logged_at: `2026-10-05T${time}:00.000Z` });
+    respondWithPages([[
+      at('soup', 'lunch', '16:10'), at('fish', 'dinner', '23:30'), at('nuts', 'snack', '14:00'), at('rice', 'dinner', '23:05'),
+      at('oats', 'breakfast', '11:00'), at('other', 'brunch', '10:00'), at('milk', 'breakfast', '10:55'),
+    ]]);
+    await render(<FoodLogReviewSection {...reviewProps} />);
+    await waitFor(() => expect(screen.getByText('Food oats')).toBeTruthy());
+    expect(screen.getAllByText(/^Food (?!log)/).map((n) => n.props.children)).toEqual(['milk', 'oats', 'soup', 'rice', 'fish', 'nuts', 'other'].map((id) => `Food ${id}`));
+  });
+
   it('names the goal in whole words, and counts the last seven days of the client, not the eighth the server sends with them', async () => {
     respondWithPages([['05', '04', '03', '02', '01'].map((d) => meal(`oct-${d}`, `2026-10-${d}`)).concat(
       meal('sep-30', '2026-09-30'), meal('sep-29', '2026-09-29'), meal('sep-28', '2026-09-28'))]);
