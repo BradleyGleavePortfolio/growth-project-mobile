@@ -8,14 +8,14 @@ import React, { useState } from 'react';
 import { LayoutAnimation, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { forestPop, layout, pathTint, radius, typography } from '../../../theme/tokens';
+import { forestPop, layout, radius, typography } from '../../../theme/tokens';
 import { PrimaryButton, TextLink } from '../../../ui/buttons/PrimaryButton';
 import { HapticService } from '../../../ui/haptics/haptics.service';
-import RomanAvatar from '../../../components/roman/RomanAvatar';
 import AiRefusalNotice from '../../../components/ai/AiRefusalNotice';
 import { aiRefusalOf, type AiRefusal } from '../../../lib/ai/aiRefusal';
 import { copilotApi, copilotErrorOf, type DecideBody, type PathChangeDraft } from '../../../api/copilotApi';
 import { ChangeTiles, useChangeStacks } from '../../client/copilot/ChangeTiles';
+import { DraftShell, DraftedByRoman } from '../DraftCardParts';
 import { answerEnded } from '../useDraftAnswers';
 import { COPILOT_COPY as C, describeChange, kcalText, plannedDay, when } from '../../client/copilot/pathChangeWords';
 
@@ -57,7 +57,6 @@ export function PathChangeDraftCard({ draft, clientName, onDecided, decide = cop
   const d = describeChange(c);
   const name = clientName?.trim() || C.yourClient;
   const first = clientName?.trim().split(/\s+/)[0] || C.yourClient.toLowerCase();
-  const initials = (clientName ?? '').trim().split(/\s+/).map((w) => w.charAt(0)).join('').slice(0, 2).toUpperCase();
   const movedAt = c.kind === 'move_session' ? toAt + days * DAY : 0;
   /** Roman's day slipped out of the window: Approve as is would be refused; Edit (starting inside) and Decline stay. */
   const outOfWindow = c.kind === 'move_session' && !inWindow(toAt, now());
@@ -116,32 +115,16 @@ export function PathChangeDraftCard({ draft, clientName, onDecided, decide = cop
   );
 
   return (
-    <View style={[s.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }]} testID={`path-draft-${draft.id}`}>
-      <View style={s.who}>
-        {initials ? (
-          <View style={[s.avatar, { backgroundColor: forestPop.deep }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Text style={[typography.bodySmall, s.value, { color: forestPop.gold }]}>{initials}</Text>
-          </View>
-        ) : null}
-        <View style={s.flex}>
-          <Text style={[typography.bodyMd, s.value, { color: sc.textPrimary }]} accessibilityRole="header">{name}</Text>
-          <Text style={[typography.caption, { color: sc.textMuted }]}>{C.askedBy(first, when(draft.sentAt, new Date(now())))}</Text>
-        </View>
-      </View>
-      <View style={[s.panel, { backgroundColor: pathTint.still }]}>
-        <Text style={[typography.h4, { color: sc.textPrimary }]}>{d.title}</Text>
-        <ChangeTiles from={d.from} to={mode === 'edit' ? editTo : d.to} inset />
-        {mode === 'edit' ? editor : null}
-        {draft.reason ? (
-          <Text style={[typography.bodySmall, { color: sc.textPrimary }]}>
-            <Text style={s.value}>{C.reason}</Text>{` ${draft.reason}`}
-          </Text>
-        ) : null}
-      </View>
-      <View style={s.mark} accessible accessibilityLabel={C.drafted}>
-        <RomanAvatar crop="neutral" size={20} />
-        <Text style={[typography.caption, s.italic, { color: sc.textMuted }]}>{C.drafted}</Text>
-      </View>
+    <DraftShell kind={C.askedBy(first, when(draft.sentAt, new Date(now())))} name={name} testID={`path-draft-${draft.id}`}>
+      <Text style={[typography.h4, { color: sc.textPrimary }]}>{d.title}</Text>
+      <ChangeTiles from={d.from} to={mode === 'edit' ? editTo : d.to} />
+      {mode === 'edit' ? editor : null}
+      {draft.reason ? (
+        <Text style={[typography.bodySmall, { color: sc.textPrimary }]}>
+          <Text style={s.value}>{C.reason}</Text>{` ${draft.reason}`}
+        </Text>
+      ) : null}
+      <DraftedByRoman />
       {refusal ? <AiRefusalNotice refusal={refusal} audience="coach" surface="draft" onRetry={() => setRefusal(null)} compact /> : null}
       {line ? <Text style={[typography.bodySmall, { color: forestPop.error }]} accessibilityRole="alert" testID="path-draft-error">{line}</Text> : null}
       {mode === 'decline' ? (
@@ -166,7 +149,7 @@ export function PathChangeDraftCard({ draft, clientName, onDecided, decide = cop
           <TextLink label={C.cancel} onPress={() => { setMode('view'); setDays(start); }} tone="muted" disabled={busy} testID="path-draft-cancel" />
         </View>
       )}
-    </View>
+    </DraftShell>
   );
 }
 
@@ -184,14 +167,8 @@ function Step({ icon, label, disabled, onPress }: { icon: 'chevron-back' | 'chev
 }
 
 const s = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: radius.card, padding: 16, gap: 12 },
-  who: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  avatar: { width: 40, height: 40, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center' },
   flex: { flex: 1 },
   value: { fontWeight: '600' },
-  italic: { fontStyle: 'italic' },
-  panel: { borderRadius: radius.button, padding: 12, gap: 10 },
-  mark: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   actionsStacked: { flexDirection: 'column', alignItems: 'stretch', gap: 10 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   // Stretch: Earlier day and Later day keep one height when a label wraps at large text.
