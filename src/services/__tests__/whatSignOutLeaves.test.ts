@@ -13,6 +13,7 @@ import * as ts from 'typescript';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { QueryClient } from '@tanstack/react-query';
+import { CSV_EXPORT_DIR } from '../../lib/money/csvFile';
 import { setUserCache } from '../../lib/userCache';
 import { need } from '../../screens/client/grocery/changes';
 import '../../hooks/useVoiceOutbox';
@@ -30,6 +31,13 @@ jest.mock('../sentry', () => ({ setSentryUser: jest.fn() }));
 jest.mock('../../lib/analytics', () => ({ reset: jest.fn(), track: jest.fn() }));
 jest.mock('../../offline/sync/sync-engine', () => ({
   countQueuedWorkouts: jest.fn(async () => 0), deleteWorkoutLogsForUser: jest.fn(async () => 0), pushQueuedWorkouts: jest.fn(async () => undefined),
+}));
+
+const mockFiles = new Set<string>();
+jest.mock('expo-file-system/legacy', () => ({
+  documentDirectory: 'file:///documents/', cacheDirectory: 'file:///cache/',
+  readDirectoryAsync: async (folder: string) => [...mockFiles].filter((file) => file.startsWith(folder)).map((file) => file.slice(folder.length)),
+  deleteAsync: async (at: string) => { [...mockFiles].filter((file) => file.startsWith(at)).forEach((file) => mockFiles.delete(file)); },
 }));
 
 /** The file below src, the store, and the key as it is written there: what it is called for Ann. */
@@ -164,6 +172,13 @@ it('the foods of the cupboard a client has to buy go at sign-out, as the page it
   expect((await AsyncStorage.getAllKeys()).filter((key) => key.startsWith('grocery_'))).toEqual(['grocery_changes_ann_needed']);
   await signOut();
   expect((await AsyncStorage.getAllKeys()).filter((key) => key.startsWith('grocery_'))).toEqual([]);
+});
+
+it.each([['signing out', {}], ['deleting the account', { accountDeleted: true }]])('after %s the list a coach picked and the money file made for taxes are gone', async (_how, opts) => {
+  ['DocumentPicker/invites.csv', `${CSV_EXPORT_DIR}/tgp-money-2026.csv`, 'other.bin'].forEach((file) => mockFiles.add(`file:///cache/${file}`));
+  await signOut(undefined, opts);
+  for (let i = 0; i < 20; i += 1) await new Promise((done) => setImmediate(done));
+  expect([...mockFiles]).toEqual(['file:///cache/other.bin']);
 });
 
 it('every write to this phone has its line above', () => {
