@@ -31,6 +31,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation, NavigationProp, ParamListBase } from '@react-navigation/native';
+import MonogramBadge from '../community/coach/MonogramBadge';
 import api from '../../services/api';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useClientUnreadCount } from '../../hooks/useClientUnreadCount';
@@ -162,7 +163,7 @@ export default function HomeHeaderActions({ layout = 'classic', ground }: { layo
             { opacity: pressed ? 0.85 : 1 },
           ]}
         >
-          <Ionicons name="chatbubble-ellipses-outline" size={24} color={ink} />
+          <MonogramBadge personId={coachId} name={coachName ?? ''} tile={styles.coach}><Ionicons name="chatbubble-ellipses-outline" size={24} color={ink} /></MonogramBadge>
           <Text style={[rings ? typography.bodyMd : typography.bodySmall, styles.messageText, { color: ink }]}>
             {label}
           </Text>
@@ -221,6 +222,7 @@ export default function HomeHeaderActions({ layout = 'classic', ground }: { layo
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 },
+  coach: { width: 28, height: 28, borderRadius: radius.chip },
   message: {
     flexDirection: 'row',
     alignItems: 'center',

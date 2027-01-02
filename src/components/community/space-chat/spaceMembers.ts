@@ -21,6 +21,7 @@ const MemberSchema = z
     display_name: z.string(),
     // 'coach' | 'co_coach' | 'student'; a plain string, so a role added later draws as a member instead of failing.
     role: z.string(),
+    avatar_url: z.string().nullish(), // their picture, where this viewer may see it
   })
   .passthrough();
 export type SpaceMember = z.infer<typeof MemberSchema>;

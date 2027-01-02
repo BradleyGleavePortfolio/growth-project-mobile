@@ -22,6 +22,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRoute, useNavigation, RouteProp, NavigationProp, ParamListBase } from '@react-navigation/native';
+import MonogramBadge from '../../components/community/coach/MonogramBadge';
 import { useTheme, ThemeColors } from '../../theme/ThemeProvider';
 import { useBlockedUsersStore, blockListOwner, ownsBlockList } from '../../store/blockedUsersStore';
 import { queryClient } from '../../services/queryClient';
@@ -160,9 +161,11 @@ export default function ContactView(): React.ReactElement {
 
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.identity}>
-          <View style={styles.avatar} accessibilityLabel={`${displayName} avatar`}>
-            <Text style={styles.avatarText}>{initials || '?'}</Text>
-          </View>
+          <MonogramBadge personId={contactId} name={displayName} tile={styles.avatar}>
+            <View style={styles.avatar} accessibilityLabel={`${displayName} avatar`}>
+              <Text style={styles.avatarText}>{initials || '?'}</Text>
+            </View>
+          </MonogramBadge>
           <Text style={styles.name}>{displayName}</Text>
           <Text style={styles.role}>{formatRole(role)}</Text>
         </View>

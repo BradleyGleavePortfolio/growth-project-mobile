@@ -7,6 +7,7 @@ import {
   Modal,
   ScrollView,
 } from 'react-native';
+import MonogramBadge from '../../components/community/coach/MonogramBadge';
 import HapticPressable from '../../components/HapticPressable';
 import { Ionicons } from '@expo/vector-icons';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
@@ -321,9 +322,11 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
           <StyleCGroup>
             {initial ? (
               <View style={styles.initial}>
-                <View style={styles.avatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                  <Text maxFontSizeMultiplier={1.4} style={styles.avatarText}>{initial}</Text>
-                </View>
+                <MonogramBadge personId={currentUser?.id} name={name ?? ''} tile={styles.avatar}>
+                  <View style={styles.avatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                    <Text maxFontSizeMultiplier={1.4} style={styles.avatarText}>{initial}</Text>
+                  </View>
+                </MonogramBadge>
               </View>
             ) : null}
             <StyleCRow icon="person-outline" label="Name" value={name || 'No name set'} />

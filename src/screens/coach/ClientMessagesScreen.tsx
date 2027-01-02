@@ -384,6 +384,7 @@ function CoachThread({ currentUser }: { currentUser: CurrentUser | null }) {
       <ChatBar
         style={[styles.chatHeader, headerTop]}
         testID="coach-thread-header"
+        personId={clientId}
         name={clientName}
         letters={initialsOf(clientName)}
         line="Client · Tap for details"

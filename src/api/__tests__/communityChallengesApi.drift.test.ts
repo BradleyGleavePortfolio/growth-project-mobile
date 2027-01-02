@@ -136,7 +136,7 @@ describe('communityChallengesApi — happy-path parse', () => {
     // REMOVED-BY-M3: the comments read opts in to coach-removed placeholders (backend #1176).
     expect(api.get).toHaveBeenLastCalledWith(
       `/community/challenges/${CID}/comments`,
-      { params: { limit: '20' }, headers: { 'X-Client-Removed-Rows': '1' } },
+      { params: { limit: '20' }, headers: { 'X-Client-Removed-Rows': '1', 'x-client-challenge-view': '2' } },
     );
   });
 
@@ -157,6 +157,12 @@ describe('communityChallengesApi — happy-path parse', () => {
       const page = await communityChallengesApi.listComments(CID);
       expect(page.comments).toEqual([live, placeholder]);
       expect(page.next_cursor).toBe(CID);
+    });
+
+    it("keeps the writer's picture, a link or none, on live and removed notes", async () => {
+      const comments = [{ ...live, avatar_url: 'https://pics.example.org/a.jpg?s=1' }, { ...placeholder, avatar_url: null }];
+      api.get.mockResolvedValueOnce({ data: { comments, next_cursor: null } });
+      await expect(communityChallengesApi.listComments(CID)).resolves.toEqual({ comments, next_cursor: null });
     });
 
     it('still reads a header-less answer exactly as today (no removed keys)', async () => {
