@@ -93,7 +93,7 @@ export default function CheckoutReturnScreen() {
             'Payment status could not be checked in this version. Open Membership to check your plan, or contact support.',
           );
         } else {
-          setError(confirmRes.message);
+          setError(''); // its message is a computer's line ("Request failed with status code 502"); the page's own words stand alone
         }
         setLoading(false);
         return;
@@ -167,7 +167,7 @@ export default function CheckoutReturnScreen() {
   // (or a status reconcile) cannot double-fire the haptic.
   useEffect(() => {
     if (outcome !== 'success') return;
-    if (loading || error) return;
+    if (loading || error !== null) return;
     if (!isPaying) return;
     if (didCelebrate.current) return;
     didCelebrate.current = true;
@@ -298,13 +298,13 @@ export default function CheckoutReturnScreen() {
     );
   }
 
-  if (error) {
+  if (error !== null) {
     return (
       <PayPage title="Payment confirmation unavailable" footer={<PrimaryButton label="Go to home" onPress={goHome} haptic={false} />}>
         <PayCard edge="top" style={styles.card}>
           <PaySeal icon="alert" />
           <Text style={body}>
-            The app could not verify this payment. {error}
+            {`The app could not verify this payment. ${error}`.trim()}
           </Text>
           <Text style={body}>
             Check Membership for the current plan status. Contact support if a

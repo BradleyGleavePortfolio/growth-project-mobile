@@ -307,6 +307,7 @@ describe('the bell and its count where the phone puts them', () => {
     const { round } = await layOut(unread, words, 1);
     expect(round.x).toBeCloseTo(x, 3);
     expect(round.width).toBeCloseTo(width, 3);
-    expect([round.y, round.height]).toEqual([4, 18]);
+    // 4 until PHONE-FINDS-2-M: a plain bar on iOS 26 shows nothing above 6, and cut the round flat.
+    expect([round.y, round.height]).toEqual([7, 18]);
   });
 });

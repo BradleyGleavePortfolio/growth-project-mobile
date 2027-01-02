@@ -126,3 +126,11 @@ describe('CheckoutReturnScreen — paid success peak moment (P0)', () => {
     expect(title.fontWeight).toBe('400');
   });
 });
+
+it('a payment that cannot be checked is said in plain words, never with the line of the computer that failed', async () => {
+  mockConfirm.mockResolvedValue({ ok: false, reason: 'error', message: 'Request failed with status code 502' });
+  const { findByText, queryByText } = await render(<CheckoutReturnScreen />);
+  expect(await findByText('Payment confirmation unavailable')).toBeTruthy();
+  expect(await findByText('The app could not verify this payment.')).toBeTruthy();
+  expect(queryByText(/Request failed|502/)).toBeNull();
+});
