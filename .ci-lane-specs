@@ -1,0 +1,13 @@
+src/__tests__/exerciseNoteClient.test.tsx
+src/navigation/__tests__/bookPickFromCalendar.test.tsx
+src/screens/client/__tests__/StyleLogging.goal.test.tsx
+src/screens/client/__tests__/StyleLogging.guard.test.tsx
+src/screens/client/__tests__/StyleLogging.r2.goal.test.tsx
+src/screens/client/__tests__/StyleLogging.r3.flow.test.tsx
+src/screens/client/__tests__/StyleLogging.r3.weeks.test.tsx
+src/screens/client/__tests__/clientMends.test.tsx
+src/screens/client/train/__tests__/TrainToday.clientDayFixes.test.tsx
+src/screens/client/train/__tests__/TrainToday.nameFallback.test.tsx
+src/screens/client/train/__tests__/TrainToday.trainTab2160.test.tsx
+src/screens/client/train/__tests__/missedDayCard.test.tsx
+src/screens/client/train/__tests__/trainDone.screen.test.tsx
