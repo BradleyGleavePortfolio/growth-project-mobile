@@ -89,6 +89,8 @@ import { allAnswered } from '../../../testSupport/answers';
 
 const LINE = 'Start once your physician gives you the OK.';
 const OK = 'I have the OK';
+/** The line over the day's button; the Fasting tile has the same words (FAST-OK). */
+const OVER = 'home-physician-line';
 const YES = { answers: { P1: 'no', P2: 'yes', P3: 'no' }, completed: true };
 const NO = { answers: { P1: 'no', P2: 'no', P3: 'no' }, completed: true };
 const START = 'Start Session A';
@@ -157,8 +159,8 @@ describe("4: before the doctor's OK", () => {
   it("stands over the button in the plan page's own words; the button is in outline and still starts the workout", async () => {
     mockState.mockResolvedValue(YES);
     const page = await render(<HomeScreen />);
-    expect(await screen.findByText(LINE)).toBeTruthy();
-    expect(order(page, [LINE, 'home-continue-cta', OK])).toEqual([LINE, 'home-continue-cta', OK]);
+    expect((await screen.findByTestId(OVER)).props.children).toBe(LINE);
+    expect(order(page, [OVER, 'home-continue-cta', OK])).toEqual([OVER, 'home-continue-cta', OK]);
     const button = screen.getByLabelText(START);
     expect(flat(button)).toMatchObject({ borderColor: lightTokens.accent, borderWidth: 1 });
     expect(flat(button).backgroundColor).not.toBe(lightTokens.accent);
@@ -170,7 +172,7 @@ describe("4: before the doctor's OK", () => {
   it('FAST-OK: the Fasting tile says it too and offers no start until the OK is there; the tile still opens the page', async () => {
     mockState.mockResolvedValue(YES);
     await render(<HomeScreen />);
-    await screen.findByTestId('home-physician-line');
+    await screen.findByTestId(OVER);
     const tile = () => screen.getByTestId('home-tile-fasting');
     expect(tile().props.accessibilityLabel).toBe(`Fasting, ${LINE}`);
     expect(screen.queryByTestId('home-tile-fasting-start')).toBeNull();
@@ -187,7 +189,7 @@ describe("4: before the doctor's OK", () => {
     const page = await render(<HomeScreen />);
     await fireEvent.press(await screen.findByLabelText(OK));
     await settle();
-    expect(screen.queryByText(LINE)).toBeNull();
+    expect(screen.queryByTestId(OVER)).toBeNull();
     expect(screen.queryByText(OK)).toBeNull();
     expect(flat(screen.getByLabelText(START)).backgroundColor).toBe(lightTokens.accent);
     await page.unmount();
@@ -195,7 +197,7 @@ describe("4: before the doctor's OK", () => {
     await render(<HomeScreen />);
     await screen.findByLabelText(START);
     await settle();
-    expect(screen.queryByText(LINE)).toBeNull();
+    expect(screen.queryByTestId(OVER)).toBeNull();
     expect(mockState).not.toHaveBeenCalled(); // the health answers are not asked for again
   });
 
@@ -209,19 +211,19 @@ describe("4: before the doctor's OK", () => {
     await page.unmount();
     mockUser.id = 'u2';
     await render(<HomeScreen />);
-    expect(await screen.findByText(LINE)).toBeTruthy();
+    expect(await screen.findByTestId(OVER)).toBeTruthy();
   });
 
   it('PHYSICIAN-OFFLINE: started anew without a signal it still stands, in the same words over the same button', async () => {
     mockState.mockResolvedValue(YES);
     const page = await render(<HomeScreen />);
-    await screen.findByText(LINE);
+    await screen.findByTestId(OVER);
     await page.unmount();
     mockState.mockRejectedValue(new Error('offline'));
     const again = await render(<HomeScreen />);
     await screen.findByLabelText(START);
     await settle();
-    expect(order(again, [LINE, 'home-continue-cta', OK])).toEqual([LINE, 'home-continue-cta', OK]);
+    expect(order(again, [OVER, 'home-continue-cta', OK])).toEqual([OVER, 'home-continue-cta', OK]);
     expect(inOutline()).toEqual(OUTLINE);
   });
 
@@ -237,7 +239,7 @@ describe("4: before the doctor's OK", () => {
     await screen.findByLabelText(button);
     await settle();
     expect(flat(screen.getByLabelText(button)).backgroundColor).toBe(lightTokens.accent);
-    expect(screen.queryByText(LINE)).toBeNull();
+    expect(screen.queryByTestId(OVER)).toBeNull();
     expect(screen.queryByText(OK)).toBeNull();
   });
 
@@ -254,7 +256,7 @@ describe("4: before the doctor's OK", () => {
     };
     const before = box();
     expect(inOutline()).toEqual(OUTLINE);
-    expect([screen.queryByText(LINE), screen.queryByText(OK)]).toEqual([null, null]);
+    expect([screen.queryByTestId(OVER), screen.queryByText(OK)]).toEqual([null, null]);
     await fireEvent.press(screen.getByLabelText(START));
     expect(mockNavigate).toHaveBeenCalledWith('WorkoutAssignmentDetail', { assignmentId: 'a1' });
     await act(async () => { answer(NO); });
@@ -270,7 +272,7 @@ describe("4: before the doctor's OK", () => {
     await render(<HomeScreen />);
     await screen.findByLabelText('Open Train');
     await again();
-    expect(screen.getByText(LINE)).toBeTruthy();
+    expect(screen.getByTestId(OVER)).toBeTruthy();
     expect(inOutline()).toEqual(OUTLINE);
   });
 
@@ -282,10 +284,10 @@ describe("4: before the doctor's OK", () => {
       await screen.findByLabelText(START);
       await act(async () => { await jest.advanceTimersByTimeAsync(1_000); });
       expect(inOutline()).toEqual(OUTLINE);
-      expect(screen.queryByText(LINE)).toBeNull();
+      expect(screen.queryByTestId(OVER)).toBeNull();
       mockState.mockResolvedValue(YES);
       await act(async () => { await jest.advanceTimersByTimeAsync(5_000); });
-      expect(screen.getByText(LINE)).toBeTruthy();
+      expect(screen.getByTestId(OVER)).toBeTruthy();
       await page.unmount();
     } finally {
       jest.useRealTimers();
@@ -295,7 +297,7 @@ describe("4: before the doctor's OK", () => {
   it('the finger for "I have the OK" does not reach over the button above it', async () => {
     mockState.mockResolvedValue(YES);
     const page = await render(<HomeScreen />);
-    await screen.findByText(LINE);
+    await screen.findByTestId(OVER);
     const all = onPhone([page.toJSON() as unknown as Part].flat(), { width: 393, height: 852, fontScale: 1, insets: { top: 59, bottom: 34, left: 0, right: 0 } });
     const box = (id: string) => all.find((p) => p.part.props.testID === id)!;
     const reach = box('home-physician-ok').part.props.hitSlop as number | { top?: number };
@@ -308,7 +310,7 @@ describe("4: before the doctor's OK", () => {
     mockUser.coach_id = 'c1';
     mockState.mockResolvedValue(YES);
     await render(<HomeScreen />);
-    expect(await screen.findByText(LINE)).toBeTruthy();
+    expect(await screen.findByTestId(OVER)).toBeTruthy();
   });
 });
 
@@ -360,7 +362,7 @@ describe('on the phones', () => {
         const insets = { top, bottom, left: 0, right: 0 };
         const page = await render(<SafeAreaInsetsContext.Provider value={insets}><HomeScreen /></SafeAreaInsetsContext.Provider>);
         await screen.findByLabelText(START);
-        if (waits) await waitFor(() => expect(screen.getByText(LINE)).toBeTruthy());
+        if (waits) await waitFor(() => expect(screen.getByTestId(OVER)).toBeTruthy());
         const all = onPhone([page.toJSON() as unknown as Part].flat(), { width, height, fontScale, insets });
         const box = (id: string) => all.find((p) => p.part.props.testID === id)!;
         const button = box('home-continue-cta');
@@ -380,7 +382,7 @@ describe('on the phones', () => {
     Dimensions.set({ window: phone, screen: phone });
     const insets = { top, bottom, left: 0, right: 0 };
     const page = await render(<SafeAreaInsetsContext.Provider value={insets}><HomeScreen /></SafeAreaInsetsContext.Provider>);
-    await screen.findByText(LINE);
+    await screen.findByTestId(OVER);
     const all = onPhone([page.toJSON() as unknown as Part].flat(), { width, height, fontScale, insets });
     const button = all.find((p) => p.part.props.testID === 'home-continue-cta')!;
     expect(button.y + button.height).toBeLessThanOrEqual(height - bottom - TAB_BAR);

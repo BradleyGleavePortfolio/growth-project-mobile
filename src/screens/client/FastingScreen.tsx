@@ -192,7 +192,8 @@ export default function FastingScreen() {
   }, [activeFast]);
 
   const handleStart = async () => {
-    if (!currentUser || submitting || physician.waits) return;
+    if (!currentUser || submitting) return;
+    if (physician.waits) return;
     // Lock the button BEFORE awaiting anything so a rapid double-tap (haptic
     // queued + render not flushed) can't fire two POST /fasting/start calls
     // (P0-3). There's no server-side idempotency key on this endpoint yet,
