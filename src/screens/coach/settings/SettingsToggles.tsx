@@ -15,7 +15,7 @@ export function SettingsToggles({ settings, onUpdateSetting, onOpenNotificationP
               Summary switches were removed. The server stored them but sends no
               alert for any of them, so a coach left them on and waited for alerts
               that never came. Real channels live in Notification preferences. */}
-          <StyleCRow icon="notifications-outline" label="Notification preferences" accessibilityHint="Channel and quiet-hour controls"
+          <StyleCRow icon="notifications-outline" label="Notification settings" accessibilityHint="Channel and quiet-hour controls"
             onPress={onOpenNotificationPreferences} />
         </StyleCGroup>
       </StyleCSection>

@@ -42,7 +42,7 @@ import { PrimaryButton, TextLink } from '../../ui';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { assignmentPrescription } from '../../utils/workout/assignmentPrescription';
 import { drawnPlanName } from '../../utils/workout/planDisplayName';
-import { isTimedRow } from '../../utils/workout/exerciseUnit';
+import { isTimedRow, timeText } from '../../utils/workout/exerciseUnit';
 import { firstNameOrNull } from '../../utils/userName';
 import SheetGrip from '../log/SheetGrip';
 import { REFUSAL_COPY } from './refusalCopy';
@@ -77,8 +77,8 @@ export function refusedView(body: Record<string, unknown>, plans?: RefusedPlans)
     const weights = Array.isArray(e.weight_per_set) ? (e.weight_per_set as number[]) : [];
     const n = typeof e.sets_completed === 'number' ? e.sets_completed : reps.length;
     const same = reps.length > 0 && reps.every((r) => r === reps[0]) && weights.every((w) => w === weights[0]);
-    const unit = timed(plans, e) ? ' sec' : ''; // "3 × 60 sec", as the Train tab writes a timed row (TrainToday blockLine)
-    const line = same ? `${n} × ${reps[0]}${unit}${weights[0] > 0 ? ` · ${weights[0]} lb` : ''}` : `${n} ${n === 1 ? 'set' : 'sets'}`;
+    const count = timed(plans, e) ? timeText(reps[0]) : reps[0]; // "1 × 20 min", as the Train tab writes a timed row (TrainToday blockLine)
+    const line = same ? `${n} × ${count}${weights[0] > 0 ? ` · ${weights[0]} lb` : ''}` : `${n} ${n === 1 ? 'set' : 'sets'}`;
     return { name: String(e.exercise_name ?? ''), line, sets: n };
   });
   const sets = rows.reduce((sum, r) => sum + r.sets, 0);

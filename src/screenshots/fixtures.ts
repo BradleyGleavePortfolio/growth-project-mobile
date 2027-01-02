@@ -452,11 +452,13 @@ export const DEMO_WORKOUT_HISTORY = (() => {
 
 // ─── GET /v1/wearables/connections and /v1/wearables/samples ────────────────
 // Read by Home's rings layout (clientHomeRings) for the Steps tile and the Sleep
-// tile. One Apple Health connection (the store frames are iPhone frames), with
-// today's steps and last night's sleep, so neither reads "Connect".
+// tile. One connection, with today's steps and last night's sleep, so neither
+// reads "Connect": the iPhone's own health app, or for Google's pictures Android's
+// (the capture opens those with ?store=google).
+const HEALTH_APP = typeof window !== 'undefined' && /[?&]store=google/.test(window.location?.search ?? '') ? 'HEALTH_CONNECT' as const : 'APPLE_HEALTHKIT' as const;
 
 export const DEMO_WEARABLE_CONNECTIONS = [{
-  id: 'demo-healthkit', user_id: DEMO_USER_ID, provider: 'APPLE_HEALTHKIT', external_account_id: null,
+  id: 'demo-healthkit', user_id: DEMO_USER_ID, provider: HEALTH_APP, external_account_id: null,
   access_token_expires_at: null, scopes: [], webhook_subscription_id: null, channel_expires_at: null,
   status: 'connected', last_error: null, last_synced_at: '2026-05-02T07:40:00Z', backfilled_until: null,
   disconnected_at: null, created_at: '2026-04-15T09:00:00Z', updated_at: '2026-05-02T07:40:00Z',
@@ -467,7 +469,7 @@ export function demoWearableSamples(
   query: { bucket?: string; from?: string; to?: string },
   now: Date = new Date(),
 ): SamplesResponse {
-  const provider = 'APPLE_HEALTHKIT' as const;
+  const provider = HEALTH_APP;
   // Day buckets are calendar days in UTC (as Home's Steps tile reads them).
   const today = bucketDateLocal(now);
   const wake = new Date(now);

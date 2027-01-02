@@ -148,7 +148,7 @@ describe('on the phone', () => {
       for (const w of words) expect(named(w)).toBeDefined();
       // Nothing to scroll, and nothing of the page lies under the foot.
       expect(content.height).toBeLessThanOrEqual(area.height);
-      const parts = ['Reps', 'Seconds', 'Decrease load', 'Increase rest', 'Note for your client', 'Swap exercise', 'Move up', 'Move down', 'Remove from this day'];
+      const parts = ['Reps', 'Time', 'Decrease load', 'Increase rest', 'Note for your client', 'Swap exercise', 'Move up', 'Move down', 'Remove from this day'];
       expect(parts.filter((name) => !buttons.concat(all).some((p) => nameOfPart(p) === name))).toEqual([]);
       const last = buttons.find((p) => nameOfPart(p) === 'Remove from this day')!;
       expect(foot.y - end(last)).toBeGreaterThanOrEqual(4); // a little air
@@ -157,7 +157,7 @@ describe('on the phone', () => {
       expect(buttons.filter((b) => b.width < 44 || b.height < 44).map(nameOfPart)).toEqual([]);
       const apart = (a: Placed, b: Placed) => Math.round(Math.max(b.y - end(a), a.y - end(b), b.x - a.x - a.width, a.x - b.x - b.width));
       const close = buttons.flatMap((a, i) => buttons.slice(i + 1).filter((b) => apart(a, b) < 8).map((b) => `${nameOfPart(a)}, ${nameOfPart(b)}: ${apart(a, b)}`));
-      expect(close).toEqual(['Reps, Seconds: 0']); // the two halves of one control
+      expect(close).toEqual(['Reps, Time: 0']); // the two halves of one control
     });
   });
 
@@ -209,7 +209,7 @@ describe('on the phone', () => {
     const view = await render(
       <View style={{ paddingHorizontal: layout.gutter + spacing.lg }}>
         <View style={[{ borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: spacing.lg }, schemeCard]}>
-          <StepperField {...line} label="Sets" spoken="sets" value={3} /><StepperField {...line} label="Seconds" spoken="seconds" value={45} divider />
+          <StepperField {...line} label="Sets" spoken="sets" value={3} /><StepperField {...line} label="Time (s)" spoken="time" value={45} divider />
           <StepperField {...line} label="Rest (s)" spoken="rest" value={120} divider />
         </View>
       </View>);
@@ -219,8 +219,8 @@ describe('on the phone', () => {
   const TEXT = [1, 1.3, 2];
   describe.each(PHONES.flatMap((phone) => TEXT.map((fontScale) => [phone[0], phone[1], fontScale, phone] as const)))('%d by %d, text times %d', (width, _height, fontScale, phone) => {
     it.each([
-      ['the page', ['Rounds', 'Seconds', 'Load in lb', 'Rest'], async () => (await laid(dayOf({ ...ROW, ...G, unit: 'seconds' }, { ...BENCH, ...G }), phone, fontScale)).all],
-      ['the workout builder', ['Sets', 'Seconds', 'Rest (s)'], () => builderLines(width, fontScale)],
+      ['the page', ['Rounds', 'Time', 'Load in lb', 'Rest'], async () => (await laid(dayOf({ ...ROW, ...G, unit: 'seconds' }, { ...BENCH, ...G }), phone, fontScale)).all],
+      ['the workout builder', ['Sets', 'Time (s)', 'Rest (s)'], () => builderLines(width, fontScale)],
     ] as const)('%s: the label of each plus and minus line is whole on one line, and the buttons stand under each other', async (_where, words, all) => {
       const lines = linesOf(await all());
       expect(lines.map((l) => said(l.label.part))).toEqual(words);
@@ -246,8 +246,8 @@ describe('on the phone', () => {
     });
 
   it('"100" is whole in the box of a count with text at 200 percent', async () => {
-    await render(<StepperField label="Seconds" spoken="seconds" value={100} step={5} sc={lightTokens} onChange={jest.fn()} />);
-    const box = screen.getByLabelText('Seconds') as unknown as Node;
+    await render(<StepperField label="Reps" spoken="reps" value={100} step={5} sc={lightTokens} onChange={jest.fn()} />);
+    const box = screen.getByLabelText('Reps') as unknown as Node;
     const { width, ...letters } = flat(box);
     const text: Part = { type: 'Text', props: { style: { ...letters, alignSelf: 'flex-start' }, maxFontSizeMultiplier: box.props.maxFontSizeMultiplier }, children: [box.props.value] };
     expect(onPhone([text], { width: 390, height: 200, fontScale: 2 })[1].width).toBeLessThan(width);

@@ -79,6 +79,10 @@ export function runOf(a: RunAnswers, words = '', now = Date.now()): Run | null {
   const day = a.when === 'earlier' && a.hour ? a.hour.day : instantDay(began ?? a.endedAt ?? now);
   return { kind, began, day, seconds: a.seconds ?? null, meters: a.meters ?? null, felt: a.felt ?? null, words };
 }
+/** The answers once the run is saved: what was not asked by then was left out. To add or change one part asks for no other. */
+export const leftOut = (a: RunAnswers, { day, began, seconds, meters, felt }: Run): RunAnswers => ({
+  ...a, seconds, meters, felt, ...(a.when === 'earlier' ? { hour: { day, began } } : {}),
+});
 /** A saved run as the answers that made it, to change one of them. */
 export const answersOf = (run: Run | SavedRun): RunAnswers => ({
   kind: run.kind.exercise, when: 'earlier', seconds: run.seconds, hour: { day: run.day, began: run.began }, meters: run.meters, felt: run.felt,

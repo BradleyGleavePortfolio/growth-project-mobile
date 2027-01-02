@@ -25,8 +25,8 @@ const colors: ThemeColors = {
 };
 const styles = makeStyles(colors);
 
-function Harness({ toggle, timed }: { toggle: jest.Mock; timed: boolean }) {
-  const [set, update] = useState<SessionSet>({ weight: 0, reps: 60, completed: false, prescribedZero: true });
+function Harness({ toggle, timed, reps = 60 }: { toggle: jest.Mock; timed: boolean; reps?: number }) {
+  const [set, update] = useState<SessionSet>({ weight: 0, reps, completed: false, prescribedZero: true });
   return <>
     <SetLogger set={set} setIdx={0} exIdx={0} nextUp timed={timed}
       onUpdate={(_ex, _set, field, value) => update((s) => ({ ...s, [field]: value }))}
@@ -47,10 +47,10 @@ it('at 360 pt a timed next set is its text row with a tickless pill; tapping the
   const toggle = jest.fn();
   const view = await render(<Harness toggle={toggle} timed />);
   expect(view.getByLabelText('As planned, mark set 1 done')).toBeTruthy();
-  expect(view.getByText('0 lb × 60 sec')).toBeTruthy();
+  expect(view.getByText('0 lb × 1 min')).toBeTruthy();
   expect(view.queryByTestId('set-reps-0-0')).toBeNull();
   expect(mockTick).not.toHaveBeenCalledWith('checkmark');
-  await fireEvent.press(view.getByLabelText('Set 1, 0 pounds, 60 seconds. Change the numbers'));
+  await fireEvent.press(view.getByLabelText('Set 1, 0 pounds, 1 minute. Change the numbers'));
   expect(view.getByTestId('set-reps-0-0').props.value).toBe('60');
   expect(view.getByText('sec')).toBeTruthy();
   await fireEvent.changeText(view.getByTestId('set-reps-0-0'), '45');
@@ -69,9 +69,20 @@ it('at 360 pt a reps next set keeps its fields and the tick, as main', async () 
 
 it('at 390 pt a timed next set keeps its fields, "sec" and the tick', async () => {
   jest.spyOn(RN, 'useWindowDimensions').mockReturnValue(windowOf(390));
-  const view = await render(<Harness toggle={jest.fn()} timed />);
-  expect(view.getByTestId('set-reps-0-0').props.value).toBe('60');
+  const view = await render(<Harness toggle={jest.fn()} timed reps={45} />);
+  expect(view.getByTestId('set-reps-0-0').props.value).toBe('45');
   expect(view.getByText('sec')).toBeTruthy();
   expect(view.queryByTestId('set-value-0-0')).toBeNull();
   expect(mockTick).toHaveBeenCalledWith('checkmark');
+  // REFINE-REST: a letter more makes it minutes, and the box stays open under the finger.
+  await fireEvent.changeText(view.getByTestId('set-reps-0-0'), '450');
+  expect(view.getByTestId('set-reps-0-0')).toBeTruthy();
+});
+
+it('at 390 pt 20 minutes read "20 min"; a tap on them opens the seconds', async () => {
+  jest.spyOn(RN, 'useWindowDimensions').mockReturnValue(windowOf(390));
+  const view = await render(<Harness toggle={jest.fn()} timed reps={1200} />);
+  expect(view.getByText('0 lb × 20 min')).toBeTruthy();
+  await fireEvent.press(view.getByLabelText('Set 1, 0 pounds, 20 minutes. Change the numbers'));
+  expect(view.getByTestId('set-reps-0-0').props.value).toBe('1200');
 });

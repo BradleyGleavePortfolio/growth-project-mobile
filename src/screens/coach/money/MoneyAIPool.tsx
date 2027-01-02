@@ -1,7 +1,7 @@
 /**
  * PK-2 (owner 2026-10-12): the coach's AI pool on the Money page as a bar and
- * in numbers (the Coach Home meter's "AI Usage" line, same budget query), with
- * "Buy more credits" right under it (CreditPackCheckout; PK-1 Option 1: the
+ * in numbers ("AI credits: $25 / $125 used", as Settings names them), with
+ * "Buy more AI credits" right under it (CreditPackCheckout; PK-1 Option 1: the
  * coach picks the pack there). No onBuy where packs are not sold: the pool
  * shows alone. Loading and failure reuse the Settings AI credits row's words.
  */
@@ -46,14 +46,15 @@ export default function MoneyAIPool({ query, onBuy, quiet = false }: Props) {
         <View
           accessible
           accessibilityRole="progressbar"
-          accessibilityLabel={`AI Usage: ${amount}`}
+          accessibilityLabel={`AI credits: ${amount} used`}
           accessibilityValue={{ min: 0, max: 100, now: Math.round(pct) }}
         >
           <Text style={styles.label}>
-            AI Usage:{" "}
+            AI credits:{" "}
             <Text style={styles.amount} testID="money-ai-pool-amount">
               {amount}
             </Text>
+            {" "}used
           </Text>
           <View style={styles.track}>
             <View style={[styles.fill, { width: `${pct}%` }]} testID="money-ai-pool-fill" />
@@ -71,9 +72,9 @@ export default function MoneyAIPool({ query, onBuy, quiet = false }: Props) {
         <QuietLoading label="AI credits, loading" rows={1} testID="money-ai-pool-loading" />
       )}
       {onBuy && quiet ? (
-        <QuietTextButton label="Buy more credits" onPress={buy("softImpact")} accessibilityHint={HINT} testID="money-buy-credits" style={styles.quietBuy} />
+        <QuietTextButton label="Buy more AI credits" onPress={buy("softImpact")} accessibilityHint={HINT} testID="money-buy-credits" style={styles.quietBuy} />
       ) : onBuy ? (
-        <PrimaryButton label="Buy more credits" accessibilityLabel="Buy more AI credits" haptic={false} onPress={buy("mediumImpact")} accessibilityHint={HINT} testID="money-buy-credits" style={styles.buy} />
+        <PrimaryButton label="Buy more AI credits" haptic={false} onPress={buy("mediumImpact")} accessibilityHint={HINT} testID="money-buy-credits" style={styles.buy} />
       ) : null}
     </View>
   );

@@ -109,7 +109,7 @@ describe('loading / empty / error states', () => {
       <WearableInsightPanel {...baseProps} />,
     );
     expect(getByTestId('coach-insight-empty')).toBeTruthy();
-    expect(getByText('Not enough data yet — keep syncing.')).toBeTruthy();
+    expect(getByText('Not enough data yet')).toBeTruthy(); // the coach does not sync
     expect(
       getByText('Once there are about 3 days of data, Roman will flag patterns.'),
     ).toBeTruthy();
@@ -162,6 +162,11 @@ describe('expanded state', () => {
     expect(getByText('Ask about evening routine changes')).toBeTruthy();
     expect(getByText(/noticed your deep sleep dipped/)).toBeTruthy();
     expect(getByTestId('coach-insight-review-cta')).toBeTruthy();
+    // SPEAK-13: open, its two buttons stand beside what is spoken as one element, and nobody is told to open it.
+    for (const name of ['coach-insight-readmore', 'coach-insight-review-cta']) {
+      for (let up = getByTestId(name).parent; up; up = up.parent) expect(up.props.accessible).not.toBe(true);
+    }
+    expect(getByTestId('coach-insight-panel').props.accessibilityLabel).toMatch(/^Roman's insight, [^,]+, [^]+(?<!, tap to expand)$/);
   });
 });
 

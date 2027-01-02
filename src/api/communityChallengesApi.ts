@@ -68,6 +68,8 @@ export const ChallengeSchema = z
     created_by: z.object({ first_name: z.string().nullable(), is_coach: z.boolean() }).passthrough().nullish(),
     space: z.object({ id: z.string(), name: z.string() }).passthrough().nullish(),
     sharing_count: z.number().nullish(),
+    // LAST-MENDS-8: the server takes a lower total as a correction now. Left out by an older one.
+    can_correct_total: z.boolean().nullish(),
   })
   .passthrough();
 export type CommunityChallenge = z.infer<typeof ChallengeSchema>;
@@ -299,15 +301,17 @@ export const communityChallengesApi = {
     ).then((r) => r.participation);
   },
 
-  /** PUT /community/challenges/:challengeId/progress — log progress (monotonic). */
+  /** PUT /community/challenges/:challengeId/progress — log progress (monotonic). `correct`: the saved total was
+   *  typed wrong and goes down; only where the challenge says `can_correct_total`, an older server refuses the key. */
   updateProgress(
     challengeId: string,
     progressValue: number,
+    correct?: true,
   ): Promise<CommunityChallengeParticipation> {
     return call(ParticipationResponseSchema, () =>
       api.put<unknown>(
         `/community/challenges/${challengeId}/progress`,
-        { progress_value: progressValue },
+        { progress_value: progressValue, ...(correct && { correct }) },
         idempotentHeaders(),
       ),
     ).then((r) => r.participation);

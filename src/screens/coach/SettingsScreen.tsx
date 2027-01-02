@@ -54,6 +54,7 @@ import { HELP_UNAVAILABLE_COPY, deletionErrorCopy } from '../settings/deletionEr
 import { Screen } from '../../ui';
 import { StyleCGroup, StyleCRow, StyleCSection, StyleCYouBar, StyleCYouBody, styleCRow, styleCYouContent } from '../../ui/layout/StyleCYouPage';
 import { colors, typography } from '../../theme/tokens';
+import { appVersionLine } from '../../utils/appVersion';
 
 /**
  * COACH-SETTINGS-131: GET /coach/clients is paged (20 rows unless `take` is
@@ -340,6 +341,7 @@ export default function SettingsScreen() {
           </StyleCSection>
         ) : null}
 
+        {/* REFINE-3-3: a row has the title of the page it opens. Two names stay: "Booking inbox" says more than Calendar, and other pages send people to "My data". */}
         <StyleCSection title="Client management">
           <StyleCGroup>
             <SettingsRow icon="people-outline" label="Active clients" value={formatClientCount(clientCount)} testID="settings-active-clients"
@@ -354,8 +356,8 @@ export default function SettingsScreen() {
             ) : null}
             <StyleCRow icon="link-outline" label="Invite codes" onPress={handleOpenInviteCodes} />
             {/* Email Pipeline v1 — new bulk-invite + per-recipient delivery view. */}
-            <StyleCRow icon="mail-outline" label="Bulk invite clients" testID="settings-bulk-invite" onPress={handleOpenBulkInvite} />
-            <StyleCRow icon="paper-plane-outline" label="Invites & email" testID="settings-invites-and-email" onPress={handleOpenInvitesAndEmail} />
+            <StyleCRow icon="mail-outline" label="Invite clients by email" testID="settings-bulk-invite" onPress={handleOpenBulkInvite} />
+            <StyleCRow icon="paper-plane-outline" label="Invites" testID="settings-invites-and-email" onPress={handleOpenInvitesAndEmail} />
           </StyleCGroup>
         </StyleCSection>
 
@@ -366,7 +368,7 @@ export default function SettingsScreen() {
         <StyleCSection title="Payments">
           <StyleCGroup>
             <StyleCRow icon="pricetags-outline" label="Packages" onPress={handleOpenPackages} />
-            <StyleCRow icon="wallet-outline" label="Payouts (Stripe Connect)" onPress={handleOpenConnect} />
+            <StyleCRow icon="wallet-outline" label="Payouts" onPress={handleOpenConnect} />
             {/* B-332-9 (Opus): an active sub-coach's money is the head coach's,
                 so the Money row is hidden once the server has said so. C-332-12:
                 this is the only Settings row that opens Money. */}
@@ -384,11 +386,11 @@ export default function SettingsScreen() {
         <StyleCSection title="Coach tools">
           <StyleCGroup>
             {/* Where new workouts live: in the Clients tab, Home's rows to that tab's list took it away unasked. */}
-            <StyleCRow icon="barbell-outline" label="Workout builder"
+            <StyleCRow icon="barbell-outline" label="New workout plan"
               onPress={() => navigation.navigate('Templates', { screen: 'CoachWorkoutBuilder', initial: false })} />
             <StyleCRow icon="calendar-outline" label="Booking inbox"
               onPress={() => navigation.navigate(bookingTab, { screen: 'CoachBookingInbox', ...bookingInitial })} />
-            <StyleCRow icon="time-outline" label="Availability" onPress={() => {
+            <StyleCRow icon="time-outline" label="Weekly availability" onPress={() => {
               const coachId = currentUser?.id;
               if (!coachId) {
                 Alert.alert('Not signed in', 'Could not resolve your coach profile.');
@@ -485,7 +487,7 @@ export default function SettingsScreen() {
 
         <StyleCGroup>
           <View style={[styleCRow.row, s.about]}>
-            <Text style={s.version}>TGP Fitness v1.0.0</Text>
+            <Text style={s.version}>{appVersionLine()}</Text>
             <Text style={s.edition}>Coach edition</Text>
           </View>
         </StyleCGroup>

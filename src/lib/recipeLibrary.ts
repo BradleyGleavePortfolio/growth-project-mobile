@@ -121,6 +121,9 @@ const spaced = (text: string) => ` ${wordsOf(text).join(' ')} `;
 /** One of a thing and many of it are one word, whichever was typed: "egg" and "eggs", "potato" and "potatoes", "berry" and "berries", "loaf" and "loaves". */
 const oneAndMany = (word: string) => [word, `${word}s`, `${word}es`, word.replace(/y$/, 'ies'), word.replace(/fe?$/, 'ves'),
   word.replace(/s$/, ''), word.replace(/es$/, ''), word.replace(/ies$/, 'y'), word.replace(/ves$/, 'f')];
+/** The times a search asks for; a longer one is asked for in hours. */
+const MOST_MINUTES = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 90];
+const SEAFOOD = ['seafood', 'fish', 'salmon', 'tuna', 'cod', 'tilapia', 'shrimp', 'crab'];
 /** One dish, spelled in four ways. */
 const KEBABS = ['kebab', 'kebob', 'kabob', 'kabab'].flatMap((word) => [word, `${word}s`]);
 interface Asked { typed: string; forms: string[]; known: Map<string, number> }
@@ -132,7 +135,7 @@ function askedWord(word: string): Asked {
   if (before) return before;
   if (ASKED.size > 40) ASKED.clear();
   const minutes = Number(/^MAX(\d+)M$/.exec(word)?.[1]); // "12 min" is no more than 10, or a dish called so
-  const asked = asking(word, minutes ? [word, `MAX${Math.min(60, minutes - (minutes % 5))}M`] : KEBABS.includes(word) ? KEBABS : word === 'brunch' ? [word, 'breakfast'] : oneAndMany(word));
+  const asked = asking(word, minutes ? [word, `MAX${MOST_MINUTES.filter((most) => most <= minutes).at(-1) ?? 0}M`] : word === 'seafood' ? SEAFOOD : KEBABS.includes(word) ? KEBABS : word === 'brunch' ? [word, 'breakfast'] : oneAndMany(word));
   ASKED.set(word, asked);
   return asked;
 }
@@ -172,15 +175,18 @@ function isSlip(typed: string, word: string): boolean {
 const single = (word: string) => word.replace(/(\p{L})\1+/gu, '$1');
 const isNear = (typed: string, word: string, long: boolean) => typed[0] === word[0] && (isSlip(typed, word) || single(typed) === single(word)
   || (long && single(typed).length < single(word).length && isSlip(single(typed), single(word))));
+/** Of five letters: one doubled too much, "tunna", or one vowel for another, "steek". "pears" is not "peas". */
+const isShortSlip = (typed: string, word: string) => typed.length === 5 && typed[0] === word[0]
+  && (single(typed) === single(word) || (typed.length === word.length && isSlip(typed, word) && typed.replace(/[aeiou]/g, '') === word.replace(/[aeiou]/g, '')));
 /**
  * What a typed word asks for, given all the words of the dishes: itself, or where no dish answers it the word that it is one slip away
  * from, "chiken" and "protien". A short one is more often another food ("pears" is not "peas"): from six letters on, with five only
- * where a letter is missing ("omlet"). It is never read as one of the nine foods or as "without" or "free": "non penuts" and "wihout nuts" ask
+ * where a letter is missing ("omlet") or as isShortSlip says. It is never read as one of the nine foods or as "without" or "free": "non penuts" and "wihout nuts" ask
  * for a dish without. null: nothing is near.
  */
 function readAs({ typed }: Asked, words: string[]): Asked | null {
   const meant = /^MAX/.test(typed) ? [] : words.filter((word) => !NOT_CLEAR.test(word) && !ONE_OF_NINE.test(word)
-    && [typed, `${typed}s`, typed.replace(/s$/, '')].some((form) => (typed.length > 5 || (typed.length === 5 && word.length > form.length)) && isNear(form, word, typed.length > 6)));
+    && [typed, `${typed}s`, typed.replace(/s$/, '')].some((form) => (typed.length > 5 || (typed.length === 5 && word.length > form.length)) && isNear(form, word, typed.length > 6) || isShortSlip(typed, word)));
   return meant.length > 0 ? asking(meant[0], meant.flatMap(oneAndMany)) : null;
 }
 
@@ -230,7 +236,7 @@ const JOINS = new RegExp(`^${AND}$`);
  * before a "no" ("salmon, no dairy", "eggs without dairy"). An ask that is not understood shows nothing at all.
  */
 const OWN_NAMES: Record<string, string> = {
-  nut: 'almond|walnut|pecan|cashew|pistachio|hazelnut|macadamia|pesto|nutella|peanutbutter', fish: 'salmon|tuna|cod|tilapia|trout|sardine|anchovy|anchovie|halibut|fishcake', shellfish: 'shrimp|prawn|crab|lobster|scallop|clam|mussel|oyster|squid',
+  nut: 'almond|walnut|pecan|cashew|pistachio|hazelnut|macadamia|pesto|nutella|peanutbutter', fish: 'seafood|salmon|tuna|cod|tilapia|trout|sardine|anchovy|anchovie|halibut|fishcake', shellfish: 'shrimp|prawn|crab|lobster|scallop|clam|mussel|oyster|squid',
   dairy: 'cheese|butter|cream|yogurt|yoghurt|cheddar|feta|mozzarella|parmesan|ricotta', soy: 'tofu|edamame|miso|tempeh|soybean|soya|soymilk', sesame: 'tahini', gluten: 'flour', egg: 'mayo|mayonnaise|omelett?e?|aioli|eggwhite',
 };
 const FOOD_NAME = `(?:${NINE}|(?:${Object.values(OWN_NAMES).join('|')})s?)`;
@@ -275,13 +281,22 @@ const IDLE = ([
   [new RegExp(`(^| )(${NO}|non|free of|free from)(?: ${AND})+(?= )`, 'g'), '$1$2'], [GLUED, '$1$2 $3'], [HALF, '$1$2 free'],
 ] as const);
 
-/** "30 minute meals", "dinner in 30min", "less than 30 minuts", "30 minutes or less", "half an hour"; "5 mint leaves" are no time. */
+/** "30 minute meals", "dinner in 30min", "less than 30 minuts", "30 minutes or less", "30 minutes max", "half an hour", "2 hours"; "5 mint leaves" are no time. */
+const WITHIN = '(?:(?:ready|in|under|within|up to|at most|max(?:imum)?|(?:less|no more|not more|no longer) than) )*', OR_LESS = '(?: (?:or (?:less|under)|max(?:imum)?|tops|at most))?';
 const TIMES = ([
   [/\bhalf (?:an )?h(?:ou)?r(?= |$)/g, '30 min'], [/\b(?:1|one|an) h(?:ou)?rs?(?! (?:(?:and|,) )*\d)(?= |$)/g, '60 min'],
-  [/(^| )(?:(?:ready|in|under|within|less than) )*(\d+) ?(?:minu?|m[inute]{4,8})s?(?: or (?:less|under))?(?= |$)/g, '$1MAX$2M'],
+  [/(^| )1 (?:, 5|1 or 2) h(?:ou)?rs?(?= |$)/g, '$190 min'], [/(\d) (?:, \d+|1 or 2) (?=h(?:ou)?rs?(?: |$))/g, '$1 '], // "1.5 hours"
+  [new RegExp(`(^| )${WITHIN}(\\d+) ?(?:minu?|m[inute]{4,8})s?${OR_LESS}(?= |$)`, 'g'), '$1MAX$2M'],
+  [/(^| )two (?=h(?:ou)?rs?(?: |$))/g, '$12 '], [new RegExp(`(^| )${WITHIN}([2-8]) ?h(?:ou)?rs?${OR_LESS}(?! (?:(?:and|,) )*\\d)(?= |$)`, 'g'), '$1MAX$2H'],
 ] as const);
 /** What was typed, in the words that the recipes are written in, one after the other. */
 const REWRITTEN = ([
+  [/(^| )lactos[ea]? intoleran(?:t|ce)(?= |$)/g, '$1dairy free'], [/(\S )lactos[ea]?(?= |$)|(^| )lactos[ea]?(?= \S)/g, '$1$2dairy'], // a dish without milk has no lactose
+  // "dinner for two", "tacos for 4 people"; "for 2 minutes" is a time
+  [/(\S) for (?:the |a |my )?(?:\d+(?! ?(?:m|h))|one|two|three|four|five|six|family|kids|guests|crowd)(?: (?:people|persons?))?(?= |$)/g, '$1'],
+  [/(^| )seafood fr?$/g, '$1seafood free'],
+  // "chicken on rice"; beside one of the nine foods "on" stays a mistyped "no"
+  [/(\S) over (?=rice(?: |$))/g, '$1 '], [new RegExp(`(^| )(?!${FOOD_NAME} )(\\p{L}{4,}) on (?=rice$)`, 'gu'), '$1$2 '],
   [new RegExp(`(^| )[nw] o(${NINE})(?= |$)`, 'g'), '$1no $2'], // "n onuts", "w/ onuts"
   // "mac n cheese", "nut n dairy free"; before one of the nine alone it stays: "n nuts" is a mistyped "no nuts"
   [new RegExp(`(\\S )n(?= (?!${NINE}(?: |$)))`, 'g'), '$1and'], [new RegExp(`(${NINE} )n(?= ${NINE}(?: |$))`, 'g'), '$1and'],
@@ -312,7 +327,7 @@ function slipOfNine(word: string, recipes: LibraryRecipe[]): string {
 }
 const askOf = (search: string, recipes: LibraryRecipe[]): string => {
   const text = REWRITTEN.reduce((so, [mark, means]) => so.replace(mark, means), marked(search));
-  return IDLE.reduce((so, [mark, means]) => so.replace(mark, means), REFUSES.test(text) ? text.split(' ').map((word) => slipOfNine(word, recipes)).join(' ') : text);
+  return IDLE.reduce((so, [mark, means]) => so.replace(mark, means), REFUSES.test(text) ? text.split(' ').map((word) => (word === 'seafood' ? 'fish shellfish' : slipOfNine(word, recipes))).join(' ') : text);
 };
 
 /** "eggss", "peanu", "uts": on the way to the name of one of the nine foods, or a slip away from it. */
@@ -354,8 +369,9 @@ const linesOf = once((recipe): Line[] => {
   const protein = (recipe.protein ?? 0) >= 10 ? ['protein dish'] : [];
   const pasta = (recipe.ingredients ?? []).some((line) => PASTA.test(plain(String(line)))) ? ['pasta'] : [];
   const time = hasTag(recipe, 'overnight') ? 0 : (recipe.prep_time_min ?? 0) + (recipe.cook_time_min ?? 0); // "MAX30M": it can be eaten within 30 minutes; nobody types it, a search is read in small letters
-  const within = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60].filter((most) => time > 0 && time <= most).map((most) => `MAX${most}M`);
-  for (const said of [nameOf(recipe), ...tags.map((tag) => marked(String(tag)))]) within.push(...(TIMES.reduce((so, [mark, means]) => so.replace(mark, means), said).match(/MAX\d+M/g) ?? [])); // "15-Minute Chicken Bowl"
+  const within = MOST_MINUTES.filter((most) => time > 0 && time <= most).map((most) => `MAX${most}M`);
+  within.push(...[2, 3, 4, 5, 6, 7, 8].filter((most) => time > 0 && time <= most * 60).map((most) => `MAX${most}H`));
+  for (const said of [nameOf(recipe), ...tags.map((tag) => marked(String(tag)))]) within.push(...(TIMES.reduce((so, [mark, means]) => so.replace(mark, means), said).match(/MAX\d+[MH]/g) ?? [])); // "15-Minute Chicken Bowl"
   return [recipe.title, ...tags, ...(recipe.ingredients ?? []), ...chips, ...protein, ...pasta, ANY].map((text) => lineOf(String(text ?? ''))).concat({ text: within.join(' '), words: within });
 });
 const allWords = once((recipe) => [...new Set(linesOf(recipe).flatMap(({ words }) => words))]);
@@ -426,7 +442,7 @@ function answered<T extends LibraryRecipe>(recipes: T[], search: string): T[] {
   // A dash between two foods joins them, "eggs - spinach"; at the start or the end it is not clear, nor before a letter or two of "free".
   const loose = text.some((word, i) => word === 'DASH' && (i === 0 || (text[i + 1] ?? '').length < 3));
   if (away.length === 0 && (loose || MISTYPED_NO.test(typed.join(' '))) && typed.some(named)) return [];
-  if (mayRefuse(text.filter((word) => word === 'nor' || !JOINS.test(word)), words)) return [];
+  if (mayRefuse(text.filter((word) => word === 'nor' || !JOINS.test(word)).map((word) => (named(word) ? read.get(word)?.typed ?? word : word)), words)) return []; // "tunna fr" as "tuna fr"
   return ranked(wanted, [...read.values()]);
 }
 

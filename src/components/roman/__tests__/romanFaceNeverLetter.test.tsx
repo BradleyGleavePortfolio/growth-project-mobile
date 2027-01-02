@@ -38,7 +38,7 @@ const letters = (el: Host) => within(el).queryAllByText(/./, hidden).map((t) => 
 
 /** Every size a coach file asks for, with the outer width it took before this change (main at 8293be49d). */
 const SIZES: [string, { size?: number; r?: number; gap?: number }, number][] = [
-  ['CheckInDraftCard.tsx', { size: 20, r: 12 }, 23],
+  ['DraftCardParts.tsx', { size: 20 }, 23],
   ['PendingAiDraftsScreen.tsx', { size: 24, r: 14 }, 27],
   ['client-detail/CheckInDraftSheet.tsx', { size: 32, r: 17, gap: 2 }, 39],
   ['client-detail/CheckInDraftSheet.tsx', { size: 20, r: 12 }, 23],

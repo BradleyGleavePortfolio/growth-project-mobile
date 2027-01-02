@@ -6,7 +6,7 @@ import { randomUuid } from '../idempotency';
 import { libraryExerciseId, routineExerciseId } from './exerciseId';
 import { toServerMuscleGroup } from './muscleGroup';
 import { instantDay, workoutDay } from './workoutDay';
-import { unitField } from './exerciseUnit';
+import { timeText, unitField } from './exerciseUnit';
 import { readRun, readRunExercise } from '../run/runLog';
 import { readOwn } from '../own/ownWorkout';
 import { isEmptied, notDoneReader, plannedDayOf, replacedReader, serverNotDone, setsOf } from './notDone';
@@ -124,7 +124,7 @@ export function formatLoggedSets(ex: {
   sets_completed: number;
   weight_per_set?: number[];
   reps_per_set?: number[];
-  /** TIMED-SETS-M: b#1219's read; "seconds" reads each count as sec, else as on main. */
+  /** TIMED-SETS-M: b#1219's read; "seconds" reads each count as a time, else as on main. */
   asked_unit?: string | null;
 }, askedSets?: number): string {
   const timed = ex.asked_unit === 'seconds';
@@ -138,7 +138,7 @@ export function formatLoggedSets(ex: {
   for (let i = 0; i < n; i++) {
     const w = weights[i] ?? 0;
     const r = reps[i] ?? 0;
-    parts.push(w > 0 ? `${w} lb x ${r}${timed ? ' sec' : ''}` : `${r} ${timed ? 'sec' : 'reps'}`);
+    parts.push(w > 0 ? `${w} lb x ${timed ? timeText(r) : r}` : timed ? timeText(r) : `${r} reps`);
   }
   return `${head} · ${parts.join(', ')}`;
 }

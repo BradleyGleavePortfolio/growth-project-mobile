@@ -10,13 +10,13 @@ import { builtMealApi, foodApi } from '../../services/api';
 import { authEvents } from '../../utils/authEvents';
 import { logger } from '../../utils/logger';
 import { readUserCacheSync } from '../userCache';
-import { readIndex, readMenu, readUsuals } from './readMenu';
+import { readIndex, readMenu, readNoUsual, readUsuals } from './readMenu';
 import type { ChainEntry, Menu, Usual } from './types';
 
 export const KEPT_MENUS_KEY_PREFIX = 'chain_menus_';
 
 /** No chains: this server has no builder (or nothing was read yet), and the food page is as it always was. */
-export interface KeptMenus { chains: ChainEntry[]; menus: Record<string, Menu>; usuals: Usual[] }
+export interface KeptMenus { chains: ChainEntry[]; menus: Record<string, Menu>; usuals: Usual[]; /** readNoUsual */ no_usual?: string[] }
 export const NO_MENUS: KeptMenus = { chains: [], menus: {}, usuals: [] };
 
 export async function readKeptMenus(userId: string): Promise<KeptMenus> {
@@ -30,7 +30,7 @@ export async function readKeptMenus(userId: string): Promise<KeptMenus> {
       const menu = readMenu(value);
       if (menu) menus[key] = menu;
     }
-    return { chains, menus, usuals: readUsuals(kept) };
+    return { chains, menus, usuals: readUsuals(kept), no_usual: readNoUsual(kept) };
   } catch (err) {
     logger.warn('ChainMenus', 'the kept menus could not be read', err);
     return NO_MENUS;
@@ -65,7 +65,8 @@ async function askAgain(userId: string): Promise<KeptMenus> {
   }
   const menus: Record<string, Menu> = {};
   // Not answered: the usual meals this phone knows stay.
-  const usuals = builtMealApi.usuals().then((res) => readUsuals(res.data)).catch(() => kept.usuals);
+  const usuals = builtMealApi.usuals().then(({ data }) => ({ usuals: readUsuals(data), no_usual: readNoUsual(data) }))
+    .catch(() => ({ usuals: kept.usuals, no_usual: kept.no_usual }));
   await Promise.all(chains.filter((c) => c.numbers).map(async (c) => {
     const old = kept.menus[c.key];
     if (old) menus[c.key] = old;
@@ -78,7 +79,7 @@ async function askAgain(userId: string): Promise<KeptMenus> {
       logger.warn('ChainMenus', 'a menu could not be fetched', err);
     }
   }));
-  const next = { chains, menus, usuals: await usuals };
+  const next = { chains, menus, ...(await usuals) };
   if (JSON.stringify(next) !== JSON.stringify(kept)) await keep(userId, next);
   return next;
 }

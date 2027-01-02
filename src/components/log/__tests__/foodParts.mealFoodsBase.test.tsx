@@ -39,45 +39,45 @@ function words(): string[] {
 describe('8: the search view', () => {
   const failed = 'Search unavailable. Check your connection.';
   const STATES: [string, Partial<Search>, string[], string[]][] = [
-    ['nothing logged', {}, ['Quick add', 'Recent', 'Frequent', 'No foods logged in the last 7 days', 'Search for a food above or enter its label details manually.'],
+    ['nothing logged', {}, ['Enter manually', 'Recent', 'Frequent', 'No foods logged in the last 7 days', 'Search for a food above, or tap Enter manually.'],
       ['Recent', 'Frequent', 'No foods yet', 'Foods you use in meals will stand here.']],
-    ['nothing on Frequent', { recentTab: 'frequent' }, ['Quick add', 'Recent', 'Frequent', 'No frequent foods yet', 'Search for a food above or enter its label details manually.'],
+    ['nothing on Frequent', { recentTab: 'frequent' }, ['Enter manually', 'Recent', 'Frequent', 'No frequent foods yet', 'Search for a food above, or tap Enter manually.'],
       ['Recent', 'Frequent', 'No foods yet', 'Foods you use in meals will stand here.']],
-    ['the foods did not load', { browseUnavailable: true }, ['Quick add', 'Recent', 'Frequent', 'Recent foods could not load', 'Check the connection, or tap Quick add to save this food now.'],
+    ['the foods did not load', { browseUnavailable: true }, ['Enter manually', 'Recent', 'Frequent', 'Recent foods could not load', 'Check the connection, or tap Enter manually to save this food now.'],
       ['Recent', 'Frequent', 'Recent foods could not load', 'Check your connection.']],
-    ['the foods are being read', { browseLoading: true }, ['Quick add', 'Recent', 'Frequent'], ['Recent', 'Frequent']],
-    ['a food of Open Food Facts on Recent', { recentFoods: [bar] }, ['Quick add', 'Recent', 'Frequent', 'Protein bar', '100 g, 30 g protein', '360', 'CREDIT'],
+    ['the foods are being read', { browseLoading: true }, ['Enter manually', 'Recent', 'Frequent'], ['Recent', 'Frequent']],
+    ['a food of Open Food Facts on Recent', { recentFoods: [bar] }, ['Enter manually', 'Recent', 'Frequent', 'Protein bar', '100 g, 30 g protein', '360', 'CREDIT'],
       ['Recent', 'Frequent', 'Protein bar', '100 g, 30 g protein', '360', 'CREDIT']],
-    ['results', { searchQuery: 'bar', searchResults: [bar] }, ['Protein bar', '100 g, 30 g protein', '360', 'Not found? Quick add it', 'CREDIT'], ['Protein bar', '100 g, 30 g protein', '360', 'CREDIT']],
-    ['something near', { searchQuery: 'baar', didYouMean: [bar] }, ['Did you mean', 'Protein bar', '100 g, 30 g protein', '360', 'Not found? Quick add it', 'CREDIT'],
+    ['results', { searchQuery: 'bar', searchResults: [bar] }, ['Protein bar', '100 g, 30 g protein', '360', 'Not found? Enter manually', 'CREDIT'], ['Protein bar', '100 g, 30 g protein', '360', 'CREDIT']],
+    ['something near', { searchQuery: 'baar', didYouMean: [bar] }, ['Did you mean', 'Protein bar', '100 g, 30 g protein', '360', 'Not found? Enter manually', 'CREDIT'],
       ['Did you mean', 'Protein bar', '100 g, 30 g protein', '360', 'CREDIT']],
     ['a search on its way', { searchQuery: 'bar', searching: true }, ['Enter manually'], []],
-    ['no result', { searchQuery: 'zzzz' }, ['No results found', 'Not found? Quick add it'], ['No results found']],
-    ['a failed search', { searchQuery: 'bar', searchError: failed }, [failed, 'Search unavailable', 'Check the connection and retry, or enter food details manually below.', 'Try again', 'Enter manually'],
+    ['no result', { searchQuery: 'zzzz' }, ['No results found', 'Not found? Enter manually'], ['No results found']],
+    ['a failed search', { searchQuery: 'bar', searchError: failed }, [failed, 'Search unavailable', 'Check the connection and retry, or tap Enter manually below.', 'Try again', 'Enter manually'],
       [failed, 'Search unavailable', 'Try again']],
   ];
   const read = () => words().map((w) => (CREDIT.test(w) ? 'CREDIT' : w));
 
-  it.each(STATES)('%s: as before without the props; with other empty words and no Quick add only what is true there', async (_, state, before, other) => {
+  it.each(STATES)('%s: as before without the props; with other empty words and no Enter manually only what is true there', async (_, state, before, other) => {
     const page = await render(<FoodSearchView {...base} {...state} onEnterManualMode={nothing} />);
     expect(read()).toEqual(before);
-    expect(!!screen.queryByTestId('food-tools')).toBe(before.includes('Quick add'));
+    expect(!!screen.queryByTestId('food-tools')).toBe(!state.searchQuery);
     await page.rerender(<FoodSearchView {...base} {...state} emptyWords={{ title: 'No foods yet', line: 'Foods you use in meals will stand here.' }} />);
     expect(read()).toEqual(other);
-    expect([screen.queryByTestId('food-tools'), screen.queryByLabelText(/^Quick add/), screen.queryAllByText(/manual|Quick add/i)]).toEqual([null, null, []]);
+    expect([screen.queryByTestId('food-tools'), screen.queryByLabelText(/^Enter manually/), screen.queryAllByText(/manual/i)]).toEqual([null, null, []]);
   });
 
-  it('the search box has room over it wherever no Quick add stands there: while searching, and on a page without it', async () => {
+  it('the search box has the same room over it while searching, and on a page without Enter manually', async () => {
     const room = () => StyleSheet.flatten(screen.getByTestId('food-search-line').props.style).marginTop;
     const page = await render(<FoodSearchView {...base} onEnterManualMode={nothing} />);
     const seen = [room()];
     for (const over of [{ onEnterManualMode: nothing, searchQuery: 'bar' }, {}, { searchQuery: 'bar' }]) { await page.rerender(<FoodSearchView {...base} {...over} />); seen.push(room()); }
-    expect(seen).toEqual([undefined, 12, 12, 12]);
+    expect(seen).toEqual([12, 12, 12, 12]);
   });
 
-  it('other empty words alone leave Quick add where it stands', async () => {
+  it('other empty words alone leave Enter manually where it stands', async () => {
     await render(<FoodSearchView {...base} onEnterManualMode={nothing} emptyWords={{ title: 'No foods yet', line: 'Search above.' }} />);
-    expect(read()).toEqual(['Quick add', 'Recent', 'Frequent', 'No foods yet', 'Search above.']);
+    expect(read()).toEqual(['Enter manually', 'Recent', 'Frequent', 'No foods yet', 'Search above.']);
   });
 });
 

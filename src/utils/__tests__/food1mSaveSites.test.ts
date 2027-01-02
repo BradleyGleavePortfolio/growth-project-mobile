@@ -39,6 +39,7 @@ const DAY_AT: Record<string, [number, string[]]> = {
 const DAYLESS: Record<string, string> = {
   flush: 'foodLogQueue: sends each queued entry with the day stored when it was queued',
   logWater: 'clientStore: its day is dayForNewLog(get()) inside the store, checked as a waterApi.log call',
+  addWaterAgain: 'clientStore: "Try again" for a glass that was not saved: it hands the glass to logWater, which takes the day',
   'builtMealApi.usuals': 'api: reads the usual meals (GET) at the address a built meal is posted to',
 };
 const DAY_RULE = ['takeLogDay', 'dayForNewLog'];
@@ -415,7 +416,7 @@ const SITES: Record<string, string> = {
   'services/foodLogQueue.ts': 'queued food, flushed and retried: key = the entry id (made at the tap or handed on from the online try)',
   'utils/log/logSubmit.ts': 'search and manual food, online and queued: withSaveKey (food1mSaveKeys.test.ts)',
   'utils/log/quickLog.ts': 'a repeated past meal, one save per food: withSaveKey (food1mSaveKeys.test.ts)',
-  'store/clientStore.ts': 'logWater (and logFood, no app caller): withSaveKey; logWater day: dayForNewLog (LogScreen.food1mMidnight.test.tsx)',
+  'store/clientStore.ts': 'logWater, addWaterAgain through it (and logFood, no app caller): withSaveKey; logWater day: dayForNewLog (LogScreen.food1mMidnight.test.tsx)',
   'screens/client/LogScreen.tsx': 'search, manual, plan and repeat food, and water through the store: day takeLogDay -> dayForNewLog (LogScreen.food1mMidnight.test.tsx, loFoodNextMorning)',
   'components/mealplan/LogPlannedMealButton.tsx': 'a plan meal, online or queued: logSubmit keys; day dayForNewLog() (LogPlannedMealButton.test.tsx)',
   'services/builtMealSend.ts': 'BOWL-PHONE: a meal built at a counter, its picks or the same meal as a food: the key and the day it is handed (foodLogQueue.builtMeal.test.ts)',

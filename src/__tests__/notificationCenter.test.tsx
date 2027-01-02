@@ -93,7 +93,7 @@ jest.mock('../services/notificationsApi', () => {
     KIND_PREFS_PREFIX: {
       message: 'message',
       milestone: 'milestone',
-      check_in: 'missed_checkin',
+      check_in: 'nudge_missed_checkin',
       build_week: 'build_week',
     },
     fetchNotifications: jest.fn().mockResolvedValue({
@@ -427,12 +427,13 @@ describe('NotificationPreferencesScreen', () => {
     const { getByText, queryByText } = await render(<NotificationPreferencesScreen />);
 
     await waitFor(() => {
-      expect(getByText('Milestones')).toBeTruthy();
       expect(getByText('Check-in reminders')).toBeTruthy();
       expect(getByText('Direct messages')).toBeTruthy();
     });
     // SMALL-TRUTHS-M, 7: the app has no Build week, so its notice can come to nobody.
     expect(queryByText('Build week gates')).toBeNull();
+    // The server sends no milestone notice: its switches changed nothing.
+    expect(queryByText('Milestones')).toBeNull();
     // No backend column: a switch here would change nothing.
     expect(queryByText('Coach messages')).toBeNull();
     expect(queryByText('Platform updates')).toBeNull();
@@ -520,16 +521,16 @@ describe('NotificationPreferencesScreen', () => {
       httpError(401, 'SESSION_EXPIRED'),
     );
     const { getByLabelText, getByText } = await render(<NotificationPreferencesScreen />);
-    await waitFor(() => expect(getByLabelText('Milestones via Push')).toBeTruthy());
+    await waitFor(() => expect(getByLabelText('Check-in reminders via Push')).toBeTruthy());
     await act(async () => {
-      await fireEvent(getByLabelText('Milestones via Push'), 'valueChange', false);
+      await fireEvent(getByLabelText('Check-in reminders via Push'), 'valueChange', false);
     });
     await waitFor(() =>
       expect(
-        getByText('You were signed out, so your milestones push setting was not saved. Sign in again, then change it.'),
+        getByText('You were signed out, so your check-in reminders push setting was not saved. Sign in again, then change it.'),
       ).toBeTruthy(),
     );
-    expect(getByLabelText('Milestones via Push').props.value).toBe(true);
+    expect(getByLabelText('Check-in reminders via Push').props.value).toBe(true);
   });
 
   it('a server failure gives a reference and the support address, reports it, and shows the server row (B-341-2)', async () => {
@@ -569,9 +570,9 @@ describe('NotificationPreferencesScreen', () => {
       fireEvent(getByLabelText('Direct messages via Push'), 'valueChange', false);
     });
     // While the first save is in flight the switches wait.
-    expect(getByLabelText('Milestones via Push').props.disabled).toBe(true);
+    expect(getByLabelText('Check-in reminders via Push').props.disabled).toBe(true);
     await act(async () => {
-      fireEvent(getByLabelText('Milestones via Push'), 'valueChange', false);
+      fireEvent(getByLabelText('Check-in reminders via Push'), 'valueChange', false);
     });
     expect(notificationsApi.saveNotificationPreferences).toHaveBeenCalledTimes(1);
     const afterFirst = JSON.parse(JSON.stringify(FULL_PREFS));
@@ -579,16 +580,16 @@ describe('NotificationPreferencesScreen', () => {
     await act(async () => {
       release(afterFirst);
     });
-    await waitFor(() => expect(getByLabelText('Milestones via Push').props.disabled).toBe(false));
+    await waitFor(() => expect(getByLabelText('Check-in reminders via Push').props.disabled).toBe(false));
     expect(getByLabelText('Direct messages via Push').props.value).toBe(false);
-    expect(getByLabelText('Milestones via Push').props.value).toBe(true);
+    expect(getByLabelText('Check-in reminders via Push').props.value).toBe(true);
     // The next change is saved normally.
     await act(async () => {
-      await fireEvent(getByLabelText('Milestones via Push'), 'valueChange', false);
+      await fireEvent(getByLabelText('Check-in reminders via Push'), 'valueChange', false);
     });
     await waitFor(() =>
       expect(notificationsApi.saveNotificationPreferences).toHaveBeenLastCalledWith({
-        channels: { milestone: { push: false } },
+        channels: { check_in: { push: false } },
       }),
     );
     expect(notificationsApi.saveNotificationPreferences).toHaveBeenCalledTimes(2);

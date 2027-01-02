@@ -104,8 +104,8 @@ export const PRACTICE_FOCUS_OPTIONS = [
   "Sports performance",
 ] as const;
 
-// R15: scope to user id. Informational only; RootNavigator reads the
-// canonical state from GET /coach/onboarding.
+// R15: scope to user id. Written only after the server said the setup is
+// done; RootNavigator opens this coach's Home by it without asking again.
 const MMKV_COMPLETE_KEY_BASE = "coach.onboarding.is_complete";
 
 async function persistWizardCompleteFlag(): Promise<void> {

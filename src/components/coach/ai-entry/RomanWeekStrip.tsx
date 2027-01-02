@@ -18,7 +18,7 @@ import type { WeekAi, WeekAiAction, WeekDay } from './useWeekAi';
 
 const ACTIONS: WeekAiAction[] = ['progress', 'deload'];
 
-export default function RomanWeekStrip({ w }: { w: WeekAi }) {
+export default function RomanWeekStrip({ w, clients }: { w: WeekAi; /** How many are on the program: Roman changes none of their workouts. */ clients: number }) {
   const italic = useCoachItalic();
   const { width, fontScale } = useWindowDimensions();
   const narrow = width < NARROW;
@@ -51,6 +51,7 @@ export default function RomanWeekStrip({ w }: { w: WeekAi }) {
           <View style={s.grow}>
             <Text testID={gray ? 'week-ai-blocked' : error && !thinks ? 'week-ai-error' : 'roman-words'} accessibilityRole={error && !gray && !thinks ? 'alert' : undefined} style={[s.words, italic]}>{words}</Text>
             {small ? <Text style={s.small}>{small}</Text> : null}
+            {small === WEEK_WORDS.noUndo && clients > 0 ? <Text testID="week-ai-copies" style={s.small}>{WEEK_WORDS.ownCopies}</Text> : null}
             {thinks ? stripBars(Array.from({ length: w.asked }, (_, i) => ({ key: String(i), isIn: !!results[i]?.proposal }))) : null}
           </View>
           {at}

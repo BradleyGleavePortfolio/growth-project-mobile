@@ -322,15 +322,20 @@ export function WearableInsightPanel({
 
   return (
     <>
+      {/* The whole card is the tap, its head the element that is spoken: VoiceOver reaches nothing inside one (SPEAK-13). */}
       <Pressable
+        accessible={false}
         onPress={onToggle}
-        accessibilityRole="button"
-        accessibilityState={{ expanded }}
-        accessibilityLabel={`Roman's insight, ${CONFIDENCE_LABEL[level]}, ${insight.observation}, tap to expand`}
         style={[styles.card, { borderColor: tone.track, backgroundColor: tone.tint }]}
-        testID="coach-insight-panel"
       >
-        <View style={styles.headerRow}>
+        <Pressable
+          onPress={onToggle}
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          accessibilityLabel={`Roman's insight, ${CONFIDENCE_LABEL[level]}, ${insight.observation}${expanded ? '' : ', tap to expand'}`}
+          style={styles.headerRow}
+          testID="coach-insight-panel"
+        >
           <View style={styles.titleWrap}>
             <RomanFace size={20} />
             <Text style={styles.observation} numberOfLines={expanded ? undefined : 1}>
@@ -338,7 +343,7 @@ export function WearableInsightPanel({
             </Text>
           </View>
           <ConfidenceChip level={level} accent={tone.accent} />
-        </View>
+        </Pressable>
 
         {expanded && (
           <Animated.View style={{ opacity: fade }} testID="coach-insight-expanded">
@@ -406,7 +411,7 @@ function EmptyPanel({ tone }: { tone: ReturnType<typeof toneTokens> }) {
     >
       <View style={styles.row}>
         <Ionicons name="hourglass-outline" size={18} color={colors.stone} />
-        <Text style={styles.primary}>Not enough data yet — keep syncing.</Text>
+        <Text style={styles.primary}>Not enough data yet</Text>
       </View>
       <Text style={styles.secondary}>
         Once there are about 3 days of data, Roman will flag patterns.

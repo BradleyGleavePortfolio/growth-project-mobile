@@ -6,6 +6,7 @@ import { ClientPlanNow, type ClientPlan } from './ClientPlanNow';
 import type { ClientDetailStyles } from './styles';
 import type { SessionExercise, WorkoutSession } from './types';
 import { formatCoachSessionSets } from '../../../utils/workout/workoutLogging';
+import { dateText } from '../../../utils/date';
 import { dayStart, instantDay } from '../../../utils/workout/workoutDay';
 import { exerciseNameKey } from '../../../utils/workout/exerciseSearch';
 import { setVolume } from '../../../utils/workout/exerciseUnit';
@@ -15,7 +16,7 @@ import type { Replaced } from '../../../utils/workout/notDone';
 import { useExerciseNames } from '../../../hooks/useExerciseNames';
 import { fitShare } from '../../../ui/text/FitText';
 import { AdjustForClientEntry } from '../../../components/coach/ai-entry/AdjustForClient';
-import { spacing, typography } from '../../../theme/tokens';
+import { radius, spacing, typography } from '../../../theme/tokens';
 import { LINE_PAGES } from '../../client/active-workout/line/lineSwitch';
 import { lineWords } from '../../client/active-workout/line/lineWords';
 import { CoachRunCard } from './CoachRunCard';
@@ -75,7 +76,12 @@ export function WorkoutsTab({
   weekStart.setDate(now.getDate() - (now.getDay() + 6) % 7);
   // Each workout on the day it counts on (its recorded day), as the client's own screens count it.
   const dayOfSession = (s: WorkoutSession) => s.day || instantDay(s.startTime);
-  const dayText = (day: string) => dayStart(day)?.toLocaleDateString() ?? '';
+  /** "Jan 1", and "Dec 31, 2026" once that year is over. */
+  const dayText = (day: string) => {
+    const at = dayStart(day);
+    if (!at) return '';
+    return at.getFullYear() === now.getFullYear() ? dateText(at, 'short') : `${dateText(at, 'short')}, ${at.getFullYear()}`;
+  };
   const [monday, today] = [instantDay(weekStart), instantDay(now)];
   // This input is workout history, not an assignment ledger. No target or missed days are inferred.
   const weeklyCount = workoutSessions.filter((s) => s.completed && dayOfSession(s) >= monday && dayOfSession(s) <= today).length;
@@ -105,7 +111,7 @@ export function WorkoutsTab({
           accessibilityLabel={`Build a program for ${first} with Roman`}
           accessibilityHint="Opens Roman's program generator. Nothing reaches the client until you approve it."
           onPress={onBuildWithAi}
-          style={{ alignItems: 'center', justifyContent: 'center', minHeight: 48, borderRadius: 4, padding: spacing.lg, backgroundColor: sc.accent, marginBottom: spacing.md }}
+          style={{ alignItems: 'center', justifyContent: 'center', minHeight: 48, borderRadius: radius.button, padding: spacing.lg, backgroundColor: sc.accent, marginBottom: spacing.md }}
         >
           <Text style={[typography.bodyMd, { color: sc.textOnAccent, textAlign: 'center' }]}>{`Build a program for ${first} with Roman`}</Text>
         </Pressable>
@@ -142,7 +148,7 @@ export function WorkoutsTab({
           const allSets = left ? completedSets + left.reduce((n, r) => n + r.asked - r.done, 0) : totalSets;
           const volume = Math.round(exList.reduce((s, e) => s + e.sets.reduce((ss, st) => ss + (st.completed ? setVolume(st.weight, st.reps, e.unit) : 0), 0), 0));
           const numbers = [
-            ['Exercises', ofAll(exList.length, exList.length + skipped.length)], ['Sets', ofAll(completedSets, allSets)], ['Volume (lb)', `${volume}`],
+            ['Exercises', ofAll(exList.length, exList.length + skipped.length)], ['Sets', ofAll(completedSets, allSets)], ['Volume (lb)', volume.toLocaleString('en-US')],
           ];
           // Each number stands whole in its third of the row; the three keep one size.
           const room = (width - 2 * styles.scrollContent.paddingHorizontal - 2 * styles.sessionStats.gap) / numbers.length - 2 * styles.sessionStat.padding;
@@ -280,7 +286,7 @@ function SkippedRow({ name, sets, look }: { name: string; sets: number; look: Te
 
 // K1 Style C (MOCKUP3/K1/style-c/C_workouts): the this-week rows lead with a day tile.
 const tile = StyleSheet.create({
-  box: { minWidth: 36, minHeight: 36, borderRadius: 6, borderWidth: 1, alignItems: 'center', justifyContent: 'center',
+  box: { minWidth: 36, minHeight: 36, borderRadius: radius.control, borderWidth: 1, alignItems: 'center', justifyContent: 'center',
     marginRight: spacing.md, paddingHorizontal: 4 },
   text: { ...typography.bodyMd, fontVariant: ['tabular-nums'] },
 });

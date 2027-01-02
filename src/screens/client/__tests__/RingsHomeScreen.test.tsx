@@ -43,7 +43,7 @@ jest.useFakeTimers({ now: new Date('2026-11-05T12:00:00'), advanceTimers: true, 
 const mockDay = {
   foodLogs: [], dailyTotals: { calories: 1030, protein: 73, carbs: 100, fat: 38 }, waterOz: 48, selectedDate: getTodayString(),
   hasLoadedDay: true, loadDayData: jest.fn(), loadProfile: jest.fn(), isLoading: false, loadError: null as string | null,
-  logWater: jest.fn(async () => undefined),
+  logWater: jest.fn(async () => undefined), addWaterAgain: jest.fn(async () => undefined), serverWater: null as object | null,
 };
 jest.mock('../../../config/featureFlags', () => {
   // A getter in the object literal would be read once by the spread helper; define it after.
@@ -128,7 +128,7 @@ beforeEach(() => {
   mockRomanChat = true; mockSleepData = undefined; mockCheckIn = null; mockFitness = undefined;
   mockSleepRead = 'ok'; mockCheckInRead = 'ok';
   mockConnections = 'connected';
-  mockDay.loadError = null; mockTabs = undefined;
+  Object.assign(mockDay, { loadError: null, hasLoadedDay: true, serverWater: null }); mockTabs = undefined;
   mockInsights.mockReturnValue({ data: undefined });
   mockHistory.mockResolvedValue({ data: [] });
   mockAssignments.mockResolvedValue([
@@ -232,7 +232,7 @@ it.each([
   ['Sleep, connections failed', 'failed', 'nothing', null, 'ok', 'Sleep, —', HEALTH],
   ['Carbs', 'connected', 'nothing', null, 'ok', 'Carbs, 100 g of 200, Fat 38 g of 60', ['Log', { screen: 'FoodDay', pop: true }]],
   ['Water', 'connected', 'nothing', null, 'ok', 'Water, 48 of 100 oz', ['Log', { screen: 'FoodDay', pop: true }]],
-  ['Weight', 'connected', 'nothing', null, 'ok', 'Weight, 168.4 lb, Down 1.2 lb in 30 days', ['Progress']],
+  ['Weight', 'connected', 'nothing', null, 'ok', 'Weight, 168.4 lb, Trend down 1.2 lb in 30 days', ['Progress']],
   ['Habits', 'connected', 'nothing', null, 'ok', 'Habits, 2 of 3, Water and Steps done. Stretch open.', ['Habits']],
   ['Steps, connected, steps today', 'connected', 'steps today', null, 'ok', 'Steps, 6,412, Of 5,000, Apple Health', FITNESS],
   ['Steps, connected, no steps in Health (sleep only)', 'connected', 'last night', null, 'ok', 'Steps, —', FITNESS],
@@ -351,7 +351,7 @@ it('coachless with Roman chat off: no Roman at all, the same as a coached client
 });
 
 it('a failed day read shows the quiet error with Try again and dashes, not zero totals', async () => {
-  mockDay.loadError = 'Today could not load. Try again.';
+  Object.assign(mockDay, { hasLoadedDay: false, loadError: 'Today could not load. Try again.' });
   await render(<HomeScreen />);
   expect(await screen.findByText('Today could not load. Try again.')).toBeTruthy();
   expect(screen.getByLabelText('Calories, not loaded. Opens Food')).toBeTruthy();
@@ -364,12 +364,31 @@ it('a failed day read shows the quiet error with Try again and dashes, not zero 
   expect(mockDay.loadDayData).toHaveBeenLastCalledWith('u1', getTodayString());
 });
 
+// LAST-MENDS-2 (the walk, CLIENT 8).
+it('a glass that was not saved leaves the known numbers, and Try again adds that glass', async () => {
+  Object.assign(mockDay, { loadError: WATER_NOT_SAVED, serverWater: {} });
+  await render(<HomeScreen />);
+  expect(await screen.findByLabelText('Water, 48 of 100 oz')).toBeTruthy();
+  expect(screen.getByLabelText('Calories, 820 kcal left, 1,030 of 1,850. Opens Food')).toBeTruthy();
+  mockDay.loadDayData.mockClear();
+  await fireEvent.press(screen.getByTestId('home-day-data-error-retry'));
+  expect(mockDay.addWaterAgain).toHaveBeenCalledWith('u1', true);
+  expect(mockDay.loadDayData).not.toHaveBeenCalled();
+});
+
+it('water that was never read stays a dash under the food that was', async () => {
+  mockDay.loadError = 'Water data could not refresh. Check your connection and try again.';
+  await render(<HomeScreen />);
+  expect(await screen.findByLabelText('Water, — of 100 oz')).toBeTruthy();
+  expect(screen.getByLabelText('Calories, 820 kcal left, 1,030 of 1,850. Opens Food')).toBeTruthy();
+});
+
 it('tiles show the real numbers: carbs with fat, water to the Food log goal, weight, habits, check-in', async () => {
   mockCheckIn = { mood: 4, energy: 3, sleep_hours: 7.5 };
   await render(<HomeScreen />);
   expect(await screen.findByLabelText('Water, 48 of 100 oz')).toBeTruthy();
   expect(screen.getByLabelText('Carbs, 100 g of 200, Fat 38 g of 60')).toBeTruthy();
-  expect(screen.getByLabelText('Weight, 168.4 lb, Down 1.2 lb in 30 days')).toBeTruthy();
+  expect(screen.getByLabelText('Weight, 168.4 lb, Trend down 1.2 lb in 30 days')).toBeTruthy();
   expect(screen.getByTestId('home-tile-weight-trend')).toBeTruthy();
   expect(screen.getByLabelText('Habits, 2 of 3, Water and Steps done. Stretch open.')).toBeTruthy();
   expect(screen.getByLabelText('Check-in, Good, Energy normal, slept 7.5\u00a0h')).toBeTruthy();
@@ -581,7 +600,7 @@ describe('the forest top of Style C', () => {
     await render(<HomeScreen />);
     await screen.findByLabelText('Water, 48 of 100 oz');
     const tiles = within(screen.getByTestId('home-tiles'));
-    for (const word of ['Carbs', 'Water', 'Sleep', 'Down 1.2 lb in 30 days']) expect(flat(tiles.getByText(word)).color).toBe(colors.graphite);
+    for (const word of ['Carbs', 'Water', 'Sleep', 'Trend down 1.2 lb in 30 days']) expect(flat(tiles.getByText(word)).color).toBe(colors.graphite);
   });
 });
 

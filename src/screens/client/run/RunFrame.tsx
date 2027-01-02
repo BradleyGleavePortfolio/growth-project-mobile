@@ -33,12 +33,15 @@ export interface FrameProps {
   bar?: readonly number[]; button?: LineButton; under?: React.ReactNode; children: React.ReactNode; onRoom?: (height: number) => void; testID: string;
   /** OWN-WORKOUT-M: the dark page of a rest; what stays while the rest scrolls; what stands under the button. */
   dark?: boolean; head?: React.ReactNode; after?: React.ReactNode;
+  /** Draws the button, with words over and under it. */
+  wrapButton?: (draw: (look?: LineButton['look']) => React.ReactElement) => React.ReactElement;
 }
-export function RunFrame({ onBack, onCross, onMore, word, bar, button, under, children, onRoom, testID, dark = false, head, after }: FrameProps): React.ReactElement {
+export function RunFrame({ onBack, onCross, onMore, word, bar, button, under, children, onRoom, testID, dark = false, head, after, wrapButton }: FrameProps): React.ReactElement {
   const look = lineColors[dark ? 'dark' : 'light'];
   const insets = useScreenInsets();
   const { col, scale, label } = useRunSizes();
   const keyboardOffset = useScreenAreaKeyboardOffset();
+  const drawButton = (shown = button?.look) => <BigButton {...button!} look={shown} colors={look} col={col} scale={scale} />;
   return (
     <View style={[styles.fill, { backgroundColor: look.page }]} testID={testID}>
       {dark ? <MastheadBand color={look.page} /> : null}
@@ -63,7 +66,7 @@ export function RunFrame({ onBack, onCross, onMore, word, bar, button, under, ch
         </ScrollView>
         <View style={[styles.foot, { paddingBottom: foot(insets.bottom) }]}>
           {under}
-          {button ? <BigButton {...button} colors={look} col={col} scale={scale} /> : null}
+          {button ? (wrapButton ? wrapButton(drawButton) : drawButton()) : null}
           {after}
         </View>
       </KeyboardAvoidingView>

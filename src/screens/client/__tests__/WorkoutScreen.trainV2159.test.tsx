@@ -20,6 +20,7 @@ jest.mock('../../../config/featureFlags', () => ({ featureFlags: { clientTrainV2
 
 let mockUser: { id: string; email: string; role: string; coach_id?: string } = { id: 'c1', email: 'c1@example.test', role: 'client' };
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
+jest.mock('../../../hooks/usePhysicianOk', () => ({ usePhysicianOk: () => ({ known: true, waits: false, haveIt: jest.fn(), ask: jest.fn(async () => undefined) }) }));
 jest.mock('../../../lib/userCache', () => ({ ...jest.requireActual('../../../lib/userCache'), readUserCacheSync: () => null }));
 
 const mockNavigate = jest.fn();
@@ -284,6 +285,33 @@ describe('C1 Train tab, Style C v2 (clientTrainV2)', () => {
     expect(forestButtons(view)).toEqual(['Start workout']);
     await fireEvent.press(view.getByTestId('workout-load-error-retry'));
     await waitFor(() => expect(mockGetRoutines).toHaveBeenCalledTimes(2));
+  });
+
+  // NO-SIGNAL-WORKOUT: one line for the whole page, and its Try again reads everything.
+  it('with nothing read at all it says so once, and Try again reads both', async () => {
+    mockGetRoutines.mockRejectedValueOnce(new Error('offline'));
+    mockQuery = { isError: true };
+    const view = await render(<WorkoutScreen />);
+    await waitFor(() => expect(view.getByText('Could not load your workouts.')).toBeTruthy());
+    expect(view.getAllByText('Try again')).toHaveLength(1);
+    expect(view.queryByText(/did not load/)).toBeNull();
+    for (const t of ['My routines', 'No routines yet', 'Recent workouts', 'No recent workouts']) expect(view.queryByText(t)).toBeNull();
+    expect(view.getByLabelText('Start your own workout')).toBeTruthy();
+    mockRefetch.mockClear();
+    await fireEvent.press(view.getByTestId('train-retry'));
+    await waitFor(() => expect(mockGetRoutines).toHaveBeenCalledTimes(2));
+    expect(mockRefetch).toHaveBeenCalled();
+    await waitFor(() => expect(view.getByText('My routines')).toBeTruthy());
+  });
+
+  it('a weak signal: the workout on the phone is there and starts while the routines and the history have no answer yet', async () => {
+    mockGetRoutines.mockImplementationOnce(() => new Promise(() => undefined));
+    const view = await render(<WorkoutScreen />);
+    await waitFor(() => expect(view.getByText('Full body A')).toBeTruthy());
+    // Nobody knows yet whether there are any.
+    for (const t of ['My routines', 'No routines yet', 'Recent workouts', 'No recent workouts']) expect(view.queryByText(t)).toBeNull();
+    await fireEvent.press(view.getByTestId('train-start'));
+    expect(mockNavigate).toHaveBeenLastCalledWith('WorkoutAssignmentDetail', { assignmentId: 'a1' });
   });
 
   it('loading and failed reads are true: a calm skeleton without a Start, then Try again', async () => {
