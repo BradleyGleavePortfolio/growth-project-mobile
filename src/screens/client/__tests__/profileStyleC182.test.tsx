@@ -93,8 +93,8 @@ it('draws the three tiles as white cards with a forest icon', async () => {
 
 it('stands the saved answers and the daily targets in white cards, small words in graphite, each under a heading', async () => {
   const ui = await show();
-  await waitFor(() => expect(ui.getByText('2200 kcal')).toBeTruthy());
-  for (const words of ['Current weight', '175 lbs', 'Calories', '2200 kcal']) expect(card(ui.getByText(words))).toBeTruthy();
+  await waitFor(() => expect(ui.getByText('2,200 kcal')).toBeTruthy());
+  for (const words of ['Current weight', '175 lbs', 'Calories', '2,200 kcal']) expect(card(ui.getByText(words))).toBeTruthy();
   for (const label of ['Current weight', 'Calories']) expect(flat(ui.getByText(label)).color).toBe(colors.graphite);
   expect(flat(ui.getByText(/% complete/)).color).toBe(colors.graphite);
   for (const title of ['Personal info', 'Daily targets']) expect(ui.getByRole('header', { name: title })).toBeTruthy();

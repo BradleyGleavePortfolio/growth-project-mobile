@@ -671,7 +671,7 @@ describe('Profile', () => {
     await tab(view, 'you');
     expect(view.queryByText('No daily targets yet.')).toBeNull();
     await answer();
-    expect(view.queryByText('2100 kcal')).toBeTruthy();
+    expect(view.queryByText('2,100 kcal')).toBeTruthy();
   });
 });
 

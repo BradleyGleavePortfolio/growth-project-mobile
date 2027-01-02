@@ -63,7 +63,7 @@ it('does not invent gym access or a restrictions answer', () => {
 it('uses current targets first and treats confirmed null as no targets', () => {
   const profile = { macro_target_calories: 1800, calorie_target: 1200, protein_target: 100 };
   expect(buildTargetRows(target, profile)).toEqual([
-    { label: 'Calories', value: '2200 kcal' }, { label: 'Protein', value: '145 g' },
+    { label: 'Calories', value: '2,200 kcal' }, { label: 'Protein', value: '145 g' },
     { label: 'Carbs', value: '260 g' }, { label: 'Fat', value: '65 g' },
   ]);
   expect(buildTargetRows(null, profile)).toEqual([]);
@@ -74,18 +74,18 @@ it('falls back to saved server targets, then legacy values, only while the curre
     macro_target_calories: 1800, macro_target_protein_g: 125, macro_target_carbs_g: 200, macro_target_fat_g: 55,
     calorie_target: 1200, protein_target: 100,
   })).toEqual([
-    { label: 'Calories', value: '1800 kcal' }, { label: 'Protein', value: '125 g' },
+    { label: 'Calories', value: '1,800 kcal' }, { label: 'Protein', value: '125 g' },
     { label: 'Carbs', value: '200 g' }, { label: 'Fat', value: '55 g' },
   ]);
   expect(buildTargetRows(undefined, { calorie_target: 1900, protein_target: 120 })).toEqual([
-    { label: 'Calories', value: '1900 kcal' }, { label: 'Protein', value: '120 g' },
+    { label: 'Calories', value: '1,900 kcal' }, { label: 'Protein', value: '120 g' },
   ]);
   expect(buildTargetRows(undefined, {})).toEqual([]);
 });
 
 it('keeps explicitly saved zero gram targets visible', () => {
   expect(buildTargetRows({ ...target, carbs_g: 0, fats_g: 0 }, {})).toEqual([
-    { label: 'Calories', value: '2200 kcal' }, { label: 'Protein', value: '145 g' },
+    { label: 'Calories', value: '2,200 kcal' }, { label: 'Protein', value: '145 g' },
     { label: 'Carbs', value: '0 g' }, { label: 'Fat', value: '0 g' },
   ]);
 });

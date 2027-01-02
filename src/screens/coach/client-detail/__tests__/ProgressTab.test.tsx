@@ -32,10 +32,10 @@ describe('Coach ProgressTab', () => {
     expect(getByText('-10.0')).toBeTruthy();
     expect(queryByText('10.0')).toBeNull();
     // Entries list newest first.
-    expect(getAllByText(/ lbs$/).map((n) => n.props.children.join(''))).toEqual([
-      '190 lbs',
-      '195 lbs',
-      '200 lbs',
+    expect(getAllByText(/ lb$/).map((n) => n.props.children.join(''))).toEqual([
+      '190 lb',
+      '195 lb',
+      '200 lb',
     ]);
   });
 
@@ -51,6 +51,6 @@ describe('Coach ProgressTab', () => {
     const { getAllByText } = await render(
       <ProgressTab weightLogs={[log('w1', '2026-10-06', 182.4)]} colors={testColors} styles={styles} />,
     );
-    expect(getAllByText('182.4 lbs').length).toBe(1);
+    expect(getAllByText('182.4 lb').length).toBe(1);
   });
 });

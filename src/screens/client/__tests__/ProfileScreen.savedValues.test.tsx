@@ -66,9 +66,9 @@ it('reads saved server answers and current daily targets on focus instead of sta
   await act(async () => { focusSaved(); });
   for (const value of ['175 lbs', '165 lbs', '5 ft 11 in', 'May 12, 1990', 'Prefer not to say',
     'Moderately active', 'Lose weight', 'Omnivore', 'Nut Allergy', '3 per week', 'A gym',
-    '2200 kcal', '145 g', '260 g', '65 g']) expect(view.getByText(value)).toBeTruthy();
+    '2,200 kcal', '145 g', '260 g', '65 g']) expect(view.getByText(value)).toBeTruthy();
   expect(mockProfileGet).toHaveBeenCalledTimes(1); expect(mockMacroGet).toHaveBeenCalledTimes(1);
-  expect(view.queryByText('150 lbs')).toBeNull(); expect(view.queryByText('1200 kcal')).toBeNull();
+  expect(view.queryByText('150 lbs')).toBeNull(); expect(view.queryByText('1,200 kcal')).toBeNull();
   expect(view.queryByText('TDEE')).toBeNull(); expect(view.queryByText(/fields? to add/)).toBeNull();
   expect(StyleSheet.flatten(view.getByText('Allergies and restrictions').props.style).flex).toBe(1);
   expect(StyleSheet.flatten(view.getByText('Nut Allergy').props.style).flexShrink).toBe(1);
@@ -95,7 +95,7 @@ it('refreshes saved values after Edit and removes targets when the server confir
   mockMacroGet.mockResolvedValue({ data: null });
   await act(async () => { focusSaved(); });
   expect(view.getByText('172 lbs')).toBeTruthy(); expect(view.queryByText('175 lbs')).toBeNull();
-  expect(view.queryByText('2200 kcal')).toBeNull(); expect(view.queryByText('1800 kcal')).toBeNull();
+  expect(view.queryByText('2,200 kcal')).toBeNull(); expect(view.queryByText('1,800 kcal')).toBeNull();
   expect(view.getByText('No daily targets yet.')).toBeTruthy();
   expect(mockProfileGet).toHaveBeenCalledTimes(2); expect(mockMacroGet).toHaveBeenCalledTimes(2);
 });
@@ -105,7 +105,7 @@ it('keeps cached saved values when the profile and target reads fail', async () 
   mockProfileGet.mockRejectedValue(new Error('offline')); mockMacroGet.mockRejectedValue(new Error('offline'));
   const view = await render(<ProfileScreen />);
   await act(async () => { focusSaved(); });
-  expect(view.getByText('175 lbs')).toBeTruthy(); expect(view.getByText('1800 kcal')).toBeTruthy();
+  expect(view.getByText('175 lbs')).toBeTruthy(); expect(view.getByText('1,800 kcal')).toBeTruthy();
 });
 
 it('distinguishes loading and failed targets from a server-confirmed empty state', async () => {
