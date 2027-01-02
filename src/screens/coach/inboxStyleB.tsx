@@ -11,7 +11,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useIsFocused, useNavigation, NavigationProp, ParamListBase } from '@react-navigation/native';
 import { coachInboxB as B, colors, radius } from '../../theme/tokens';
 import { usePendingAiDrafts } from '../../hooks/usePendingAiDrafts';
-import type { AiActionDraftRow } from '../../api/types/coachAiExecution';
 import { featureFlags } from '../../config/featureFlags';
 import RomanAvatar from '../../components/roman/RomanAvatar';
 import { usePathChangeDrafts } from './copilot/PathChangeDrafts';
@@ -24,12 +23,6 @@ export const canSeeDrafts = (role?: string | null): boolean => role === 'coach' 
 
 export function initialsOf(name: string): string {
   return name.split(' ').filter(Boolean).map((n) => n[0]).join('').slice(0, 2).toUpperCase();
-}
-
-/** Stream 2 drafts by kind (the drafts screen's tiles), from the one count with no workout changes; kinds with none are left out. */
-export function draftKinds(rows: AiActionDraftRow[]): { total: number; kinds: DraftKindCount[] } {
-  const c = romanDraftsCount(rows, 'ok', null);
-  return { total: c.waiting, kinds: draftChips(c.kinds) };
 }
 
 /**
