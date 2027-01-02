@@ -372,7 +372,7 @@ export default function CoachBriefLightScreen() {
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
         onScroll={(e) => (page.current.at = e.nativeEvent.contentOffset.y)}
-        onLayout={(e) => setFit((f) => ({ ...f, room: e.nativeEvent.layout.height }))}
+        onLayout={({ nativeEvent: { layout } }) => setFit((f) => ({ ...f, room: layout.height }))}
         testID="brief-page"
       >
         <ScrollView
@@ -381,7 +381,8 @@ export default function CoachBriefLightScreen() {
           style={[styles.words, one && styles.whole, split && keep ? { height: Math.min(keep, fit.content || keep), flexShrink: 0 } : null]}
           contentContainerStyle={{ paddingTop: insets.top + (wide ? 60 : 40), paddingBottom: 8, paddingHorizontal: gutter }}
           showsVerticalScrollIndicator={false}
-          onLayout={(e) => setFit((f) => ({ ...f, view: e.nativeEvent.layout.height }))}
+          // Read the size here, not inside setFit: a phone clears the event when this returns, and setFit may run later.
+          onLayout={({ nativeEvent: { layout } }) => setFit((f) => ({ ...f, view: layout.height }))}
           onContentSizeChange={(_w, h) => setFit((f) => ({ ...f, content: h }))}
         >
           <Animated.View
