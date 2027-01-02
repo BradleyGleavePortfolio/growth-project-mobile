@@ -8,7 +8,7 @@
  */
 
 import { cacheKeyFor, reconcilePending } from '../MessagesScreen';
-import { cacheStorage } from '../../../storage/mmkv';
+import { cacheStorage, clearAllStorage } from '../../../storage/mmkv';
 
 interface Msg {
   id: string;
@@ -49,8 +49,9 @@ describe('cacheKeyFor', () => {
     expect(rawA).toBeDefined();
     expect(JSON.parse(String(rawA))).toEqual(threadA);
 
-    // Clean up.
-    await cacheStorage.delete(cacheKeyFor(userA));
+    // WALK-MENDS-M: gone at sign-out, which wipes the whole store (authActions.signOut).
+    await clearAllStorage();
+    expect(await cacheStorage.getStringAsync(cacheKeyFor(userA))).toBeUndefined();
   });
 });
 
