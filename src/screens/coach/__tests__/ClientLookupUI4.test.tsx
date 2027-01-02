@@ -57,7 +57,7 @@ jest.mock('../lookup/ClientPeekSheet', () => ({
     const { Pressable, View } = jest.requireActual('react-native');
     const tap = (id: string, run: () => void) => h(Pressable, { testID: id, onPress: run });
     return p.client ? h(View, null, mockText(`peek ${p.client.id}`),
-      tap('stub-logs', () => p.onOpen(p.client, { screen: 'ClientDetail', tab: 'logs' })),
+      tap('stub-logs', () => p.onOpen(p.client, { screen: 'ClientFood' })),
       tap('stub-pay', () => p.onOpen(p.client, { screen: 'ClientPayments' })),
       tap('stub-message', () => p.onOpen(p.client, { screen: 'chat' })),
       tap('stub-nudge', () => p.onNudge(p.client)), p.children) : null;
@@ -179,7 +179,8 @@ describe('UI-4 Needs you (under 15 clients)', () => {
     await fireEvent.press(screen.getByTestId('lookup-row-c2'));
     expect(screen.getByText('peek c2')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('stub-logs'));
-    expect(navigate).toHaveBeenLastCalledWith('ClientDetail', { clientId: 'c2', clientName: 'Theo Grant', initialTab: 'logs' });
+    // The food over the client's file, so Back leads there.
+    expect(navigate.mock.calls.slice(-2)).toEqual([['ClientDetail', { clientId: 'c2', clientName: 'Theo Grant' }], ['ClientFood', { clientId: 'c2', clientName: 'Theo Grant' }]]);
     expect(screen.queryByText('peek c2')).toBeNull();
     await fireEvent.press(screen.getByTestId('lookup-row-c2'));
     await fireEvent.press(screen.getByTestId('stub-pay'));

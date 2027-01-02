@@ -50,7 +50,7 @@ jest.mock('../lookup/ClientPeekSheet', () => ({
     const { Pressable, View } = jest.requireActual('react-native');
     const tap = (id: string, run: () => void) => h(Pressable, { testID: id, onPress: run });
     return p.client ? h(View, null, mockText(`peek ${p.client.id}`),
-      tap('stub-logs', () => p.onOpen(p.client, { screen: 'ClientDetail', tab: 'logs' })),
+      tap('stub-logs', () => p.onOpen(p.client, { screen: 'ClientFood' })),
       tap('stub-pay', () => p.onOpen(p.client, { screen: 'ClientPayments' })),
       tap('stub-message', () => p.onOpen(p.client, { screen: 'chat' })),
       tap('stub-nudge', () => p.onNudge(p.client)), p.children) : null;

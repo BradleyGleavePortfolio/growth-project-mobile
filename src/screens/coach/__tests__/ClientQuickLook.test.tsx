@@ -91,7 +91,6 @@ async function look() {
 
 it.each([
   ['Check-ins, 1 to review', 'timeline'],
-  ['Food, Nothing logged yet', 'logs'],
   ['Workouts, Nothing planned this week', 'workouts'],
   ['Weigh-ins, Nothing logged yet', 'progress'],
   ["Open Jordan's page", undefined],
@@ -101,6 +100,15 @@ it.each([
   await fireEvent.press(screen.getByRole('button', { name }));
   expect(navigate).toHaveBeenCalledTimes(1);
   expect(navigate).toHaveBeenCalledWith('ClientDetail', { clientId: ID, clientName: 'Jordan Reyes', ...(initialTab ? { initialTab } : {}) });
+  expect(screen.queryByTestId('peek-sheet')).toBeNull();
+});
+
+it('"Food, Nothing logged yet" is one button, and opens the food over the page of the client', async () => {
+  await render(<ClientLookupScreen navigation={nav} />);
+  await look();
+  await fireEvent.press(screen.getByRole('button', { name: 'Food, Nothing logged yet' }));
+  const client = { clientId: ID, clientName: 'Jordan Reyes' };
+  expect(navigate.mock.calls).toEqual([['ClientDetail', client], ['ClientFood', client]]);
   expect(screen.queryByTestId('peek-sheet')).toBeNull();
 });
 
