@@ -275,7 +275,7 @@ export default function NotificationPreferencesScreen() {
   const [prefs, setPrefs] = useState<NotificationPreferences | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
-  const [saveFailure, setSaveFailure] = useState<string | null>(null);
+  const [saveFailure, setSaveFailure] = useState<{ words: string; quiet: boolean } | null>(null);
   // B-341-1: set synchronously, so a second tap before the re-render is ignored.
   const savingRef = useRef(false);
 
@@ -340,7 +340,7 @@ export default function NotificationPreferencesScreen() {
         // Put the switch back and say what happened and what to do next.
         setPrefs(previous);
         const failure = preferenceSaveFailureOf(err, noun);
-        setSaveFailure(failure.message);
+        setSaveFailure({ words: failure.message, quiet: !!patch.quietHours });
         // B-341-2: with no answer, or an unexpected one, the change may still
         // have reached the server: show what the server has.
         if (failure.kind === 'offline' || failure.kind === 'server') {
@@ -449,6 +449,18 @@ export default function NotificationPreferencesScreen() {
     </ScrollView>
   );
 
+  // That of the quiet hours stands right under them: over them it would be off the page on a small phone.
+  const failedSave = (quiet: boolean) => (saveFailure?.quiet === quiet ? (
+    <Text
+      selectable
+      testID="notification-prefs-save-failed"
+      accessibilityLiveRegion="polite"
+      style={[styles.notice, { color: colors.textSecondary }]}
+    >
+      {saveFailure.words}
+    </Text>
+  ) : null);
+
   return page(
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -467,16 +479,7 @@ export default function NotificationPreferencesScreen() {
           />
         </Card>
 
-        {saveFailure ? (
-          <Text
-            selectable
-            testID="notification-prefs-save-failed"
-            accessibilityLiveRegion="polite"
-            style={[styles.notice, { color: colors.textSecondary }]}
-          >
-            {saveFailure}
-          </Text>
-        ) : null}
+        {failedSave(false)}
 
         {prefs.quietHours.fixed ? (
           <>
@@ -499,6 +502,7 @@ export default function NotificationPreferencesScreen() {
             </Card>
           </>
         ) : <QuietHoursCard value={prefs.quietHours} muted={prefs.muteAll} saving={isSaving} onSave={setQuietHours} />}
+        {failedSave(true)}
 
         {/* Per-kind, per-channel toggles */}
         <SectionHeader title="Notification types" />

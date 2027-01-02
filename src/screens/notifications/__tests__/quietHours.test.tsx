@@ -114,6 +114,10 @@ it('a time that could not be saved goes back, and the page says so', async () =>
   await wait(1);
   await waitFor(() => expect(screen.getByTestId('notification-prefs-save-failed')).toHaveTextContent(/^Your quiet hours setting was not saved because the app could not reach the server/));
   expect(screen.getByLabelText('To, 6:00 AM')).toBeTruthy();
+  // Right under the times: over the card it would be off the page on a small phone.
+  const drawn = JSON.stringify(screen.toJSON());
+  const at = ['"quiet-hours-to"', '"notification-prefs-save-failed"', '"Notification types"'].map((part) => drawn.indexOf(part));
+  expect(at.every((place, i) => place > (i ? at[i - 1] : 0))).toBe(true);
 });
 
 it('From and To at the same time are not sent: the page asks for two different times', async () => {
