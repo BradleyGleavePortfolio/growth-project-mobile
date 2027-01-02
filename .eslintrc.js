@@ -58,6 +58,11 @@ module.exports = {
     'react/prop-types': 'off',
     'react/display-name': 'off',
     'react/no-unescaped-entities': 'off',
+    // BRIEF-OPENS: a phone clears an event when its handler returns; an updater can run after that and throw while drawing.
+    'no-restricted-syntax': ['error', {
+      selector: "CallExpression[callee.name=/^set[A-Z]/] > :function MemberExpression[property.name='nativeEvent']",
+      message: 'Read nativeEvent before the state updater: the phone clears the event when its handler returns.',
+    }],
   },
   overrides: [
     {
