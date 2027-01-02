@@ -18,8 +18,8 @@ export function spanWords(from: string, to: string, long = false): string {
 }
 
 const MONTH = /\b(Jan(?:uary)?|Feb(?:ruary)?|March|April|May|June|July|August|September|October|November|December) (?=\d)/g;
-/** As it is drawn: a date, "30 days" and a goal in its brackets stay on one line. */
-export const kept = (words: string) => words.replace(MONTH, '$1\u00A0').replace(/\b30 days/g, '30\u00A0days').replace(/\(goal [^)]+\)/g, (goal) => goal.replace(/ /g, '\u00A0'));
+/** As it is drawn: a date, "30 days", "6 of 7 days", a goal in its brackets and a last word of one letter ("Session B.") do not break apart. */
+export const kept = (words: string) => words.replace(MONTH, '$1\u00A0').replace(/\b30 days|\d+ of \d+( days?)?|\(goal [^)]+\)| \w\.$/g, (whole) => whole.replace(/ /g, '\u00A0'));
 
 /** Home's card: what was done and logged so far. */
 export function homeLine({ day, workouts, food }: FirstDays): string {

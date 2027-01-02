@@ -7,7 +7,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useNavigation, useRoute, type NavigationProp, type ParamListBase, type RouteProp } from '@react-navigation/native';
 import type { ClientFirstDays, FirstDaysWeek, ScanNumbers } from '../../../api/firstDaysApi';
 import { CoachTable, FirstDaysTop, FourNumbers, OpenPart, Quiet, ScanTable, ThirtyDots, usePull } from '../../../components/firstDays/FirstDaysParts';
-import { goalWords, saysRefunds, scanLine, spanWords, weekDays, weekLines, weekName } from '../../../components/firstDays/firstDaysWords';
+import { goalWords, kept, saysRefunds, scanLine, spanWords, weekDays, weekLines, weekName } from '../../../components/firstDays/firstDaysWords';
 import { openInboxChat } from '../../../navigation/coachInbox';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { colors, layout, spacing, typography } from '../../../theme/tokens';
@@ -81,7 +81,7 @@ function WeekCard({ week, page, who }: { week: FirstDaysWeek; page: Page; who: s
   const ink = { color: useTheme().semanticColors.textPrimary };
   return (
     <Card title={weekName(week, true)} beside={weekDays(week)} testID={`first-days-week-${week.week}`}>
-      {weekLines(week, page, who).map((l) => <Text key={l} style={[typography.bodySmall, ink]}>{l}</Text>)}
+      {weekLines(week, page, who).map((l) => <Text key={l} style={[typography.bodySmall, ink]}>{kept(l)}</Text>)}
       {week.food?.average ? <FourNumbers week={week} /> : null}
     </Card>
   );

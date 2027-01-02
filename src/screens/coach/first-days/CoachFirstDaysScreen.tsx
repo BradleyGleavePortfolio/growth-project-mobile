@@ -3,12 +3,12 @@
  * and no color for good or bad. A client leaves the list 30 days after day 30.
  */
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import type { FirstDaysRow } from '../../../api/firstDaysApi';
 import { FirstDaysTop, Quiet, usePull } from '../../../components/firstDays/FirstDaysParts';
-import { rowLines } from '../../../components/firstDays/firstDaysWords';
+import { kept, rowLines } from '../../../components/firstDays/firstDaysWords';
 import { useRefreshOnOpen } from '../../../hooks/useRefreshOnOpen';
 import { useBackToHome } from '../../../navigation/backToHome';
 import { useTheme } from '../../../theme/ThemeProvider';
@@ -43,6 +43,8 @@ function Group({ title, rows }: { title: string; rows: FirstDaysRow[] | undefine
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const sc = useTheme().semanticColors;
   const ink = { color: sc.textPrimary };
+  const { width, fontScale } = useWindowDimensions();
+  const tight = width / fontScale < 320; // the lines go under the name, over the whole width
   if (!rows?.length) return null;
   return (
     <View style={s.part}>
@@ -50,17 +52,19 @@ function Group({ title, rows }: { title: string; rows: FirstDaysRow[] | undefine
       {rows.map((row, i) => {
         const name = nameOrNull(row.client.name) ?? 'A client';
         const lines = rowLines(row);
+        const told = lines.map((l) => <Text key={l} style={[typography.bodySmall, ink]}>{kept(l)}</Text>);
         return (
           <Pressable key={row.client.id} onPress={() => { void HapticService.selection(); navigation.navigate('FirstDaysClient', { clientId: row.client.id, clientName: name }); }}
             accessibilityRole="button" accessibilityLabel={[name, `day ${row.day}`, ...lines].join(', ')} testID={`first-days-row-${row.client.id}`}
-            style={({ pressed }) => [s.row, i > 0 && [s.line, { borderTopColor: sc.border }], pressed && s.pressed]}>
+            style={({ pressed }) => [s.row, tight && s.wraps, i > 0 && [s.line, { borderTopColor: sc.border }], pressed && s.pressed]}>
             <View style={[s.round, { backgroundColor: sc.surface.masthead }]}><Text style={[typography.bodyMd, { color: sc.data.leaf }]} maxFontSizeMultiplier={1.3}>{initialsFor(row.client) || '·'}</Text></View>
             <View style={s.words}>
               <Text style={[typography.bodyMd, s.name, ink]}>{name}</Text>
-              {lines.map((l) => <Text key={l} style={[typography.bodySmall, ink]}>{l}</Text>)}
+              {tight ? null : told}
             </View>
             <Text style={[typography.h3, s.day, ink]} maxFontSizeMultiplier={1.4}>{`Day ${row.day}`}</Text>
             <Ionicons name="chevron-forward" size={20} color={sc.textMuted} />
+            {tight ? <View style={s.under}>{told}</View> : null}
           </Pressable>
         );
       })}
@@ -76,6 +80,8 @@ const s = StyleSheet.create({
   pressed: { opacity: 0.6 },
   round: { width: 44, height: 44, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center' },
   words: { flex: 1, minWidth: 0, gap: 1 },
+  wraps: { flexWrap: 'wrap' },
+  under: { width: '100%', gap: 1 },
   name: { fontFamily: 'Inter_600SemiBold', fontWeight: '600' },
   day: { fontVariant: ['lining-nums'] },
 });

@@ -35,7 +35,7 @@ export function FirstDaysTop({ eyebrow, title, beside, line, coach = false, onBa
         <Text accessibilityRole="header" maxFontSizeMultiplier={1.4} style={[coach || !beside && !children ? typography.h1 : typography.display, LINING, s.title, { color: sc.textOnAccent }]}>{title}</Text>
         {beside ? <Text maxFontSizeMultiplier={1.4} style={[typography.body, words]}>{beside}</Text> : null}
       </View>
-      {line ? <Text style={[typography.bodySmall, words]}>{line}</Text> : null}
+      {line ? <Text style={[typography.bodySmall, words]}>{kept(line)}</Text> : null}
       {children}
     </View>
   );
@@ -164,7 +164,7 @@ export function CoachTable({ page, lines }: { page: FirstDays; lines: (w: FirstD
   );
   const block = (name: string, line: string | null, children: React.ReactNode) => (
     <View key={name} style={[s.block, { borderBottomColor: sc.border }]}>
-      <Text style={[typography.bodySmall, ink]}><Text style={SEMI}>{name}</Text>{line ? `   ${line}` : ''}</Text>
+      <Text style={[typography.bodySmall, ink]}><Text style={SEMI}>{name}</Text>{line ? `   ${kept(line)}` : ''}</Text>
       {children}
     </View>
   );
