@@ -44,6 +44,8 @@ import {
 import { useTheme } from '../../theme/ThemeProvider';
 import { getProfileCompletion, resolveProfileFields } from '../../lib/profileCompletion';
 import { buildProfileRows, buildTargetRows, type ProfileValues } from './profileDisplay';
+import { useOneWeightAtHome } from './progress/weightReads';
+import { useComeBack } from '../../hooks/useComeBack';
 import { nameOrNull } from '../../utils/userName';
 type Nav = NativeStackNavigationProp<MoreStackParamList>;
 interface SavedValues {
@@ -160,7 +162,10 @@ export default function ProfileScreen() {
   const mine = saved && saved.userId === currentUser?.id ? saved : undefined;
   const shownProfile: ProfileValues | undefined = mine?.profile ? { ...mine.profile, ...mine.wrote } : currentUser?.profile;
   const completion = getProfileCompletion({ profile: shownProfile });
-  const profileItems = buildProfileRows(currentUser, shownProfile);
+  // The number Home and Progress show. Until it is read, or if that fails, the profile's own stands in, as for every row.
+  const weighed = useOneWeightAtHome(currentUser?.id, undefined);
+  useComeBack(navigation, () => void weighed.again(false));
+  const profileItems = buildProfileRows(currentUser, shownProfile, weighed.line?.at(-1)?.weight);
   const targetItems = buildTargetRows(mine ? mine.targets : undefined, shownProfile);
   const targetStatusCopy = targetItems.length > 0 ? null
     : mine?.targetStatus === 'loaded' ? 'No daily targets yet.'

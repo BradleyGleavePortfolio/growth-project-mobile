@@ -105,7 +105,7 @@ describe('the weight', () => {
     const d = addRow(change(swap(open([BENCH]), 0, 'press'), 0, { weight_lbs: 185 }), 'row');
     expect(sent(change(d, 1, { weight_lbs: 95 }))).toEqual([
       { from: 1, exercise_external_id: 'press', weight_lbs: 185 },
-      { exercise_external_id: 'row', sets: 3, reps_or_duration_seconds: 10, unit: 'reps', rest_seconds: 60, weight_lbs: 95 },
+      { exercise_external_id: 'row', sets: 3, reps_or_duration_seconds: 8, unit: 'reps', rest_seconds: 90, weight_lbs: 95 },
     ]);
   });
 });
@@ -164,9 +164,14 @@ describe('swapping, adding and removing', () => {
     const opened = open(MIXED.slice(0, 3));
     const d = addRow(opened, 'curl');
     expect([d.rows[3].added, wasAt(d, 3), groups(d), stepBack(d) === opened]).toEqual([true, null, [null, 'g', 'g', null], true]);
-    expect(sent(d)?.[3]).toEqual({ exercise_external_id: 'curl', sets: 3, reps_or_duration_seconds: 10, unit: 'reps', rest_seconds: 60 });
+    expect(sent(d)?.[3]).toEqual({ exercise_external_id: 'curl', sets: 3, reps_or_duration_seconds: 8, unit: 'reps', rest_seconds: 90 });
     const gone = remove(d, 3);
     expect([takenOut(gone), saveBody(gone), key(addRow(gone, 'curl'), 3) === key(d, 3)]).toEqual([[], null, false]);
+  });
+  it('an added exercise starts as in the builder: a rest of 1:30, a hold 3 times 30 seconds, steady cardio once 20 minutes', () => {
+    const added = (id: string) => sent(addRow(open([BENCH]), id))?.[1];
+    expect(added('seed:core-001')).toMatchObject({ sets: 3, reps_or_duration_seconds: 30, unit: 'seconds', rest_seconds: 90 }); // Plank
+    expect(added('seed:cardio-018')).toMatchObject({ sets: 1, reps_or_duration_seconds: 1200, unit: 'seconds', rest_seconds: 90 }); // Incline Treadmill Walk
   });
   it('never removes the last one, and never goes past 200', () => {
     const [one, many] = [open([row(1, 'squat')]), open(Array.from({ length: 199 }, (_, i) => row(i + 1, `e${i}`)))];

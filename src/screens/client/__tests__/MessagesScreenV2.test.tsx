@@ -219,6 +219,8 @@ describe('client MessagesScreen with messaging_core_v2 ON', () => {
     await menu('Edit');
     await fireEvent.press(u.getByLabelText('Cancel editing'));
     await menu('Edit');
+    // SPEAK-13: VoiceOver goes into nothing that is spoken as one element.
+    for (let up = u.getByLabelText('Save edit').parent; up; up = up.parent) expect(up.props.accessible).not.toBe(true);
     await fireEvent.changeText(u.getByLabelText('Edited message text'), 'edited');
     await fireEvent.press(u.getByLabelText('Save edit'));
     await waitFor(() => expect(patch).toHaveBeenCalledWith('/messages/own', { body: 'edited' }, expect.anything()));

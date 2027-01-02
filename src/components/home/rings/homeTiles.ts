@@ -85,8 +85,8 @@ export function weightTile(line: WeightLog[] | null, unit: P.WeightUnit, today: 
   const change = drawn ? P.trendSentence(line, '30D', unit, today) : null;
   return {
     value: P.one(P.toUnit(newest.weight, unit)), small: unit, progress: null, points: drawn ? days.map((d) => d.y) : [],
-    // The mockup's line says "Down"; a gain or no change shows the number and trend only.
-    sub: change?.startsWith('Down') ? change.replace(/\.$/, '') : '',
+    // It is the trend that went down, not the number above it (ProgressV2's words, trendMove). A gain or no change shows the number and the line only.
+    sub: change?.startsWith('Down') ? `Trend down${change.slice(4, -1)}` : '',
   };
 }
 

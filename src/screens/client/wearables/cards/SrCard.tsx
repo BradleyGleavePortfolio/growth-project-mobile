@@ -1,11 +1,11 @@
 /**
- * SrCard — shared chrome for every Sleep & Recovery card: a cool-toned surface
+ * SrCard — shared chrome for every Sleep & Recovery card: a surface
  * with a title row, wrapped in `CalmSlowReveal` so it performs the 600ms
  * ease-out reveal on first mount (UX gate §5.4). Keeps the individual cards
  * focused on their content instead of repeating layout + animation wiring.
  *
- * HEALTH-C-M: the client's Recovery tab wears Style C (white cards, Inter words in ink and graphite). The coach's
- * client file mounts the same cards and keeps its own look, so Style C is asked for with `SrStyleC` around them.
+ * HEALTH-C-M: the client's Recovery tab wears Style C (white cards, Inter words in ink and graphite), asked for with
+ * `SrStyleC` around the cards. SLEEP-TONES-A: the coach's client file mounts the same cards and wears it too.
  */
 
 import React, { createContext, useContext, useMemo } from 'react';
@@ -16,7 +16,7 @@ import type { IoniconName } from '../../../../types/common';
 import { CalmSlowReveal } from '../components/CalmSlowReveal';
 import { colors as brand, lightTokens, radius, typography } from '../../../../theme/tokens';
 
-/** True inside the client's Recovery tab. */
+/** True inside the Recovery tab, the client's and the coach's. */
 const StyleC = createContext(false);
 export const SrStyleC = ({ children }: { children: React.ReactNode }) => <StyleC.Provider value>{children}</StyleC.Provider>;
 

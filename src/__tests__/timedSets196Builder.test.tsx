@@ -327,14 +327,14 @@ describe('autosave sends the unit only for the row that changed', () => {
 
 // ─── The builder row ─────────────────────────────────────────────────────────
 
-describe('the builder row: Count by Reps | Seconds', () => {
-  it('reads the server unit: the plank row is on Seconds, the older bench row on Reps', async () => {
+describe('the builder row: Count by Reps | Time', () => {
+  it('reads the server unit: the plank row is on Time, the older bench row on Reps', async () => {
     setFlag(false);
     const Screen = loadScreen();
     const view = await render(<Screen />);
     await openRow(view, 1);
     expect(view.getByTestId('row-1-count-seconds').props.accessibilityState).toMatchObject({ selected: true });
-    expect(view.getAllByLabelText('Seconds')).toHaveLength(1); // the plank count field
+    expect(view.getAllByLabelText('Time, 1 minute')).toHaveLength(1); // the plank count field
     await openRow(view, 0);
     expect(view.getByTestId('row-0-count-reps').props.accessibilityState).toMatchObject({ selected: true });
     expect(view.getAllByText('Count by')).toHaveLength(1);
@@ -395,7 +395,7 @@ describe('the builder row: Count by Reps | Seconds', () => {
     expect(group).toMatchObject({ flexDirection: 'row', borderWidth: 1.5, borderRadius: 12, borderColor: lightTokens.accent });
     expect(fill('row-1-count-seconds')).toBe(lightTokens.accent);
     expect(fill('row-1-count-reps')).toBeUndefined();
-    expect(ink('row-1-count-seconds', 'Seconds')).toBe(lightTokens.textOnAccent);
+    expect(ink('row-1-count-seconds', 'Time')).toBe(lightTokens.textOnAccent);
     expect(ink('row-1-count-reps', 'Reps')).toBe(lightTokens.accentText);
     for (const id of ['row-1-count-reps', 'row-1-count-seconds']) {
       expect(StyleSheet.flatten(view.getByTestId(id).props.style).minHeight).toBeGreaterThanOrEqual(44);
@@ -434,10 +434,23 @@ describe('LS-928 B5: the row reads as K3 C_row: a sage stepper card', () => {
     const view = await render(<Screen />);
     await openRow(view, 1);
     const plank = within(view.getByTestId('row-1-steppers'));
-    // The plank counts in seconds and moves 5 at a time; rest moves 15.
-    expect(plank.getByLabelText('Seconds').props.value).toBe('60');
-    await fireEvent.press(plank.getByLabelText('Increase seconds'));
-    expect(plank.getByLabelText('Seconds').props.value).toBe('65');
+    // REFINE-REST: a time reads in minutes from one minute up, and moves 30 seconds there, 5 under it; rest moves 15.
+    expect(plank.getByLabelText('Time, 1 minute')).toHaveTextContent('1 min');
+    await fireEvent.press(plank.getByLabelText('Increase time'));
+    expect(plank.getByLabelText('Time, 1 minute 30 seconds')).toHaveTextContent('1 min 30 sec');
+    await fireEvent.press(plank.getByLabelText('Decrease time'));
+    await fireEvent.press(plank.getByLabelText('Decrease time'));
+    // The row is called "Time", so a time under a minute says its seconds too.
+    expect(plank.getByLabelText('Time, 55 seconds')).toHaveTextContent('55 sec');
+    expect(onPage(view, 'Time')).toBeTruthy(); // the choice beside "Reps"
+    // Typed past a minute the box stays until it is left; what is kept is seconds.
+    await fireEvent.press(plank.getByLabelText('Time, 55 seconds'));
+    const box = () => plank.getByLabelText('Time in seconds');
+    expect([box().props.value, !!plank.getByText('Time (s)')]).toEqual(['55', true]);
+    await fireEvent.changeText(box(), '1200');
+    expect(box().props.value).toBe('1200');
+    await fireEvent(box(), 'blur');
+    expect(plank.getByLabelText('Time, 20 minutes')).toHaveTextContent('20 min');
     await fireEvent.press(plank.getByLabelText('Decrease rest'));
     expect(onPage(view, 'Rest (s)')).toHaveTextContent('0:15');
     await openRow(view, 0);

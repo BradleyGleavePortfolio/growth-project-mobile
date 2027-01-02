@@ -322,15 +322,20 @@ export function WearableInsightPanel({
 
   return (
     <>
+      {/* The whole card is the tap, its head the element that is spoken: VoiceOver reaches nothing inside one (SPEAK-13). */}
       <Pressable
+        accessible={false}
         onPress={onToggle}
-        accessibilityRole="button"
-        accessibilityState={{ expanded }}
-        accessibilityLabel={`Roman's insight, ${CONFIDENCE_LABEL[level]}, ${insight.observation}, tap to expand`}
         style={[styles.card, { borderColor: tone.track, backgroundColor: tone.tint }]}
-        testID="coach-insight-panel"
       >
-        <View style={styles.headerRow}>
+        <Pressable
+          onPress={onToggle}
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          accessibilityLabel={`Roman's insight, ${CONFIDENCE_LABEL[level]}, ${insight.observation}${expanded ? '' : ', tap to expand'}`}
+          style={styles.headerRow}
+          testID="coach-insight-panel"
+        >
           <View style={styles.titleWrap}>
             <RomanFace size={20} />
             <Text style={styles.observation} numberOfLines={expanded ? undefined : 1}>
@@ -338,7 +343,7 @@ export function WearableInsightPanel({
             </Text>
           </View>
           <ConfidenceChip level={level} accent={tone.accent} />
-        </View>
+        </Pressable>
 
         {expanded && (
           <Animated.View style={{ opacity: fade }} testID="coach-insight-expanded">

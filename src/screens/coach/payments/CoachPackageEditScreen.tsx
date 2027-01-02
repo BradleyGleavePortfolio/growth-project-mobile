@@ -692,6 +692,7 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
   // Half an em is Cormorant's widest lining digit (0.493) and a hair.
   const priceSize = Math.min(48, Math.floor(
     (width - 2 * layout.gutter) / (Math.max(priceText.length, 6) * 0.5 * fontScale)));
+  const priceName = `Price (${(original?.currency ?? "usd").toUpperCase()})`;
   const billingPart = { width: partWidth(width, fontScale, INTERVAL_OPTIONS.length, 63) };
   const trialPart = { width: partWidth(width, fontScale, TRIAL_DAY_PRESETS.length + 1, 54) };
 
@@ -793,6 +794,7 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
           Name
         </Label>
         <TextInput
+          accessibilityLabel="Name"
           value={title}
           onChangeText={setTitle}
           placeholder="e.g. 12-week transformation"
@@ -805,6 +807,7 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
           Description
         </Label>
         <TextInput
+          accessibilityLabel="Description"
           value={description}
           onChangeText={setDescription}
           placeholder="What's included? Who is this for?"
@@ -818,10 +821,11 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
         </Text>
 
         <Label semanticColors={semanticColors} tokens={tokens}>
-          Price ({(original?.currency ?? "usd").toUpperCase()})
+          {priceName}
         </Label>
         <View style={styles.priceLine}>
           <TextInput
+            accessibilityLabel={priceName}
             value={priceText}
             onChangeText={setPriceText}
             placeholder="199.00"

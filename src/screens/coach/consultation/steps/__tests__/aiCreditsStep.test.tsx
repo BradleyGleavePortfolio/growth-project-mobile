@@ -157,7 +157,7 @@ describe('How credits work', () => {
     expect(label(ui, 'month')).toBe('Every month. The full $125 is there again on the first. What is left of the free part does not carry over.');
     expect(label(ui, 'uses')).toBe('What uses them. Roman and AI features, for you and your clients.');
     expect(label(ui, 'runOut')).toBe('If they run out. Roman and AI features pause for you and your clients until they renew. Everything else keeps working.');
-    expect(label(ui, 'add')).toBe('Adding more. Tap Buy more credits on your Money page. Credit you buy and do not use carries over.');
+    expect(label(ui, 'add')).toBe('Adding more. Tap Buy more AI credits on your Money page. Credit you buy and do not use carries over.');
     expect(sheet.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual(['Close']); // nothing to buy here
   });
 

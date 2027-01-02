@@ -10,7 +10,7 @@
  *   Packages        "Packages and prices" with the number on sale (/v1/coach/packages;
  *                   quiet: no number when it is not known), opens the list
  *   AI pool         /coach/ai/budget (useAIBudget, polled only while this
- *                   page is focused) and "Buy more credits" (PK-2,
+ *                   page is focused) and "Buy more AI credits" (PK-2,
  *                   MoneyAIPool; no button where packs are not sold)
  *   Needs attention /v1/coach/money/attention (failed payments with the
  *                   card-update state, disputes, Stripe requirements)
@@ -376,7 +376,7 @@ export default function MoneyScreen({
   const firstLoad =
     !anyLoaded && [summary, connect].some((x) => x.loading) && isOnline;
 
-  // PK-2: on both Money states, the page's one "Buy more credits" (PK-2a: two
+  // PK-2: on both Money states, the page's one "Buy more AI credits" (PK-2a: two
   // taps from the Money tab). Hidden like every credit-pack entry where the
   // build may not sell packs. While the Stripe setup card shows its filled
   // button, buying is the quiet text action, so one filled button per page.

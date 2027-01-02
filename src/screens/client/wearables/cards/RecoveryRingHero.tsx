@@ -9,7 +9,7 @@
  * Home's rule (homeRings `sleepNight`): the hours, full at 8 hours, in forest; nothing is worked out that is not measured.
  * With nothing for last night it stays empty and says so, with the last night there is under it.
  *
- * Colour (Bradley LAW): a low score desaturates toward slate — NEVER red.
+ * Colour (Bradley LAW): a low score turns to a quiet grey-brown — NEVER red.
  * The ring animates its stroke on mount via the JS Animated API
  * (useNativeDriver where possible; the SVG stroke uses a JS-driven value with a
  * single interpolation, not per-frame setState — #11 performance). Reduce-motion
@@ -106,7 +106,7 @@ export function RecoveryRingHero({ score, night, colors, size = 220, testID }: R
             strokeWidth={strokeWidth}
             fill="none"
           />
-          {/* Progress arc — cool indigo / desaturated slate, forest for sleep, never red. No arc without a night. */}
+          {/* Progress arc — forest, a quiet grey-brown when the score is low, never red. No arc without a night. */}
           {sleep && pct === 0 ? null : (
             <AnimatedCircle
               testID={sleep ? 'sleep-ring-fill' : undefined}
