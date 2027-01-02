@@ -3,7 +3,7 @@
  * Read anew at each visit, in memory only, and gone with the page.
  */
 import { useCallback, useRef } from 'react';
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { FoodReviewUnavailableError, loadCoachFoodReview, NOT_YOUR_CLIENT, type ClientFast, type RecordedFoodEntry } from '../../../api/coachFoodReviewApi';
 import { useCurrentMacrosForClient } from '../../../hooks/useMacros';
 import { coachApi } from '../../../services/api';
@@ -34,17 +34,21 @@ export function useClientFood(clientId: string, days: FoodDays) {
     const { meals, fasts, timeZone } = await loadCoachFoodReview(clientId, days);
     return { meals, fasts, zone: usableZone(timeZone), days };
   };
-  // While more days are read, those that are here stay.
-  const read = useQuery({ queryKey, queryFn: load, placeholderData: keepPreviousData, ...IN_MEMORY });
+  const read = useQuery({ queryKey, queryFn: load, ...IN_MEMORY });
   const gone = read.error instanceof FoodReviewUnavailableError || [403, 404].includes(errorStatus(read.error) ?? 0);
+  // While more days are read, and when they could not be, those that are here stay; not those of a client who is gone.
+  const here = useRef<Read | undefined>(undefined);
+  here.current = gone ? undefined : read.data ?? here.current;
 
   // COACH-MEAL-PHOTO-M: a photo's link runs out after a while. The first one that fails asks for the answer again, once per
-  // answer and quietly: the rows stay, fresh links replace the old ones, and a read that fails changes nothing.
+  // answer and quietly: the rows stay, fresh links replace the old ones, and a read that fails changes nothing. Once the page is
+  // left there is no answer to put them in, and none is made (it would be saved on the phone).
   const asking = useRef(false);
   const readPhotosAgain = () => {
-    if (asking.current || read.data?.again) return;
+    if (asking.current || !read.data || read.data.again) return;
     asking.current = true;
-    void load().then((fresh) => cache.setQueryData<Read>(queryKey, { ...fresh, again: true }), () => cache.setQueryData<Read>(queryKey, (old) => old && { ...old, again: true }))
+    const put = (fresh?: Read) => cache.setQueryData<Read>(queryKey, (old) => old && { ...old, ...fresh, again: true });
+    void load().then(put, () => put())
       .finally(() => { asking.current = false; });
   };
 
@@ -58,7 +62,7 @@ export function useClientFood(clientId: string, days: FoodDays) {
   const [foodAgain, setAgain, ownAgain] = [read.refetch, set.refetch, own.refetch];
   const ownGoal = own.isFetched;
   return {
-    data: gone ? undefined : read.data,
+    data: here.current,
     /** The words for a read that failed. */
     error: !read.error ? null : read.error instanceof FoodReviewUnavailableError ? read.error.message : gone ? NOT_YOUR_CLIENT : 'Food logs could not be loaded. Check the connection, then tap Retry.',
     goal: set.data ? resolveCoachTargets(set.data, null) : own.data ?? null,

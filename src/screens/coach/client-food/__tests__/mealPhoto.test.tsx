@@ -114,6 +114,19 @@ it('one failed picture shows the empty frame and reads the answer again exactly 
   expect(get).toHaveBeenCalledTimes(2);
 });
 
+it('a fresh link that comes when the page is left is kept nowhere', async () => {
+  answer([meal('m1', photo(OLD))]);
+  await open('Food m1');
+  let come: () => void = () => undefined;
+  get.mockImplementation(() => new Promise((done) => { come = () => done({ data: { meals: [meal('m1', photo(FRESH))] } }); }));
+  await fail('m1');
+  await screen.unmount();
+  await settled();
+  await act(async () => come());
+  await settled();
+  expect(cache.getQueryCache().findAll({ queryKey: ['coach-client-food'] })).toEqual([]);
+});
+
 it('two pictures failing together read once, and a failed read keeps the meals on the page', async () => {
   answer([meal('m1', photo(OLD)), meal('m2', photo(OLD))], new Error('offline'));
   await open('Food m1, Food m2');

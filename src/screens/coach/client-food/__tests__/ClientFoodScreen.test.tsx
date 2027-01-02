@@ -65,6 +65,13 @@ const says = (node: { props: { children?: unknown } }) => [node.props.children].
 /** These words of the page, in the order they stand there. */
 const order = (...wanted: string[]) => screen.getAllByText(/./).map(says).filter((t) => wanted.includes(t));
 const press = async (name: string | RegExp) => { await fireEvent.press(screen.getByRole('button', { name })); await wait(); };
+const width = () => StyleSheet.flatten(screen.getByTestId('food-week-1', H).props.style).width as number;
+/** The finger takes the strip to the week so many back, and the phone ends the movement there. */
+const swipe = async (week: number) => {
+  await fireEvent(screen.getByTestId('food-weeks'), 'scrollBeginDrag', { nativeEvent: { contentOffset: { x: 11 * width() } } });
+  await fireEvent(screen.getByTestId('food-weeks'), 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: (11 - week) * width() } } });
+  await wait();
+};
 const asked = () => get.mock.calls.map(([url]) => /days=(\d+)/.exec(url)?.[1]);
 
 beforeEach(() => {
@@ -185,13 +192,6 @@ it('the client\'s note stands at its meal; the chat of the top row is the client
 });
 
 describe('the days', () => {
-  const width = () => StyleSheet.flatten(screen.getByTestId('food-week-1', H).props.style).width as number;
-  /** The finger takes the strip to the week so many back, and the phone ends the movement there. */
-  const swipe = async (week: number) => {
-    await fireEvent(screen.getByTestId('food-weeks'), 'scrollBeginDrag', { nativeEvent: { contentOffset: { x: 11 * width() } } });
-    await fireEvent(screen.getByTestId('food-weeks'), 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: (11 - week) * width() } } });
-    await wait();
-  };
   it('seven dates up to the client\'s today, a dot where food is logged; a date and the button open their day', async () => {
     answer({ meals: [...breakfast(), ...breakfast(D1)], fasts: [] });
     await open();
@@ -333,6 +333,23 @@ describe('the reading', () => {
     await pull();
     expect(screen.getByText(/could not be loaded/)).toBeTruthy();
     expect(screen.getByText('2 large eggs, 1 slice turkey bacon')).toBeTruthy();
+  });
+
+  it('older days that could not be read take nothing away: back at today the food is there, and Retry reads the older days', async () => {
+    answer({ meals: breakfast() });
+    await open();
+    await press('Sunday, December 27');
+    get.mockRejectedValue(new Error('Network Error'));
+    await press('Saturday, December 26');
+    await wait(100);
+    expect(screen.getByText(/could not be loaded/)).toBeTruthy();
+    expect(screen.queryByText(/eggs|Loading/)).toBeNull();
+    await swipe(0);
+    expect(screen.getByText('2 large eggs, 1 slice turkey bacon')).toBeTruthy();
+    answer({ meals: [...breakfast(), ...breakfast('2026-12-26')] });
+    await press('Retry');
+    expect(screen.queryByText(/could not be loaded/)).toBeNull();
+    expect(asked().slice(-1)).toEqual(['14']);
   });
 
   it('a client who is not the coach\'s any more: nothing that was read stays in sight', async () => {

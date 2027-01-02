@@ -318,7 +318,7 @@ function ClientFile({ navigation, route }: Props) {
     ]);
   // #CARD-MESSAGE-DEST op 1: both Message {first} buttons (pinned, six tabs only; the safety card) open the chat in Messages.
   const openChat = () => openInboxChat(navigation, clientId, clientName);
-  // #CARD-MESSAGE-ALL op 1: Summary's Messages and Logs' Send feedback go the same way with the six tabs; off, over the file.
+  // #CARD-MESSAGE-ALL op 1: Summary's Messages goes the same way with the six tabs; off, over the file.
   const openThread = styleC ? openChat : () => navigation.navigate('ClientMessages', { clientId, clientName });
   const fileHead = (rounded?: boolean) => (
     <FileHead
