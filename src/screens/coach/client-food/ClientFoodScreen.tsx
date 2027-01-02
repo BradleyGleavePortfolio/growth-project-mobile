@@ -1,7 +1,7 @@
 /**
  * FAST-FOOD-M, style B (owner #DYN-E125, #DYN-E128): what one client ate, one day a page, with the fasts of the client's own timer
  * among the meals. Opened by Logs in the client's file, and over it, so Back leads to the file and its tabs. The days
- * and the times are the client's own.
+ * and the times are read in the zone the server names (clientFood.ts).
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, Text, View, type ScrollView } from 'react-native';
@@ -45,7 +45,7 @@ function ClientFood({ clientId, clientName, today: known }: Params) {
   /** The day the coach chose; until then the client's today, also when a midnight passes. */
   const [chosen, setChosen] = useState<string | null>(null);
   const [opened, setOpened] = useState<string | null>(null); // the meal whose foods are shown
-  const [zone, setZone] = useState<string | null>(null); // the client's, as the last answer named it
+  const [zone, setZone] = useState<string | null>(null); // as the last answer named it
   const today = zone ? bucketDateLocal(new Date(), zone) : known ?? getTodayString();
   const day = chosen ?? today;
   const week = weeksBack(day, today);

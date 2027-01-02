@@ -1,6 +1,7 @@
 /**
  * FAST-FOOD-M, style B (owner #DYN-E125, #DYN-E128): the days, the clock and the words of the coach's page of what a client ate,
- * one day a page. Every time is the client's own clock. Where the zone is not known there is no time, never the coach's.
+ * one day a page. Every time is read in the zone the server names: the client's; for a client whose phone never sent one it is their
+ * coach's, else Pacific, and the answer does not say which. Where no zone is named, or this phone does not know it, there is no time.
  */
 import type { RecordedFoodEntry } from '../../../api/coachFoodReviewApi';
 import type { DayMeal } from '../../../utils/coach/fastBesideMeals';
