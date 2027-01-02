@@ -76,7 +76,7 @@ jest.mock('../../../hooks/useFoodBrowse', () => ({
     recentFoods: [mockOats],
     frequentFoods: [mockOats],
     lastMeals: { breakfast: mockBreakfast },
-    loadBrowseFoods: mockLoadBrowseFoods,
+    loadBrowseFoods: mockLoadBrowseFoods, addLogged: jest.fn(),
   }),
 }));
 jest.mock('../../../macros/macroDisplayStore', () => ({ useMacroDisplayMode: () => 'full' }));
@@ -125,7 +125,9 @@ it('the next food logged takes the line away, also one that waits on the phone w
   await view.rerender(tree());
   await repeatBreakfast();
   expect(queuePastMeal).toHaveBeenCalledTimes(1);
-  expect(alert).toHaveBeenCalledWith('Saved offline', '2 foods will sync when you reconnect.');
+  // USUAL-AGAIN: one tap is enough there too: the line says it, with no box to close.
+  expect(await screen.findByText('Saved offline. 2 foods added to Breakfast.')).toBeTruthy();
+  expect(alert).not.toHaveBeenCalled();
   expect(screen.queryByText(ADDED)).toBeNull();
 });
 
@@ -145,11 +147,29 @@ it('a food that was only saved after the client left: its line is not there on t
   expect(screen.queryByText(ADDED)).toBeNull();
 });
 
+const spoken = (line: string) => {
+  const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+  return () => say.mock.calls.filter(([words]) => words === line);
+};
+
 it.each([['ios', 1], ['android', 0]] as const)('on %s the line is said %d times by the page itself; Android reads the live line', async (os, times) => {
   jest.replaceProperty(Platform, 'OS', os);
-  const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
+  const line = 'Rolled oats added to Breakfast.';
+  const said = spoken(line);
+  await show();
+  await act(async () => { fireEvent.press(await screen.findByTestId('food-day-first-breakfast')); });
+  await act(async () => { fireEvent.press(screen.getByText('Rolled oats')); });
+  await act(async () => { fireEvent.press(screen.getByTestId('quantity-log-food')); });
+  expect((await screen.findByText(line)).props.accessibilityLiveRegion).toBe('polite');
+  expect(said()).toHaveLength(times);
+});
+
+// USUAL-AGAIN: a meal logged again says its line at the foot of the page, in the app's dark line with an Undo.
+it.each(['ios', 'android'] as const)('on %s the line of a meal logged again is said once', async (os) => {
+  jest.replaceProperty(Platform, 'OS', os);
+  const said = spoken(ADDED);
   await show();
   await repeatBreakfast();
-  expect((await screen.findByText(ADDED)).props.accessibilityLiveRegion).toBe('polite');
-  expect(say.mock.calls.filter(([words]) => words === ADDED)).toHaveLength(times);
+  expect(await screen.findByText(ADDED)).toBeTruthy();
+  expect(said()).toHaveLength(1);
 });

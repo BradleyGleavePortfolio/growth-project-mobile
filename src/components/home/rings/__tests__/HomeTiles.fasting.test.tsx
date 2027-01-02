@@ -40,6 +40,8 @@ jest.mock('../../../../hooks/useWearableSamples', () => ({ useWearableSamples: (
 // Each open of Home (focus, foreground) calls the callback HomeTiles hands to useRefreshOnOpen.
 const mockOpen: { refresh?: (why: string) => void } = {};
 jest.mock('../../../../hooks/useRefreshOnOpen', () => ({ useRefreshOnOpen: (refresh: (why: string) => void) => { mockOpen.refresh = refresh; } }));
+let mockWaits = false;
+jest.mock('../../../../hooks/usePhysicianOk', () => ({ usePhysicianOk: () => ({ known: true, waits: mockWaits, haveIt: jest.fn(), ask: jest.fn() }) }));
 jest.mock('../../../../hooks/useSettings', () => ({ useSettings: () => ({ settings: { unit: 'lbs', waterGoalOz: 64 }, loaded: true }) }));
 // One user object, as the app's cache holds it (the Fasting screen reads again whenever it changes).
 const mockUser = { id: 'u1' };
@@ -105,6 +107,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   netinfo.__reset();
   mockNoFastingApi = false;
+  mockWaits = false;
   mockOpen.refresh = undefined;
   jest.useFakeTimers({
     now: NOW,
@@ -438,6 +441,20 @@ it.each<[string, number, string]>([
   ['W3 target reached', 16 * H + 20 * MIN, 'Fasting, 16 h 20 m of 16 h, Target reached'],
 ])('S11 %s after an ended "16:8" fast whose window closed: no Start fast button', async (_name, elapsed, words) => {
   mockFasting.getHistory.mockReturnValue(answer([before(elapsed), running(elapsed)]));
+  const v = await renderTiles();
+  expect([startButtons(v).length, spoken(v)]).toEqual([0, words]);
+});
+
+// FAST-OK (#CABO-E86): who waits for the physician's OK is offered no start; a running fast and an open window read as ever.
+const LINE = 'Start once your physician gives you the OK.';
+it.each<[string, () => unknown, string]>([
+  ['W1', () => answer([]), `Fasting, ${LINE}`],
+  ['W5', () => w5(NOW - 9 * H, '16:8'), `Fasting, 15 h 30 m, Last fast. ${LINE}`],
+  ['W4', () => twoEnded(W4_END, '16:8'), 'Fasting, 16 h 5 m, Last fast. Window closes 11:40 pm.'],
+  ['W2', () => answer([running(14 * H + 50 * MIN)]), 'Fasting, 14 h 50 m of 16 h, 1 h 10 m left'],
+])('P1 %s while the OK is missing: no Start fast button, and the line where the button was', async (_name, rows, words) => {
+  mockWaits = true;
+  mockFasting.getHistory.mockReturnValue(rows());
   const v = await renderTiles();
   expect([startButtons(v).length, spoken(v)]).toEqual([0, words]);
 });

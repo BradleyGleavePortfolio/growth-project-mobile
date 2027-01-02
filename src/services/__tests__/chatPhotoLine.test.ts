@@ -22,7 +22,7 @@ const mockServer = {
   out: [] as string[], posts: [] as Array<{ url: string; body: Body; config: { timeout: number } }>, puts: [] as Array<{ url: string; name: string; options: object }>,
   says: { link: [], put: [], send: [] } as Record<Kind, Answer[]>, always: {} as Partial<Record<Kind, Answer>>,
   keys: new Map<string, { asked: number; up: boolean; used: boolean }>(), rows: [] as Array<Body & { id: string; sender: string }>,
-  hold: [] as Array<() => void>, clockOff: 0, shows: false,
+  hold: [] as Array<() => void>, clockOff: 0, shows: false, coach: { id: 'coach-1', name: 'Sam Rivera' },
   next: (kind: Kind): Answer => mockServer.says[kind].shift() ?? mockServer.always[kind] ?? 'ok',
 };
 const mockFail = (status?: number, code?: string) =>
@@ -57,7 +57,7 @@ async function mockPost(url: string, body: Body, config: { timeout: number }) {
   return { data: { id: row.id, coach_id: 'coach-1', client_id: row.sender, sender_id: row.sender, body: row.body ?? 'Photo', created_at: '2026-12-25T08:00:00.000Z', client_message_id: row.client_message_id, card } };
 }
 
-jest.mock('../api', () => ({ __esModule: true, default: { post: (u: string, b: Body, c: { timeout: number }) => mockPost(u, b, c) }, usersApi: { updatePushToken: async () => ({ data: {} }) }, profileApi: {} }));
+jest.mock('../api', () => ({ __esModule: true, default: { get: async () => ({ data: mockServer.coach }), post: (u: string, b: Body, c: { timeout: number }) => mockPost(u, b, c) }, usersApi: { updatePushToken: async () => ({ data: {} }) }, profileApi: {} }));
 jest.mock('@react-native-async-storage/async-storage', () => ({
   __esModule: true,
   default: {
@@ -112,7 +112,7 @@ jest.mock('react-native/Libraries/AppState/AppState', () => ({
   default: { get currentState() { return mockPhone.state; }, addEventListener: (_: string, fn: (s: string) => void) => { mockPhone.heard.add(fn); return { remove: () => mockPhone.heard.delete(fn) }; } },
 }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => `id-${(mockPhone.ids += 1)}` }));
-jest.mock('../../lib/userCache', () => ({ readUserCacheSync: () => (mockPhone.uid ? { id: mockPhone.uid } : null), readUserCache: async () => (mockPhone.uid ? { id: mockPhone.uid } : null), clearUserCache: async () => { mockPhone.uid = ''; } }));
+jest.mock('../../lib/userCache', () => ({ readUserCacheSync: () => (mockPhone.uid ? { id: mockPhone.uid, coach_id: 'coach-1' } : null), readUserCache: async () => (mockPhone.uid ? { id: mockPhone.uid } : null), clearUserCache: async () => { mockPhone.uid = ''; } }));
 jest.mock('../../tutorial/tutorialEvents', () => ({ emitTutorialSignal: jest.fn() }));
 jest.mock('../sentry', () => ({ setSentryUser: jest.fn() }));
 jest.mock('../../lib/analytics', () => ({ reset: jest.fn(), track: jest.fn() }));
@@ -163,7 +163,7 @@ const count = (kind: string) => mockServer.out.filter((o) => o.startsWith(kind))
 beforeEach(() => {
   jest.useFakeTimers();
   Object.assign(mockPhone, { saved: new Map(), written: [], unreadable: false, files: new Map(), dirs: new Set(), full: false, uid: A, state: 'active', cancelled: 0, crashed: false });
-  Object.assign(mockServer, { out: [], posts: [], puts: [], says: { link: [], put: [], send: [] }, always: {}, keys: new Map(), rows: [], hold: [], clockOff: 0, shows: false });
+  Object.assign(mockServer, { out: [], posts: [], puts: [], says: { link: [], put: [], send: [] }, always: {}, keys: new Map(), rows: [], hold: [], clockOff: 0, shows: false, coach: { id: 'coach-1', name: 'Sam Rivera' } });
   openApp();
 });
 afterEach(() => {
@@ -171,6 +171,37 @@ afterEach(() => {
   expect([...mockPhone.written, JSON.stringify(events)].filter((v) => /https?:|chat1|file:|Documents/.test(v))).toEqual([]);
   expect(mockPhone.crashed).toBe(false);
   jest.useRealTimers();
+});
+
+describe('the client has another coach meanwhile (UNSENT-STAYS)', () => {
+  const ALEX = { id: 'coach-2', name: 'Alex Kim' };
+  it('photos that waited leave nothing with the server, stay on the phone through a new start, and go with the message when it is deleted', async () => {
+    signal(false);
+    await write(2);
+    await wait(60_000);
+    mockServer.out = [];
+    mockServer.coach = ALEX;
+    signal(true);
+    void line.drainOutbox(A, true);
+    await wait();
+    openApp();
+    void line.drainOutbox(A, true);
+    await wait();
+    expect([mockServer.out, mockServer.rows, items().map((i) => [i.away, i.to?.name]), kept()]).toEqual([[], [], [[true, 'Sam Rivera']], 2]);
+    line.removeFromOutbox(A, items()[0].key);
+    await wait();
+    expect([items(), kept()]).toEqual([[], 0]);
+  });
+
+  it('the coach changes while a photo is on its way: the message does not follow it', async () => {
+    mockServer.says.put = ['hold'];
+    await write(1);
+    await wait();
+    mockServer.coach = ALEX;
+    mockServer.hold.shift()!();
+    await wait();
+    expect([count('send'), items().map((i) => i.away), line.sendingKey(A)]).toEqual([0, [true], null]);
+  });
 });
 
 describe('it goes, once and in turn', () => {
@@ -207,7 +238,7 @@ describe('it goes, once and in turn', () => {
     await wait();
     openApp();
     await line.hydrateOutbox(A);
-    expect(items()).toEqual([{ key: expect.any(String), body: '', replyToId: null, createdAt: expect.any(String), failed: true, photos: [{ name: expect.stringMatching(/^[^/]+\.jpg$/), width: 1200, height: 1600, size: 1000 }] }]);
+    expect(items()).toEqual([{ key: expect.any(String), body: '', replyToId: null, createdAt: expect.any(String), failed: true, to: { id: 'coach-1', name: 'Sam Rivera' }, photos: [{ name: expect.stringMatching(/^[^/]+\.jpg$/), width: 1200, height: 1600, size: 1000 }] }]);
     void line.drainOutbox(A, true);
     await wait();
     expect('body' in mockServer.rows[0]).toBe(false);

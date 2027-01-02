@@ -403,6 +403,20 @@ describe('the board on the page', () => {
     expect(names(view)).toHaveLength(60);
   });
 
+  it('REAL-MENDS: opened again right after somebody logged, the board says the new number, as the card above it', async () => {
+    server.rows = [challenge(RUNNING, { leaderboard_enabled: true })];
+    server.board = [person(1, 'Maya Patel', 9)];
+    const view = await open();
+    qc.setDefaultOptions({ queries: { retry: false, gcTime: Infinity, staleTime: 30_000 } }); // the app's own (queryClient.ts)
+    const look = async () => { await act(async () => { ref.navigate('CommunityStack', { screen: 'CoachChallenge', params: { challengeId: RUNNING } }); }); await settled(); };
+    await look();
+    expect(names(view)).toEqual(['Maya Patel, 9 of 12']);
+    await back();
+    server.board = [person(1, 'Maya Patel', 12)];
+    await look();
+    expect(names(view)).toEqual(['Maya Patel, 12 of 12']);
+  });
+
   it('nobody shares yet: one quiet line; with the board off there is no card and nothing is asked', async () => {
     server.rows = [challenge(RUNNING, { leaderboard_enabled: true }), challenge(SMALL)];
     const view = await open('CoachChallenge', { challengeId: RUNNING });

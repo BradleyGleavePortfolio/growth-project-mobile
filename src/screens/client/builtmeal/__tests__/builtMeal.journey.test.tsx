@@ -187,6 +187,26 @@ it('ten taps the first time, two the next: one line each, with the numbers of th
   expect(useClientStore.getState().foodLogs.map((l) => [l.foodName, l.calories])).toEqual([['Chipotle bowl', 910]]);
 });
 
+// USUAL-AGAIN: the usual of a restaurant too: two taps in one frame log it once, and Undo takes it out again.
+it.each([['with a signal', true], ['without a signal', false]])('"Log it" on the usual, tapped twice, is one line, and Undo takes it out: %s', async (_what, online) => {
+  built({ ...owners });
+  const remove = jest.spyOn(logApi, 'deleteEntry').mockImplementation((id) => { lines = lines.filter((l) => l.id !== id); return answer({}); });
+  await openApp();
+  await waitFor(async () => expect(await AsyncStorage.getItem('chain_menus_me')).toContain('chipotle'));
+  await screen.unmount();
+  mockOnline = online;
+  await openApp();
+  await addToLunch();
+  await act(async () => { const button = screen.getByTestId('chain-usual-log'); fireEvent.press(button); fireEvent.press(button); });
+  expect(await screen.findByText(`${online ? '' : 'Saved offline. '}Chipotle bowl added to Lunch.`)).toBeTruthy();
+  expect(online ? lines : await readQueue()).toHaveLength(1);
+  await tap(() => screen.getByTestId('food-again-action'));
+  expect(await screen.findByText('Removed from Lunch.')).toBeTruthy();
+  expect(lines).toEqual([]);
+  expect(await readQueue()).toEqual([]);
+  expect(remove).toHaveBeenCalledTimes(online ? 1 : 0);
+});
+
 it('without a signal, on another day than the menu came: the same ten taps, and the meal waits under its key', async () => {
   await openApp();
   await waitFor(async () => expect(await AsyncStorage.getItem('chain_menus_me')).toContain('chipotle'));
