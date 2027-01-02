@@ -206,7 +206,8 @@ describe.each([
     const first = planOf([slot('d1', 'dinner', 'Dinner one', 600, '19:00'), slot('p1', 'preworkout', 'Pre one', 300, '17:00')]);
     const second = planOf([slot('d2', 'dinner', 'Dinner two', 600, '18:00'), slot('p2', 'preworkout', 'Pre two', 300, '09:00')]);
     mockDaily.mockReturnValue({ ...first, data: { ...first.data, assignments: [
-      first.data.assignments[0], { ...second.data.assignments[0], id: 'a2' },
+      first.data.assignments[0],
+      { ...second.data.assignments[0], id: 'a2', daily_meal_plan: { ...second.data.assignments[0].daily_meal_plan, id: 'dp2' } },
     ] } });
     await render(<ClientDailyMealPlanScreen />);
     const marks = hosts(screen.toJSON()).map((h) => h.props.testID)
