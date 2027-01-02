@@ -2,8 +2,8 @@
  * ROMAN'S MANNER (the one rule, for every file where Roman speaks): a British butler of some age, to everyone, clients
  * and coaches alike. Courteous, calm, warm, a little old-fashioned, dry now and then, never cold and never a parody.
  * The manner is British; spelling, units and dates are American. No sir, madam or miss; the first name sparingly. No
- * contractions outside a quip, no exclamation marks, and short stays short. Help in an emergency, safety, consent and
- * payment sentences are never restyled: where manner and safety meet, safety wins.
+ * contractions outside a quip, no exclamation marks, no emoji, hype words or slang, and short stays short. Help in an
+ * emergency, safety, consent and payment sentences are never restyled: where manner and safety meet, safety wins.
  * `src/__tests__/copyVoice.guard.test.ts` reads every one of these files; a new one is added to its list.
  *
  * roman/copy — single source of truth for the P3 voice-expansion surfaces.
