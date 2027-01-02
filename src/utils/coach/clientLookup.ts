@@ -5,7 +5,7 @@
  * logged says so (owner #SHARE-SIMPLE: a client's logs reach their coach).
  */
 import { cacheStorage } from '../../storage/mmkv';
-import { QUIET_AFTER_DAYS, joinedDay, matchesRosterSearch, rosterActivityLine, rosterDisplayName, type RosterClient } from './clientRoster';
+import { QUIET_AFTER_DAYS, joinedDay, matchesRosterSearch, rosterActivityLine, rosterDisplayName, wroteLately, type RosterClient } from './clientRoster';
 
 /** Under this many active clients the list is the Needs you layout. */
 export const SEARCH_FIRST_AT = 15;
@@ -84,7 +84,7 @@ export function matchesLookupFilter(
       return (unread[c.id] ?? 0) > 0;
     case 'quiet': {
       const a = c.activity;
-      if (!a) return false; // older server: no activity block
+      if (!a || wroteLately(c, today)) return false; // no block: an older server
       return a.lastActiveOn ? dayDiff(a.lastActiveOn, today) >= QUIET_AFTER_DAYS : !isNewThisWeek(c, today);
     }
     case 'new':

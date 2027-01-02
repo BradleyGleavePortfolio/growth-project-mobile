@@ -11,6 +11,14 @@ import { nameOrNull } from '../../utils/userName';
  */
 export type DunningState = 'none' | 'past_due' | 'locked';
 
+export interface EndedUnpaidPlan {
+  plan_name: string | null;
+  amount_cents: number | null;
+  currency: string | null;
+  failed_at: string | null;
+  kept_plan_name: string | null;
+}
+
 export interface ClientDunningStatus {
   enabled: boolean;
   state: DunningState;
@@ -33,6 +41,8 @@ export interface ClientDunningStatus {
   plan_closed?: boolean;
   plan_name?: string | null;
   kept_plan_name?: string | null;
+  /** With state 'none' only: the plan that is over because nobody paid. No card brings it back. Left out by an older server. */
+  ended_unpaid?: EndedUnpaidPlan;
   /** The cycle is locked but another live plan keeps access (show the banner, not the lock). */
   lock_waived?: boolean;
   purchase_id: string | null;
@@ -72,6 +82,17 @@ function cents(v: unknown): number | null {
 
 const ROUTE_STATUS = 'checkout/dunning';
 
+/** Never throws: a field that cannot be read is left out, and the state beside it still counts. */
+function endedUnpaid(raw: unknown): EndedUnpaidPlan | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  const currency = str(r.currency);
+  return {
+    plan_name: str(r.plan_name), currency, failed_at: str(r.failed_at), kept_plan_name: str(r.kept_plan_name),
+    amount_cents: currency ? cents(r.amount_cents) : null, // a sum without its currency is no sum
+  };
+}
+
 /**
  * Strict normaliser (S-DUNNING-R3 B-322-5): an unexpected shape throws, so
  * the provider keeps its last known state instead of clearing a lockout or
@@ -93,6 +114,7 @@ export function normalizeDunningStatus(raw: unknown): ClientDunningStatus {
   const kind = r.kind === 'refund' || reason === 'refund_paused' ? 'refund'
     : r.kind === 'dispute' || reason === 'dispute_paused' ? 'dispute'
       : r.kind === 'payment' ? 'payment' : null;
+  const ended = state === 'none' ? endedUnpaid(r.ended_unpaid) : null;
   return {
     enabled: r.enabled,
     state,
@@ -112,6 +134,7 @@ export function normalizeDunningStatus(raw: unknown): ClientDunningStatus {
     ...(typeof r.billing_paused === 'boolean' ? { billing_paused: r.billing_paused } : {}),
     ...(typeof r.plan_closed === 'boolean'
       ? { plan_closed: r.plan_closed, plan_name: str(r.plan_name), kept_plan_name: str(r.kept_plan_name) } : {}),
+    ...(ended ? { ended_unpaid: ended } : {}),
   };
 }
 
