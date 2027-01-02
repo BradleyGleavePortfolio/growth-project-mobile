@@ -53,7 +53,7 @@ describe('Settings uses this account’s retained Day-1 check-in choice', () => 
     await fireEvent.press(view.getByLabelText('Back'));
     expect(navigation.goBack).toHaveBeenCalled();
     for (const [label, route] of [
-      ['Delete account', 'DeleteAccount'], ['Notification preferences', 'NotificationSettings'],
+      ['Delete account', 'DeleteAccount'], ['Notification settings', 'NotificationSettings'],
       ['Support, Write to the support team.', 'SupportInbox'], ['Trust & Privacy, How your data is protected.', 'TrustCenter'],
       ['Roman and AI', 'RomanAiConsent'], ['Blocked users', 'BlockedUsers'],
       ['My data, Request a copy of your data.', 'DataExport'],

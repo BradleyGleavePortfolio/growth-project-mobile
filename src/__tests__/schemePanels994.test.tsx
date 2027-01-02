@@ -383,6 +383,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['screens/community/CoachSpacePostingScreen.tsx', 1, 'track (a switch that is off)'],
   ['screens/community/CoachSpaceSettingsScreen.tsx', 2, 'hairline on a white field, hairline (the rule above the rows)'],
   ['screens/day-one/NotificationsScreen.tsx', 1, 'icon circle'],
+  ['screens/notifications/QuietHoursPage.tsx', 1, 'state tint (the time on the sign whose hours are open), as drawn (style C, #DYN-E128)'],
   ['theme/ThemeProvider.tsx', 1, 'token type'],
   ['theme/index.ts', 3, 'token alias'],
   ['theme/tokens.ts', 9, 'token'],

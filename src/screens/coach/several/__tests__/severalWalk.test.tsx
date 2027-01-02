@@ -529,7 +529,7 @@ describe('11, 12: the check-in', () => {
     expect(screen.getByText('Ben does not get it: messages between you are closed.')).toBeTruthy();
     expect(words('ask-send')).toBe('Ask 3 clients');
     await press('ask-send');
-    expect(jest.mocked(Alert.alert).mock.calls.at(-1)?.[0]).toBe('Ask 3 clients now?');
+    expect(jest.mocked(Alert.alert).mock.calls.at(-1)?.slice(0, 2)).toEqual(['Ask 3 clients now?', 'Each client gets it in their own thread now. If a client picked quiet hours, the phone stays silent until they end.']);
     expect(creates()).toHaveLength(0);
     await answer('Ask');
     await waitFor(() => expect(pages()).toEqual(['ClientsList']));

@@ -92,7 +92,7 @@ it('groups every existing row into seven ordered sections without disclosure tap
       'A reminder after two days without a check-in.', 'Check-in time',
       'The time you plan to check in each day.', 'Fasting alerts',
       'A notification on this phone when your fasting window ends.', 'Summary emails',
-      'Progress summaries sent to your email.', 'Notification preferences']],
+      'Progress summaries sent to your email.', 'Notification settings']],
     ['privacy', 'Privacy and data', ['Trust & Privacy', 'Coach sharing', 'Blocked users', 'My data']],
     ['roman', 'Roman', ['Roman and AI']],
     ['support', 'Support', ['Show the tips again']],
@@ -116,7 +116,7 @@ it('groups every existing row into seven ordered sections without disclosure tap
     'Decrease water goal', 'Increase water goal']) expect(training.getByLabelText(label)).toBeTruthy();
   // SMALL-TRUTHS-M, 6: Light and System did the same.
   for (const label of ['Appearance', 'Light', 'System', 'Dark', 'Light appearance is used for both options.',
-    'Nutrition Preferences', 'App Preferences', 'Security', 'Notification settings', 'Tutorial',
+    'Nutrition Preferences', 'App Preferences', 'Security', 'Notification preferences', 'Tutorial',
     'Meal Reminders', 'Daily Check-in', 'Weekly Summary']) {
     expect(view.queryByText(label)).toBeNull();
   }
@@ -147,7 +147,7 @@ it('keeps every navigation row, preference, biometric and tutorial action on thi
   expect(navigationStub.goBack).toHaveBeenCalled();
   await view.findByLabelText('Coach sharing');
   for (const [label, route] of [
-    ['Delete account', 'DeleteAccount'], ['Notification preferences', 'NotificationSettings'],
+    ['Delete account', 'DeleteAccount'], ['Notification settings', 'NotificationSettings'],
     ['Support, Write to the support team.', 'SupportInbox'], ['Trust & Privacy, How your data is protected.', 'TrustCenter'],
     ['Coach sharing', 'CoachSharing'], ['Roman and AI', 'RomanAiConsent'],
     ['Blocked users', 'BlockedUsers'], ['My data, Request a copy of your data.', 'DataExport'],

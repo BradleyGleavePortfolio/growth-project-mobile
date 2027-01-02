@@ -80,10 +80,10 @@ export function sentenceOf(piece: Planned): string | null {
   return day && piece.cadence_kind === 'relative_to_purchase' ? `On ${day}, from the start of the day.` : null;
 }
 
-/** From 9 PM on and before 8 AM a phone makes no sound for it. */
+/** From 9 PM on and before 8 AM the coach is told that the phone rings at that hour too (QUIET-PICK). */
 export function quietLine(at: unknown): string | null {
   const minutes = minutesOf(at);
-  return minutes >= 21 * 60 || minutes < 8 * 60 ? `In the chat at ${hourOf(at)}. The phone stays quiet until 8 AM.` : null;
+  return minutes >= 21 * 60 || minutes < 8 * 60 ? `The phone rings at ${hourOf(at)} too, unless the client picked quiet hours.` : null;
 }
 
 /** A text sent by hand to those who have the package: the picked day, at its own hour. One without an hour waits for none today. */
