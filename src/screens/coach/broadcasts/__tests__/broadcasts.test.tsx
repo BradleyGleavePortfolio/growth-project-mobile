@@ -289,6 +289,12 @@ describe('CoachBroadcastsScreen', () => {
     await waitFor(() => expect(r.getByTestId('broadcasts-action-error')).toBeTruthy());
     await act(async () => { r.getByTestId('broadcasts-list').props.refreshControl.props.onRefresh(); });
     await waitFor(() => expect(r.queryByTestId('broadcasts-action-error')).toBeNull());
+
+    // A pull that gets no answer says so, and the rows stay.
+    http.get.mockRejectedValue({ isAxiosError: true, code: 'ERR_NETWORK' });
+    await act(async () => { r.getByTestId('broadcasts-list').props.refreshControl.props.onRefresh(); });
+    await waitFor(() => expect(r.getByTestId('broadcasts-action-error')).toBeTruthy());
+    expect(r.getByTestId('broadcast-row-one-off')).toBeTruthy();
   });
 
   it('wears the top, the green button and the round choices of New message, and its own Back', async () => {

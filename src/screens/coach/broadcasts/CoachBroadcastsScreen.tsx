@@ -68,9 +68,10 @@ export default function CoachBroadcastsScreen() {
   });
 
   const { refetch } = q;
-  const read = useCallback(() => {
+  const read = useCallback(async () => {
     setActionError(null);
-    return refetch();
+    const r = await refetch();
+    if (r.isError && r.data && !broadcastsOff(r.error)) setActionError(broadcastErrorMessage(r.error, 'loaded'));
   }, [refetch]);
   const { pulling, onRefresh } = usePullToRefresh(read);
 
