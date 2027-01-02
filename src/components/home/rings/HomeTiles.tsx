@@ -21,6 +21,7 @@ import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { useSettings } from '../../../hooks/useSettings';
 import { useHabitLogs, useHabits } from '../../../hooks/useApi';
 import { useWearableSamples } from '../../../hooks/useWearableSamples';
+import { usePhysicianOk } from '../../../hooks/usePhysicianOk';
 import { useRefreshOnOpen } from '../../../hooks/useRefreshOnOpen';
 import { useClientStore } from '../../../store/clientStore';
 import { getTodayString } from '../../../utils/date';
@@ -32,6 +33,7 @@ import { settleWeighInsHeld, useSentWeighInKeys } from '../../../screens/client/
 import { unitOf } from '../../../screens/client/progress/progressV2';
 import { useOneWeightAtHome } from '../../../screens/client/progress/weightReads';
 import { isEffectivelyOnline, useNetworkStatus } from '../../../hooks/useNetworkStatus';
+import { PHYSICIAN_LINE } from '../../workout/PhysicianStart';
 import HomeTile from './HomeTile';
 import { carbsTile, checkInTile, fastingTile, habitsTile, sleepTile, stepsTile, TILE_PROMPT, waterTile, weightTile } from './homeTiles';
 import { useLatestFast } from './useLatestFast';
@@ -139,6 +141,9 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource, o
     else void HapticService.success();
   };
 
+  // FAST-OK (#CABO-E86): Home's own answer (all pages share one). While the physician's OK is missing its line stands where the
+  // "Start fast" pill was; the tile opens Fast as ever.
+  const fastWaits = usePhysicianOk().waits && fasting.prompt;
   // LEFT-CLIENT (#CABO-E70): with neither of the two there, one tile asks for both, as both open the same page. With a number
   // for one of them the other asks alone.
   const askBoth = sleep.source === 'none' && steps.value === 'Connect';
@@ -166,9 +171,9 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource, o
     </HomeTile>,
     // OR-1211-1 R1: a "Start fast" pill, built like the water chip, opens Fast; no write. With no fast (W1) and, by
     // #ALM-E107, after the last fast once no eating window is open (W5); W5 keeps its value's own look (prompt restyles a value).
-    <HomeTile key="fasting" label="Fasting" view={fasting} testID="home-tile-fasting" prompt={fasting.prompt && !fasting.value}
+    <HomeTile key="fasting" label="Fasting" view={fastWaits ? { ...fasting, sub: [fasting.sub, PHYSICIAN_LINE].filter(Boolean).join(' ') } : fasting} testID="home-tile-fasting" prompt={fasting.prompt && !fasting.value}
       onPress={() => navigation.navigate('Fast')}
-      accessory={fasting.prompt ? (
+      accessory={fasting.prompt && !fastWaits ? (
         <Pressable testID="home-tile-fasting-start"
           onPress={() => { void HapticService.selection(); navigation.navigate('Fast'); }}
           accessibilityRole="button" accessibilityLabel="Start a fast"
