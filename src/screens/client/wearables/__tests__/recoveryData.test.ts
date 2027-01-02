@@ -238,7 +238,7 @@ describe('sleepConsistency', () => {
     expect(sleepConsistency(data).bedtimeSpreadMin).toBe(180);
   });
 
-  it('reports a zero spread for a single night and null for no nights', () => {
+  it('one night has no spread, and no night has none either', () => {
     const one = resp([
       {
         metric: 'SLEEP_ONSET_ISO',
@@ -248,7 +248,7 @@ describe('sleepConsistency', () => {
         samples: [sample(23 * 60, 1)],
       },
     ]);
-    expect(sleepConsistency(one).bedtimeSpreadMin).toBe(0);
+    expect(sleepConsistency(one).bedtimeSpreadMin).toBeNull();
     expect(sleepConsistency(one).nights).toBe(1);
     // No onset series at all → null spread, zero nights.
     expect(sleepConsistency(resp([])).bedtimeSpreadMin).toBeNull();
@@ -275,6 +275,15 @@ describe('sleepConsistency', () => {
       ['01T22:50', '02T06:40'], ['02T14:00', '02T15:10'], ['02T23:00', '03T02:30'], ['03T03:30', '03T06:50'], ['03T13:00', '03T13:40'],
     ))).toEqual({ bedtimeSpreadMin: 10, wakeSpreadMin: 10, nights: 2 });
     expect(sleepConsistency(asleep(['02T14:00', '02T15:10'])).nights).toBe(0);
+  });
+
+  it('the first night of a watch has times and no span yet', () => {
+    expect(sleepConsistency(asleep(['01T22:50', '02T06:40']))).toEqual({ bedtimeSpreadMin: null, wakeSpreadMin: null, nights: 1 });
+  });
+
+  it('a long nap is no night beside the night of its day', () => {
+    expect(sleepConsistency(asleep(['01T22:50', '02T06:40'], ['02T12:50', '02T16:00'], ['02T23:00', '03T06:50'], ['03T23:10', '04T07:00'])))
+      .toEqual({ bedtimeSpreadMin: 20, wakeSpreadMin: 20, nights: 3 });
   });
 
   it('the total of a whole day holds no times', () => {
