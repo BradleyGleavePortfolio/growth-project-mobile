@@ -162,7 +162,7 @@ const COACH_PURCHASE_ROW = {
 };
 
 // FREE-PACKAGE (#DYN-E133): a package nothing is paid for, now or later. The server writes the whole sentence and the
-// two marks; a server from before them sends neither, and a free trial of a paid package never carries them.
+// two marks; a server from before them sends neither, and neither does a free trial or a package paid outside the app.
 const TESS = '11111111-1111-4111-8111-111111111111';
 const freeRow = (isNewClient: boolean, body: string, payload: object = {}) => ({
   ...COACH_PURCHASE_ROW,
@@ -236,7 +236,7 @@ describe('MONEY-INBOX-130: money rows in the Notification center', () => {
     expect(normalizeNotification(freeRow(true, FREE_NEW, { title: 'From the server' }))?.title).toBe('From the server');
   });
 
-  it('a sale, a free trial of a paid package and a row of an older server keep "New purchase"', () => {
+  it('a sale, a free trial, a package paid outside the app ($0) and a row of an older server keep "New purchase"', () => {
     const paid = COACH_PURCHASE_ROW.payload;
     for (const payload of [paid, { ...paid, is_free: false }, { ...paid, amount_cents: 0 }, { ...paid, is_new_client: true }]) {
       expect(normalizeNotification({ ...COACH_PURCHASE_ROW, payload })?.title).toBe('New purchase');

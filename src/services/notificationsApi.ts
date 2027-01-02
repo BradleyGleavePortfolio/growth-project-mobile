@@ -305,8 +305,8 @@ function defaultTitleFor(kind: string, payload: Record<string, unknown>): string
   if (kind === 'trial_ending') return 'Your free trial';
   if (kind === 'dunning_blocker') return 'Payment';
   if (kind === 'coach_new_purchase') {
-    // FREE-PACKAGE: nothing was bought. Only the server knows it (a free trial or a package paid outside the app is $0
-    // too, and no free package), so a row without its mark stays a purchase.
+    // FREE-PACKAGE: nothing was bought. Only the server knows it (a package paid outside the app is $0 too, and no free
+    // package), so a row without its mark stays a purchase.
     if (payload.is_free !== true) return 'New purchase';
     return payload.is_new_client === true ? 'New client' : 'Free package';
   }
