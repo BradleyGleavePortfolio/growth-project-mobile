@@ -4,7 +4,7 @@
  * else, also when it is tapped twice. Android draws its own arrow and stays as it was.
  */
 import React from 'react';
-import { Platform, Text, View } from 'react-native';
+import { Platform, Text } from 'react-native';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator, type NativeStackHeaderProps } from '@react-navigation/native-stack';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
@@ -16,11 +16,12 @@ jest.mock('../../../services/api', () => ({ __esModule: true, default: { get: ()
 const Stack = createNativeStackNavigator();
 const ref = createNavigationContainerRef();
 let options: NativeStackHeaderProps['options'] = {};
-/** The phone's bar: it draws what the page gives for its left side. */
+/** Hears what the page asks of the phone's bar; the library draws the left side itself. */
 function Bar(props: NativeStackHeaderProps) {
   options = props.options;
-  return <View>{props.options.headerLeft?.({ canGoBack: true })}</View>;
+  return null;
 }
+const Workouts = () => <Text>Workouts</Text>;
 const closed = jest.fn();
 function LiveWorkout({ navigation }: { navigation: { addListener(type: 'beforeRemove', heard: () => void): () => void } }) {
   React.useEffect(() => navigation.addListener('beforeRemove', closed), [navigation]);
@@ -35,7 +36,7 @@ async function open() {
   const view = await render(
     <NavigationContainer ref={ref} initialState={{ index: 2, routes: [{ name: 'Workouts' }, { name: 'ActiveWorkout' }, { name: 'ExerciseDetail', params: { idOrSlug: 'bench-press' } }] }}>
       <Stack.Navigator>
-        <Stack.Screen name="Workouts" component={() => <Text>Workouts</Text>} />
+        <Stack.Screen name="Workouts" component={Workouts} />
         <Stack.Screen name="ActiveWorkout" component={LiveWorkout as never} options={{ headerShown: false }} />
         <Stack.Screen name="ExerciseDetail" component={ExerciseDetailScreen as never} options={{ presentation: 'modal', header: Bar }} />
       </Stack.Navigator>
