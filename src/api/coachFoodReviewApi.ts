@@ -48,7 +48,7 @@ interface FoodTimelinePage {
   meals?: RecordedFoodEntry[];
   /** Absent from a server of before FAST-FOOD-BE: nothing is said of fasts. */
   fasts?: ClientFast[];
-  /** The client's own zone ("America/Los_Angeles"), by which `day` is counted; absent from an older server. */
+  /** The zone by which `day` is counted ("America/Los_Angeles"): the client's, else their coach's, else Pacific; absent from an older server. */
   client_time_zone?: string | null;
   error?: string;
 }

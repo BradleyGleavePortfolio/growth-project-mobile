@@ -12,6 +12,7 @@ import { act, render, screen } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import api from '../../../../services/api';
 import type { RecordedFoodEntry } from '../../../../api/coachFoodReviewApi';
+import { allAnswered, drawn } from '../../../../testSupport/answers';
 import ClientFoodScreen from '../ClientFoodScreen';
 
 jest.mock('../../../../services/api', () => ({ __esModule: true, default: { get: jest.fn() }, coachApi: { getClientSummary: jest.fn(async () => ({ data: {} })) } }));
@@ -52,18 +53,16 @@ function answer(...pages: Array<RecordedFoodEntry[] | Error>) {
   });
 }
 let cache: QueryClient;
-/** The answers come in a turn of their own (react-query). */
-const settled = () => act(async () => { await new Promise((done) => { setTimeout(done, 20); }); });
 async function open(words: string) {
   await render(<QueryClientProvider client={cache}><ClientFoodScreen /></QueryClientProvider>);
-  await settled();
+  await allAnswered(cache);
   expect(screen.getByText(words)).toBeTruthy();
 }
 /** These pictures fail at the same moment. */
 const fail = async (...ids: string[]) => {
   const errors = ids.map((id) => screen.getByTestId(`coach-meal-photo-image-${id}`, H).props.onError as () => void);
   await act(async () => errors.forEach((error) => error()));
-  await settled();
+  await drawn(cache);
 };
 
 beforeEach(() => { jest.clearAllMocks(); cache = new QueryClient({ defaultOptions: { queries: { retryDelay: 1, gcTime: Infinity } } }); });
@@ -121,9 +120,9 @@ it('a fresh link that comes when the page is left is kept nowhere', async () => 
   get.mockImplementation(() => new Promise((done) => { come = () => done({ data: { meals: [meal('m1', photo(FRESH))] } }); }));
   await fail('m1');
   await screen.unmount();
-  await settled();
+  await drawn(cache);
   await act(async () => come());
-  await settled();
+  await drawn(cache);
   expect(cache.getQueryCache().findAll({ queryKey: ['coach-client-food'] })).toEqual([]);
 });
 
