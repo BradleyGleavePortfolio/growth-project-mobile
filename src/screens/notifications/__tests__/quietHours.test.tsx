@@ -76,6 +76,7 @@ describe.each([['client', 'client-a'], ['coach', 'coach-b']])('a %s', (role, who
     for (const words of ['Come in', 'at any hour', 'Quiet hours are off', 'Messages can ring at any hour.\nQuiet hours keep your phone silent.']) expect(screen.getByText(words)).toBeTruthy();
     expect(screen.queryByText('Do not\ndisturb')).toBeNull();
     expect(screen.queryByText(/\d (AM|PM)/)).toBeNull();
+    expect(screen.queryByText(/still rings/)).toBeNull();
     expect(sent()).toEqual([]);
   });
 
@@ -84,7 +85,7 @@ describe.each([['client', 'client-a'], ['coach', 'coach-b']])('a %s', (role, who
     await tap('Turn on quiet hours');
     await wait(1);
     expect(sent()).toEqual([ON]);
-    for (const words of ['Do not\ndisturb', 'Starts in 19 minutes', 'Every night. Messages still arrive while your phone stays silent.', 'Tap a time to change it.']) expect(screen.getByText(words)).toBeTruthy();
+    for (const words of ['Do not\ndisturb', 'Starts in 19 minutes', 'Every night. Messages still arrive while your phone stays silent.', 'A reminder an hour before a session still rings. Tap a time to change it.']) expect(screen.getByText(words)).toBeTruthy();
     await tap('From, 10:00 PM');
     expect(screen.getByLabelText('10:00 PM').props.accessibilityState.selected).toBe(true);
     await tap('11:30 PM');
@@ -115,6 +116,18 @@ it('offers nine hours around a night for each end, every half hour', async () =>
   expect(ready()).toEqual(['5:00 AM', '5:30 AM', '6:00 AM', '6:30 AM', '7:00 AM', '7:30 AM', '8:00 AM', '8:30 AM', '9:00 AM']);
   await tap('To, 6:00 AM'); // the same time again puts the hours away
   expect(screen.queryAllByTestId('quiet-hours-ready')).toEqual([]);
+});
+
+it.each([
+  ['22:00', '06:00', 'night'],
+  ['18:00', '20:00', 'night'],
+  ['05:00', '09:00', 'night'],
+  ['13:00', '15:00', 'day'],
+  ['09:00', '17:00', 'day'],
+])('from %s to %s it says Every %s', async (start, end, word) => {
+  rows['client-a'] = { ...ON, quiet_hours_start: start, quiet_hours_end: end };
+  await open();
+  expect(screen.getByText(/^Every /)).toHaveTextContent(`Every ${word}. Messages still arrive while your phone stays silent.`);
 });
 
 it('turning them off sends that alone', async () => {
