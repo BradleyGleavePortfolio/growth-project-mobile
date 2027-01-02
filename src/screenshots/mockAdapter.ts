@@ -192,6 +192,26 @@ const ROUTES: Route[] = [
       ...(config.params?.include === 'home' ? { home } : {}),
     };
   } },
+  // BRIEF-TRY 3 (throwaway): what the server writes about the same 14 clients, 9 of them checked in and Riley's message waiting.
+  { method: 'GET', pattern: /^\/coach\/brief\/today$/, handler: () => {
+    const { clients } = demoCoachDay();
+    const today = getTodayString();
+    const away = clients.filter((c) => c.activity.last_active_on !== today);
+    const eight = new Date(); eight.setHours(8, 4, 0, 0);
+    const at = new Date(Math.min(Date.now(), eight.getTime())).toISOString();
+    const checked = clients.length - away.length;
+    return {
+      id: 'demo-brief', coach_id: DEMO_USER.coach_id, brief_date: today, status: 'generated', brief_mode: 'solo_coach', generated_at: at, created_at: at,
+      summary: { date: today, brief_mode: 'solo_coach', generated_by: 'fallback',
+        narrative: `Good morning, Sam. ${checked} of ${clients.length} clients have checked in today. Waiting below: 1 client message waiting for a reply.`,
+        action_items: [
+          { type: 'message_unread', client_id: clients[0].id, client_name: clients[0].name, detail: "Sounds good. Traveling Thursday \u2014 I'll pre-log lunch.", priority: 1 },
+          ...away.map((c) => ({ type: 'checkin_missing', client_id: c.id, client_name: c.name, detail: 'Has not checked in today', priority: 3 })),
+        ],
+        brief_context: { brief_mode: 'solo_coach', date: today, checked_in_today: checked, missed_checkin: away.length, unread_messages: 1,
+          checkins_to_review: 0, joined_last_24h: 0, roster_size: clients.length } },
+    };
+  } },
   { method: 'GET', pattern: /^\/coach\/command-center\/at-risk$/, handler: () => demoCoachDay().atRisk },
   // Coach Home v11 (coachHomeV11 with coachTabsV2): as calm as the overview above (no alerts, nothing
   // waiting for approval, no plan ended this week, no new notification), and a fifth of the AI budget used.

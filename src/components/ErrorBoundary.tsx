@@ -19,6 +19,8 @@ export default class ErrorBoundary extends React.Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: { componentStack?: string }): void {
+    // eslint-disable-next-line no-console
+    console.error(`BRIEF-TRY boundary: ${error?.message}\n${error?.stack}\n--- components${info.componentStack}`);
     // Forward the crash to Sentry. No-op when DSN is unset, so this is safe
     // to call unconditionally.
     captureError(error, { componentStack: info.componentStack });
