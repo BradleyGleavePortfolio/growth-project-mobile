@@ -25,6 +25,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CormorantGaramond_400Regular_Italic } from '@expo-google-fonts/cormorant-garamond/400Regular_Italic';
 import { useFonts } from '@expo-google-fonts/cormorant-garamond/useFonts';
+import MonogramBadge from '../../../components/community/coach/MonogramBadge';
 import type { AssignmentExercise, ClientWorkoutAssignmentWithPlan } from '../../../api/workoutBuilderApi';
 import { useStatusBarBand } from '../../../components/StatusBarBand';
 import { PhysicianStart } from '../../../components/workout/PhysicianStart';
@@ -345,9 +346,11 @@ export function TrainDay({ workout: featured, rows, saved = [], reading, wait, p
         {coachless || !coachId ? null : (
           <View style={[s.card, schemeCard]} testID="train-first-card" accessible accessibilityLabel={first}>
             {coachName ? (
-              <View style={[s.avatar, { backgroundColor: sc.surface.masthead }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-                <Text maxFontSizeMultiplier={1.15} style={[typography.h3, { color: sc.textOnAccent }]}>{coachName.charAt(0).toUpperCase()}</Text>
-              </View>
+              <MonogramBadge personId={coachId} name={coachName} tile={s.avatar}>
+                <View style={[s.avatar, { backgroundColor: sc.surface.masthead }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+                  <Text maxFontSizeMultiplier={1.15} style={[typography.h3, { color: sc.textOnAccent }]}>{coachName.charAt(0).toUpperCase()}</Text>
+                </View>
+              </MonogramBadge>
             ) : null}
             <View style={s.flex}><Text style={[s.note, italic && s.italic, ink]}>{first}</Text></View>
           </View>

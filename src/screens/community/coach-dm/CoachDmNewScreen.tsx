@@ -11,6 +11,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View } from
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StackActions, useNavigation, useRoute } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
+import MonogramBadge from '../../../components/community/coach/MonogramBadge';
 import HapticPressable from '../../../components/HapticPressable';
 import { ThreadHeader } from '../../../components/community';
 import { ForestStatusBar } from '../../../components/StatusBarBand';
@@ -87,7 +88,7 @@ export default function CoachDmNewScreen(): React.ReactElement {
           <HapticPressable key={item.id} intent="light" onPress={() => void openWith(item)} accessibilityRole="button" accessibilityLabel={item.name}
             accessibilityState={{ busy: busy === item.id }} testID={`coach-dm-new-row-${item.id}`}
             style={[styles.row, { borderBottomColor: ink.line }]}>
-            <View style={styles.tile} testID={`tile-coach-dm-new-row-${item.id}`}><Text style={styles.tileText}>{initialsOf(item.name)}</Text></View>
+            <MonogramBadge personId={item.id} name={item.name} tile={styles.tile}><View style={styles.tile} testID={`tile-coach-dm-new-row-${item.id}`}><Text style={styles.tileText}>{initialsOf(item.name)}</Text></View></MonogramBadge>
             <Text style={[styles.name, { color: c.textPrimary }]} numberOfLines={1}>{item.name}</Text>
             {busy === item.id ? <ActivityIndicator color={c.accent} /> : null}
           </HapticPressable>

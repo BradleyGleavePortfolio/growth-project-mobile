@@ -234,7 +234,7 @@ describe('L2: the first minute', () => {
     const view = await open();
     await waitFor(() => expect(within(card(view)).getByText('Active now')).toBeTruthy());
     expect(css(within(card(view)).getByText('Active now'))).toMatchObject({ fontFamily: 'Inter_600SemiBold', color: fp.onDeep });
-    const ring = { position: 'absolute', top: -5, left: -5, right: -5, bottom: -5, borderWidth: 2, borderRadius: 16, borderColor: fp.leaf };
+    const ring = { position: 'absolute', top: -4, left: -4, right: -4, bottom: -4, borderWidth: 2, borderRadius: 16, borderColor: fp.leaf };
     expect(css(view.getByTestId('dm-coach-card-ring', HIDDEN))).toMatchObject(ring);
     const now = view.getByTestId(`dm-row-${idOf(MEMBER_A)}`);
     expect(css(within(now).getByText('Active now'))).toMatchObject({ fontFamily: 'Inter_600SemiBold', color: fp.forest, fontSize: 13.5 });

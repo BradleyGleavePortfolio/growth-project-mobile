@@ -117,7 +117,7 @@ export function ClientCard({ entry, now, urgent, onOpen, onMessage }: {
         pressed && styles.pressed,
       ]}
     >
-      {urgent ? null : <MonogramBadge name={name} size={36} />}
+      {urgent ? null : <MonogramBadge personId={entry.user_id} name={name} size={36} />}
       <View style={styles.grow}>
         {urgent ? <QuietOverline>Most urgent</QuietOverline> : null}
         <Text style={[urgent ? styles.urgentName : styles.rowName, { color: sc.textPrimary }]} numberOfLines={urgent ? 2 : 1}>{name}</Text>
@@ -126,7 +126,7 @@ export function ClientCard({ entry, now, urgent, onOpen, onMessage }: {
         </Text>
         {urgent && onMessage ? <TextLink label="Send a message" onPress={onMessage} tone="accent" align="start" testID="coach-home-urgent-message" /> : null}
       </View>
-      {urgent ? <MonogramBadge name={name} size={56} /> : <Ionicons name="chevron-forward" size={18} color={sc.textMuted} />}
+      {urgent ? <MonogramBadge personId={entry.user_id} name={name} size={56} /> : <Ionicons name="chevron-forward" size={18} color={sc.textMuted} />}
     </Pressable>
   );
 }

@@ -8,6 +8,8 @@ import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle } from 'react-native-svg';
 import { QueryClientContext } from '@tanstack/react-query';
 import type { NavigationProp, ParamListBase } from '@react-navigation/native';
+import { readUserCacheSync } from '../../../lib/userCache';
+import MonogramBadge from '../../../components/community/coach/MonogramBadge';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { useCoachlessClient } from '../../../hooks/useCoachlessClient';
 import { useMyCoaches } from '../../../hooks/useCalendar';
@@ -93,9 +95,13 @@ function WeekReviewPage({ userId, unit, initial, navigation }: { userId?: string
             {fromProgress ? <Text style={[typography.bodyMd, light]}>Progress</Text> : null}
           </Pressable>
           <View style={s.title}>
-            {initial ? <View style={[s.avatar, { backgroundColor: sc.textOnAccent }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              <Text style={s.initial}>{initial}</Text>
-            </View> : null}
+            {initial ? (
+              <MonogramBadge personId={readUserCacheSync()?.coach_id} name={initial} tile={s.avatar}>
+                <View style={[s.avatar, { backgroundColor: sc.textOnAccent }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  <Text style={s.initial}>{initial}</Text>
+                </View>
+              </MonogramBadge>
+            ) : null}
             <View style={s.flex}>
               <Text style={[typography.eyebrow, muted]}>{weekDates(week)}</Text>
               <Text style={[typography.h1, light]} accessibilityRole="header">Week in review</Text>

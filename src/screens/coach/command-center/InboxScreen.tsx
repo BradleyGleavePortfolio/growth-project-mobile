@@ -119,6 +119,7 @@ export default function InboxScreen({ onOpenThread }: Props) {
         }
         renderItem={({ item }) => (
           <MessagePreviewRow
+            clientId={item.client_id}
             clientName={item.client_name}
             preview={item.last_message_preview}
             lastMessageAt={item.last_message_at}
