@@ -4,7 +4,7 @@
  */
 import { secureStorage } from '../services/secureStorage';
 
-/** FIRST-WEEK-M: the client on this phone who said the physician's OK is there. */
+/** FIRST-WEEK-M: the client on this phone who said the physician's OK is there. OK-KEPT: until the server has it. */
 export const PHYSICIAN_OK_KEY = 'physician_ok_by';
 
 /** PHYSICIAN-OFFLINE: the last answer known of this client, waits or does not wait, for a start without a signal. */
