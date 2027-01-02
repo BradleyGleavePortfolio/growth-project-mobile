@@ -69,11 +69,10 @@ at this PR's head; it is a queued dead-caller cleanup, not an empty placeholder 
 No other queue token is accepted. No wildcard paths, caller globs,
 silent baselines or permanently ignored directories are permitted. The check prints
 every exception, and fails when an entry no longer corresponds to a missing caller,
-so the removal PR must delete its allowlist rows too. The eight community exceptions
-belong to mobile PR 868. The 14 ROUTE-GAP-1 exceptions are unused helpers, screens
-without navigation entries, or Team Mode callers hidden for launch. OK-SEND's row names
-backend PR 1566, which brings its route: it goes with the next snapshot after that. Any newly live
-caller must not use the dead-caller exception without resolving the route.
+so the removal PR must delete its allowlist rows too. The 13 rows left are all
+ROUTE-GAP-1: unused helpers, screens without navigation entries, or Team Mode callers
+hidden for launch. Any newly live caller must not use the dead-caller exception without
+resolving the route.
 
 The guard covers route registration only. Guards, rollout switches, payload schemas,
 tenant scope, runtime middleware and response compatibility still need their own tests.
