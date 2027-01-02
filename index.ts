@@ -6,9 +6,11 @@ import 'react-native-get-random-values';
 import './src/everyPage/driver'; // throwaway: the walk through every page
 import { registerRootComponent } from 'expo';
 
+import { createElement, Fragment } from 'react';
 import App from './App';
+import { Stress } from './src/everyPage/stress';
 
 // registerRootComponent calls AppRegistry.registerComponent('main', () => App);
 // It also ensures that whether you load the app in Expo Go or in a native build,
 // the environment is set up appropriately
-registerRootComponent(App);
+registerRootComponent(() => createElement(Fragment, null, createElement(App), createElement(Stress)));

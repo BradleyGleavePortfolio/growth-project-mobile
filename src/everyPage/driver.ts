@@ -141,6 +141,7 @@ const DO: Record<string, (c: any) => any> = {
   go: ({ name, params }) => { if (!g.__nav?.isReady?.()) throw new Error('no navigator yet'); g.__nav.navigate(name, params); },
   back: () => { if (!g.__nav?.canGoBack?.()) return false; g.__nav.goBack(); return true; },
   // back to the first page of this navigator, with nothing open under it, as after a new start
+  stress: ({ on }) => g.__stress(!!on),
   fresh: () => { alertNow = null; const nav = g.__nav; if (!nav?.isReady?.()) return; const s = nav.getRootState(); const kind = s.type + s.routeNames.join(); first[kind] ??= s.routes[s.index].name; const routes = s.type === 'tab' ? s.routeNames.map((name: string) => ({ name })) : [{ name: first[kind] }]; nav.dispatch({ type: 'RESET', payload: { index: Math.max(0, routes.findIndex((r: any) => r.name === first[kind])), routes }, target: s.key }); return first[kind]; },
   end: () => { const s = scrolls(); for (const f of s) { try { f.stateNode.scrollToEnd({ animated: false }); } catch (x) { say('driver', x); } } return s.length; },
   top: () => { for (const f of scrolls()) { try { f.stateNode.scrollTo({ y: 0, animated: false }); } catch (x) { say('driver', x); } } },

@@ -30,10 +30,10 @@ jobs:
       fail-fast: false
       matrix:
         part:
-          - { name: walk, laps: 'driver-fast:driver:fast:16:moving', stop: '3' }
-          - { name: finger, laps: 'taps-person:taps:person:12:moving taps-fast:taps:fast:8:moving' }
-          - { name: slow-and-still, laps: 'driver-person:driver:person:12:moving driver-still:driver:fast:8:still' }
-          - { name: twelve, laps: 'twelve-driver-fast:driver:fast:16:moving', code: 3d1a36f2f3fc00ce3fea87a973e979b0ac43c121 }
+          - { name: bars-old, laps: 'stress-old:stress:fast:8:moving', bars: old }
+          - { name: bars-new, laps: 'stress-new:stress:fast:14:moving', bars: new }
+          - { name: walk-new, laps: 'driver-new:driver:fast:22:moving', bars: new }
+          - { name: twelve-starts, laps: 'twelve-cold:cold:person:24:moving', code: 3d1a36f2f3fc00ce3fea87a973e979b0ac43c121 }
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -80,6 +80,16 @@ jobs:
           sed -i 's#^const navigationRef = createNavigationContainerRef.*#&\n(globalThis as any).__nav = navigationRef;#' src/navigation/RootNavigator.tsx; grep -n -A1 '^const navigationRef' src/navigation/RootNavigator.tsx; grep -q __nav src/navigation/RootNavigator.tsx
           set -a; eval "$(node .github/every-page/env.js | sed "s/=\(.*\)/='\1'/")"; set +a
           bash scripts/every-page/bundle.sh ../app ../app/walk.apk; cd ..; rm -rf old app/app.apk
+      - name: This commit's pages put into the file, with the waiting bars of today or the mended ones
+        if: matrix.part.bars
+        env:
+          EXPO_PUBLIC_WALK_CTRL: https://localhost:8443/__walk
+        run: |
+          mv app/walk.apk app/app.apk; npm ci
+          [ '${{ matrix.part.bars }}' = new ] || cp .github/every-page/Skeleton.old.txt src/ui/skeletons/Skeleton.tsx
+          grep -c "from 'react-native-reanimated'" src/ui/skeletons/Skeleton.tsx || true
+          set -a; eval "$(node .github/every-page/env.js | sed "s/=\(.*\)/='\1'/")"; set +a
+          bash scripts/every-page/bundle.sh app app/walk.apk; rm app/app.apk; rm -rf node_modules
       - name: Packages of the server
         working-directory: be
         run: npm ci

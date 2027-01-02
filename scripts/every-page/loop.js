@@ -41,6 +41,19 @@ module.exports = async ({ cmd, wait, phone, step, signIn, restart, tipsAway, rea
   const taps = async (road) => {
     for (const k of road) { await pace(); note('tap ' + k); const [x, y] = T[k]; adb('shell', 'input', 'tap', String(x), String(y)); await pace(); const r = await alive(); count(k); if (!r) return white('tap ' + k + ' of ' + road.join(', ')); note('stands on ' + r.route.join(' > ')); if (told++ < 40) log('tap', k, '->', r.route.join(' > '), '|', r.words.slice(0, 5).join(' / ').slice(0, 120)); if (!person) await quiet(4000, 300); if (k === 'back' && (told % 10) === 0) await events(); }
   };
-  for (let i = 0; Date.now() < end && state.white.length < Number(process.env.LOOP_STOP || 99); i++) { const list = by === 'taps' ? roads : rows; await (by === 'taps' ? taps : driver)(list[i % list.length]); save(); if (i % 20 === 19) log(`${state.openings} openings, ${state.white.length} white pages`); }
-  const line = `LOOP ${by} ${state.pace}: ${state.white.length} white pages in ${state.openings} openings. ${JSON.stringify(state.per)}${Object.keys(state.missed).length ? ' missed ' + JSON.stringify(state.missed) : ''}`; log(line); fs.writeFileSync(path.join(OUT, 'opened.txt'), line + '\n'); save(); await wait(300); process.exit(0);
+  // As a person in the morning: the app is started, the first pages are opened by real taps one to two seconds apart, and the app is closed.
+  const cold = async (i) => {
+    await phone.stop(); await wait(700); note('start'); await phone.start(); let r = null; for (let k = 0; k < 40 && !r?.route?.length; k++) { r = (await cmd('read', {}, 5000)).is; if (!r) await wait(300); }
+    state.starts = (state.starts || 0) + 1; if (!r) return white('start ' + state.starts); if (i === 0) await tipsAway(); count('start'); await wait(1000 + Math.random() * 1500);
+    for (const k of ['Clients', 'client', 'Programs', 'Home', 'bell']) { note('tap ' + k); let at = T[k];
+      if (k === 'client') { const b = (await cmd('box', { what: 'Read, not answered' }, 6000)).is; if (b) at = [Math.round((b.x + b.w / 2) * 2.625), Math.round((b.y + b.h / 2) * 2.625)]; else at = T.second; }
+      adb('shell', 'input', 'tap', String(at[0]), String(at[1])); await pace(); r = await alive(); count(k); if (!r) return white('tap ' + k + ' after start ' + state.starts); note('stands on ' + r.route.join(' > ')); if (i < 3) log('tap', k, at.join(','), '->', r.route.join(' > ')); }
+    await events();
+  };
+  if (by === 'stress') { // nothing is opened: an opening is one time that the bars were taken away
+    let before = 0; let now = 0; const on = () => cmd('stress', { on: true }, 8000); await on();
+    while (Date.now() < end) { await wait(1500); const a = await on(); if (a.ok) { now = a.is; state.openings = before + now; continue; } if (!a.gone) { log('stress', a.error); break; } await white('bars taken away'); before = state.openings; if (state.white.length % 5 === 0) save(); await on(); }
+  } else
+  for (let i = 0; Date.now() < end && state.white.length < Number(process.env.LOOP_STOP || 99); i++) { if (by === 'cold') await cold(i); else { const list = by === 'taps' ? roads : rows; await (by === 'taps' ? taps : driver)(list[i % list.length]); } save(); if (i % 20 === 19) log(`${state.openings} openings, ${state.white.length} white pages`); }
+  const line = `LOOP ${by} ${state.pace}: ${state.white.length} white pages in ${state.openings} openings. ${JSON.stringify(state.per)}${state.starts ? ' starts ' + state.starts : ''}${Object.keys(state.missed).length ? ' missed ' + JSON.stringify(state.missed) : ''}`; log(line); fs.writeFileSync(path.join(OUT, 'opened.txt'), line + '\n'); save(); await wait(300); process.exit(0);
 };
