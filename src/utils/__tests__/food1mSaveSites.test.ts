@@ -24,7 +24,7 @@ const parse = (rel: string) => ts.createSourceFile(rel, read(rel), ts.ScriptTarg
 
 /** FR-916 F3: the files that pass on a day and key they were handed; the screens must take theirs. */
 const SAVE_LAYER = ['services/api.ts', 'services/foodLogQueue.ts', 'utils/log/logSubmit.ts', 'utils/log/quickLog.ts', 'store/clientStore.ts',
-  'services/builtMealSend.ts', 'utils/log/builtMealSave.ts'];
+  'services/builtMealSend.ts', 'utils/log/builtMealSave.ts', 'utils/log/logBoxSave.ts'];
 /** The day each save call carries: which argument, and where in it. Names are the exported names. */
 const DAY_AT: Record<string, [number, string[]]> = {
   submitSearchLogOnline: [0, ['date']], submitSearchLogOffline: [0, ['date']],
@@ -40,6 +40,7 @@ const DAYLESS: Record<string, string> = {
   flush: 'foodLogQueue: sends each queued entry with the day stored when it was queued',
   logWater: 'clientStore: its day is dayForNewLog(get()) inside the store, checked as a waterApi.log call',
   addWaterAgain: 'clientStore: "Try again" for a glass that was not saved: it hands the glass to logWater, which takes the day',
+  saveBoxLine: "logBoxSave: the day of the box in Roman's chat: the server took it from the client's own words (today, or up to 7 days back)",
   'builtMealApi.usuals': 'api: reads the usual meals (GET) at the address a built meal is posted to',
 };
 const DAY_RULE = ['takeLogDay', 'dayForNewLog'];
@@ -286,6 +287,11 @@ function eachReturn(node: ts.Node, visit: (e: ts.Expression) => void) {
 function isSaveKey(key: ts.Expression | undefined, rel: string): boolean {
   if (!key) return false;
   if (rel === 'services/foodLogQueue.ts' && key.getText() === 'item.id') return true;
+  // ROMAN-LOGS-M: a line of the box in Roman's chat has its one key from the server, as a field of the `line` it is handed.
+  if (rel === 'utils/log/logBoxSave.ts' && ts.isPropertyAccessExpression(key) && key.getText() === 'line.key') {
+    const line = declOf('line', key);
+    return !!line && ts.isParameter(line) && !isWritten(line);
+  }
   if (!ts.isIdentifier(key)) return false;
   const d = declOf(key.text, key);
   // sendBuilt passes on the `id` it was handed; every call of sendBuilt is checked for that id.
@@ -419,6 +425,7 @@ const SITES: Record<string, string> = {
   'store/clientStore.ts': 'logWater, addWaterAgain through it (and logFood, no app caller): withSaveKey; logWater day: dayForNewLog (LogScreen.food1mMidnight.test.tsx)',
   'screens/client/LogScreen.tsx': 'search, manual, plan and repeat food, and water through the store: day takeLogDay -> dayForNewLog (LogScreen.food1mMidnight.test.tsx, loFoodNextMorning)',
   'components/mealplan/LogPlannedMealButton.tsx': 'a plan meal, online or queued: logSubmit keys; day dayForNewLog() (LogPlannedMealButton.test.tsx)',
+  'utils/log/logBoxSave.ts': "ROMAN-LOGS-M: a food of the box in Roman's chat, online or queued: the key of its line (RomanLogBox.chat.test.tsx)",
   'services/builtMealSend.ts': 'BOWL-PHONE: a meal built at a counter, its picks or the same meal as a food: the key and the day it is handed (foodLogQueue.builtMeal.test.ts)',
   'utils/log/builtMealSave.ts': 'BOWL-PHONE: a built meal, online or queued: withSaveKey (builtMealSave.test.ts)',
   'screens/client/builtmeal/BuiltMealScreen.tsx': 'BOWL-PHONE: a built meal: day dayForNewLog at the tap (BuiltMealScreen.day.test.tsx)',
