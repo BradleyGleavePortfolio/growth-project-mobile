@@ -22,6 +22,7 @@ import { installForegroundHandler, installNotificationResponseHandler } from './
 import { keepPushAddressSent } from './src/services/pushAddress';
 import { installTimezoneResyncOnForeground, syncDeviceTimezone } from './src/services/timezoneSync';
 import { routePushTap } from './src/services/pushTapRouter';
+import { clearPicked } from './src/services/pickedPhotos';
 import { authEvents } from './src/utils/authEvents';
 import { secureStorage } from './src/services/secureStorage';
 import { initDatabase } from './src/db/database';
@@ -145,6 +146,9 @@ function App() {
   useEffect(() => {
     initApp();
   }, []);
+
+  // CHAT-PHOTO-M: photos an app that was closed in the middle of a pick left in its cache. Nothing waits for it.
+  useEffect(() => { void clearPicked(); }, []);
 
   // Push taps (background + cold start) route through pushTapRouter, which
   // RootNavigator feeds with its NavigationContainer ref. Installed ONCE at

@@ -294,6 +294,7 @@ const CENSUS: ReadonlyArray<readonly [string, number, string]> = [
   ['components/community/space-chat/SpaceReactions.tsx', 4, "control (CHAT-REACTIONS-M, the owner's goal pictures: a tag's thin edge, one's own tag, the six tiles), comment"],
   ['components/community/space-chat/SpaceChatPlus.tsx', 1, 'sheet grab (SC-M4, Add to your message)'],
   ['components/log/FoodDayView.tsx', 1, 'icon circle'],
+  ['components/messaging/ChatPhotoAdd.tsx', 3, 'control (CHAT-PHOTO-M: the plus, the tile of its sheet), skeleton (the shape under a photo in the tray)'],
   ['components/messaging/ChatPhotos.tsx', 1, 'skeleton (the shape under a photo that loads)'],
   ['components/messaging/ConversationClosed.tsx', 2, 'hairline, comment'],
   ['components/messaging/MessageActionSheet.tsx', 2, 'sheet grab, comment'],
