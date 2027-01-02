@@ -144,7 +144,7 @@ describe('BroadcastComposerScreen', () => {
     await waitFor(() => expect(r.getByTestId('composer-count').props.children).toBe('Goes to 3 of 3 clients.'));
     await fireEvent.changeText(r.getByTestId('composer-body'), 'Gym closed Monday, do the home plan');
     await fireEvent.press(r.getByTestId('composer-send'));
-    expect((Alert.alert as jest.Mock).mock.calls[0][0]).toBe('Send to 3 clients now?');
+    expect((Alert.alert as jest.Mock).mock.calls[0].slice(0, 2)).toEqual(['Send to 3 clients now?', 'Each client gets it in their own thread now. If a client picked quiet hours, the phone stays silent until they end.']);
     expect(http.post.mock.calls.filter((c) => c[0] === '/coach/broadcasts/preview')).toHaveLength(1); // from Broadcasts the press takes no second look
     confirmAlert('Send');
     await waitFor(() => expect(mockGoBack).toHaveBeenCalled());

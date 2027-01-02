@@ -53,7 +53,7 @@ export default function AskCheckInScreen({ navigation, route }: NativeStackScree
     const now = await lookAgain();
     if (!now || !navigation.isFocused()) return undefined;
     asked.current = now.count;
-    return Alert.alert(`${ask(now.count)} now?`, 'Each client gets it in their own thread now. Clients in their quiet hours get it when those end.', [
+    return Alert.alert(`${ask(now.count)} now?`, 'Each client gets it in their own thread now. If a client picked quiet hours, the phone stays silent until they end.', [
       { text: 'Not yet', style: 'cancel' },
       { text: 'Ask', onPress: send },
     ]);
