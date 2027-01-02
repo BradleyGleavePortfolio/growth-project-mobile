@@ -4,7 +4,8 @@
  * once and announced once after a wait, and the reveal never lets a hidden row take a tap or upsets the native driver.
  */
 import React from 'react';
-import { AccessibilityInfo, Animated } from 'react-native';
+import { AccessibilityInfo, Animated, BackHandler } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import type { CoachBrief, CoachBriefActionItem } from '../../../../api/coachBriefApi';
 
@@ -44,6 +45,8 @@ jest.mock('../../../../api/coachBriefApi', () => ({
 }));
 
 import CoachBriefLightScreen, { needsOneScroll } from '../CoachBriefLightScreen';
+import { briefOpenedKey } from '../briefOpened';
+import { getTodayString } from '../../../../utils/date';
 import { CoachBriefApiError } from '../../../../api/coachBriefApi';
 import { HapticService } from '../../../../ui/haptics/haptics.service';
 
@@ -215,6 +218,62 @@ describe('CoachBriefLightScreen: quiet, preparing, failures', () => {
     expect(HapticService.error).toHaveBeenCalledTimes(1);
     await fireEvent.press(s.getByTestId('brief-row-out'));
     expect(mockTab).toHaveBeenCalledWith('ClientsStack', undefined);
+  });
+});
+
+// BRIEF-OPENS: a real phone clears an event when its handler returns, and draws the page after that.
+describe('CoachBriefLightScreen: measured by a phone', () => {
+  it('opens when a size arrives while another one waits to be drawn', async () => {
+    mockToday.mockResolvedValue(brief([]));
+    const s = await render(<CoachBriefLightScreen />);
+    await waitFor(() => expect(s.getByText(BODY)).toBeTruthy());
+    const measure = (id: string, height: number) => {
+      const e: { nativeEvent: object | null } = { nativeEvent: { layout: { x: 0, y: 0, width: 360, height } } };
+      s.getByTestId(id).props.onLayout(e);
+      e.nativeEvent = null;
+    };
+    await act(async () => {
+      s.getByTestId('brief-words').props.onContentSizeChange(360, 700);
+      measure('brief-words', 300);
+      measure('brief-page', 640);
+      s.getByTestId('brief-rows').props.onContentSizeChange(360, 100);
+    });
+    expect(s.getByTestId('brief-more')).toBeTruthy();
+    expect(s.getByTestId('brief-page').props.scrollEnabled).toBe(true);
+    expect(rowLabels(s)).toEqual(['Thank you, Roman']);
+  });
+});
+
+describe('CoachBriefLightScreen: once a day by itself (BriefOpensItself)', () => {
+  it('opens with the words it was given, asks the server nothing, and shows the next day\u2019s when they come', async () => {
+    const s = await render(<CoachBriefLightScreen route={{ params: { brief: brief([]) } }} />);
+    expect(s.getByText(BODY)).toBeTruthy();
+    expect(mockMarkRead).toHaveBeenCalledWith('b-1');
+    const next = brief([], { id: 'b-2', summary: { ...brief([]).summary!, narrative: 'Good morning, Jordan. A new day.' } });
+    await s.rerender(<CoachBriefLightScreen route={{ params: { brief: next } }} />);
+    expect(s.getByText('A new day.')).toBeTruthy();
+    expect(mockToday).not.toHaveBeenCalled();
+  });
+
+  it.each([['07:00', true], ['03:00', false]])('opened from the card at %s, the day is saved: %s', async (time, saved) => {
+    await AsyncStorage.clear();
+    const hours = jest.spyOn(Date.prototype, 'getHours').mockReturnValue(Number(time.slice(0, 2)));
+    mockToday.mockResolvedValue(brief([]));
+    const s = await render(<CoachBriefLightScreen />);
+    await waitFor(() => expect(s.getByText(BODY)).toBeTruthy());
+    expect(await AsyncStorage.getItem(briefOpenedKey('c1'))).toBe(saved ? getTodayString() : null);
+    hours.mockRestore();
+  });
+
+  it('the phone\u2019s own Back leaves to the landing tab, as Thank you, Roman does', async () => {
+    const add = jest.spyOn(BackHandler, 'addEventListener');
+    await render(<CoachBriefLightScreen route={{ params: { brief: brief([]) } }} />);
+    const [event, back] = add.mock.calls[add.mock.calls.length - 1];
+    expect(event).toBe('hardwareBackPress');
+    await act(async () => expect(back()).toBe(true));
+    expect(mockGoBack).toHaveBeenCalledTimes(1);
+    expect(mockTab).toHaveBeenCalledWith('ClientsStack', undefined);
+    add.mockRestore();
   });
 });
 
