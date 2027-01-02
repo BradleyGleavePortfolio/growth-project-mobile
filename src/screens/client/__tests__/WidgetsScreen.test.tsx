@@ -13,6 +13,7 @@ jest.mock('@react-navigation/native', () => ({
 }));
 jest.mock('../../../services/api', () => ({ fastingApi: { start: (...args: unknown[]) => mockStart(...args) } }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'client-1', email: 'client@example.test' }) }));
+jest.mock('../../../hooks/usePhysicianOk', () => ({ usePhysicianOk: () => ({ known: true, waits: false, haveIt: jest.fn(), ask: jest.fn(async () => undefined) }) }));
 // The real scheduleFastingAlert runs, so Settings > Fasting alerts is checked
 // by the app's own gate (utils/notifications.ts reads gp_client_settings).
 jest.mock('expo-notifications', () => ({
