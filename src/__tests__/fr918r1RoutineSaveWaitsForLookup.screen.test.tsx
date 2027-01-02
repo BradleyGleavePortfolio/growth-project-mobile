@@ -176,3 +176,9 @@ it('saves at once, with the id, when the lookup already answered', async () => {
   expect(mockCreate).toHaveBeenCalledTimes(1);
   expect(bench(body('POST').exercises)).toMatchObject({ catalog_exercise_id: LIB_PRESS });
 });
+
+it('the gray words in the name of a new routine are short enough to stand whole: the label over them already says what it is', async () => {
+  const view = await render(<RoutineBuilderScreen />);
+  expect(view.getByText('Routine name')).toBeTruthy();
+  expect(view.getByLabelText('Routine name').props.placeholder).toBe('e.g. Push Day');
+});
