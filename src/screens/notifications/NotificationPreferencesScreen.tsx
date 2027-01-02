@@ -213,8 +213,8 @@ function QuietHoursCard({ value, muted, saving, notice, onSave }: {
   const colors = usePreferenceColors();
   const quiet = useQuietHours(value, saving, onSave);
   const [inside, setInside] = useState(false);
-  const { close } = quiet;
-  const leave = useCallback(() => { close(); setInside(false); }, [close]);
+  const { leave } = quiet;
+  const goOut = useCallback(() => { leave(); setInside(false); }, [leave]);
   const stands = quiet.on ? `${timeWord(quiet.minute('startTime'))} to ${timeWord(quiet.minute('endTime'))}` : 'Off';
   return (
     <>
@@ -229,7 +229,7 @@ function QuietHoursCard({ value, muted, saving, notice, onSave }: {
           <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
         </HapticPressable>
       </Card>
-      {inside ? <QuietHoursPage quiet={quiet} notice={notice} onClose={leave} /> : notice}
+      {inside ? <QuietHoursPage quiet={quiet} notice={notice} onClose={goOut} /> : notice}
     </>
   );
 }

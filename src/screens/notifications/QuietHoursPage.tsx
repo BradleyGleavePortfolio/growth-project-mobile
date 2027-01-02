@@ -4,7 +4,7 @@
  * picker. This is how they look; what they do is useQuietHours. Drawn over Settings, without the tabs, like the coach's note.
  */
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type TextStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
@@ -39,6 +39,7 @@ const readyHours = (end: QuietTime) => Array.from({ length: 9 }, (_, i) => (READ
 
 const SIGN = 252;
 const SIGN_TURNS_MS = 260;
+const LINE = 290; // the sentence under the sign breaks into two even lines
 const SHORT = 800; // a lower window gives the door less room, so the button under it stays in sight
 const DECOR = { pointerEvents: 'none', accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' } as const;
 
@@ -158,7 +159,8 @@ export function QuietHoursPage({ quiet, notice, onClose }: {
   const { semanticColors: sc } = useTheme();
   const navigation = useNavigation();
   const insets = useWindowInsets();
-  const short = useWindowDimensions().height < SHORT;
+  const { height, fontScale } = useWindowDimensions();
+  const short = height < SHORT;
   const still = useReducedMotion();
   const now = useMinute();
   // A tapped notification opens its page under this one: the door gives way.
@@ -168,78 +170,84 @@ export function QuietHoursPage({ quiet, notice, onClose }: {
     <HapticPressable onPress={() => quiet.toggle(end)} accessibilityRole="button" accessibilityLabel={`${ENDS[end]}, ${timeWord(quiet.minute(end))}`}
       accessibilityState={{ expanded: quiet.open === end }} testID={`quiet-hours-${ENDS[end].toLowerCase()}`}
       style={[styles.time, quiet.open === end && { backgroundColor: sc.surface.sage }]}>
-      <Text maxFontSizeMultiplier={TIME_MAX} numberOfLines={1} style={styles.timeWord}>{timeWord(quiet.minute(end))}</Text>
-      {quiet.open === end ? null : <View style={styles.timeLine} />}
+      <View>
+        <Text maxFontSizeMultiplier={TIME_MAX} numberOfLines={1} style={styles.timeWord}>{timeWord(quiet.minute(end))}</Text>
+        {quiet.open === end ? null : <View style={styles.timeLine} />}
+      </View>
     </HapticPressable>
   );
   const head = (words: string) => <Text accessibilityRole="header" maxFontSizeMultiplier={HEAD_MAX} style={[styles.head, { color: GROUND }]}>{words}</Text>;
-  const text = (words: string) => <Text style={[styles.text, { color: palette.charcoal }]}>{words}</Text>;
+  const text = (words: string) => <Text style={[styles.text, { color: palette.charcoal, maxWidth: LINE * Math.max(1, fontScale) }]}>{words}</Text>;
 
   return (
     <Modal visible animationType={still ? 'none' : 'slide'} presentationStyle="fullScreen" statusBarTranslucent backdropColor={GROUND}
       onRequestClose={quiet.open ? quiet.close : onClose} testID="quiet-hours-page">
       <StatusBar style="light" />
-      <View style={[styles.bar, { marginTop: insets.top }]}>
-        <HapticPressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Go back" testID="quiet-hours-back" containerStyle={styles.back} style={styles.backTap}>
-          <Ionicons name="chevron-back" size={26} color={sc.textOnAccent} />
-        </HapticPressable>
-        <Text accessibilityRole="header" maxFontSizeMultiplier={1.6} style={styles.title}>{QUIET_HOURS_COPY.title}</Text>
-      </View>
-      <ScrollView bounces={false} overScrollMode="never" showsVerticalScrollIndicator={false} contentContainerStyle={styles.grow}>
-        {/* A tap beside the hours puts them away. */}
-        <Pressable accessible={false} onPress={quiet.open ? quiet.close : undefined} style={[styles.door, short && styles.doorShort]}>
-          <View {...DECOR} style={styles.panel}><View style={styles.panelIn} /></View>
-          <View>
-            <Sign on={quiet.on} short={short}>
-              {quiet.on ? (
-                <>
-                  <Text maxFontSizeMultiplier={HEAD_MAX} style={styles.disturb}>{'Do not\ndisturb'}</Text>
-                  <View style={styles.rule} />
-                  {time('startTime')}
-                  <Text style={[styles.to, { color: sc.textMuted }]}>to</Text>
-                  {time('endTime')}
-                </>
-              ) : (
-                <>
-                  <Text allowFontScaling={false} style={styles.comeIn}>Come in</Text>
-                  <View style={[styles.rule, styles.ruleBack]} />
-                  <Text maxFontSizeMultiplier={HEAD_MAX} style={styles.anyHour}>at any hour</Text>
-                </>
-              )}
-            </Sign>
-            <Knob />
-          </View>
-        </Pressable>
-        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.lg }]}>
-          {quiet.open ? (
-            <>
-              <Pressable onPress={quiet.close} accessibilityRole="button" accessibilityLabel="Close" style={styles.grab} testID="quiet-hours-grab">
-                <View style={styles.grabBar} />
-              </Pressable>
-              <Hours key={quiet.open} end={quiet.open} quiet={quiet} />
-            </>
-          ) : (
-            <>
-              <View style={styles.say}>
-                {quiet.same ? text(QUIET_HOURS_COPY.same) : quiet.on ? (
+      <View style={[styles.page, { paddingTop: insets.top }]}>
+        <View style={styles.bar}>
+          <HapticPressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Go back" testID="quiet-hours-back" containerStyle={styles.back} style={styles.backTap}>
+            <Ionicons name="chevron-back" size={26} color={sc.textOnAccent} />
+          </HapticPressable>
+          <Text accessibilityRole="header" maxFontSizeMultiplier={1.6} style={styles.title}>{QUIET_HOURS_COPY.title}</Text>
+        </View>
+        <ScrollView bounces={false} overScrollMode="never" showsVerticalScrollIndicator={false} contentContainerStyle={styles.grow}>
+          {/* A tap beside the hours puts them away. */}
+          <Pressable accessible={false} onPress={quiet.open ? quiet.close : undefined} style={[styles.door, short && styles.doorShort]}>
+            <View {...DECOR} style={styles.panel}><View style={styles.panelIn} /></View>
+            <View>
+              <Sign on={quiet.on} short={short}>
+                {quiet.on ? (
                   <>
-                    {head(untilWords(quiet.hours.startTime, quiet.hours.endTime, now))}
-                    {text(QUIET_HOURS_COPY.onText)}
-                    <Text style={[styles.hint, { color: sc.textMuted }]}>{QUIET_HOURS_COPY.tap}</Text>
+                    <Text maxFontSizeMultiplier={HEAD_MAX} style={styles.disturb}>{'Do not\ndisturb'}</Text>
+                    <View style={styles.rule} />
+                    {time('startTime')}
+                    <Text style={[styles.to, { color: sc.textMuted }]}>to</Text>
+                    {time('endTime')}
                   </>
                 ) : (
                   <>
-                    {head(QUIET_HOURS_COPY.off)}
-                    {text(QUIET_HOURS_COPY.offText)}
+                    <Text allowFontScaling={false} style={styles.comeIn}>Come in</Text>
+                    <View style={[styles.rule, styles.ruleBack]} />
+                    <Text maxFontSizeMultiplier={HEAD_MAX} style={styles.anyHour}>at any hour</Text>
                   </>
                 )}
+              </Sign>
+              <Knob />
+            </View>
+          </Pressable>
+          <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.lg }]}>
+            {quiet.open ? (
+              <>
+                <Pressable onPress={quiet.close} accessibilityRole="button" accessibilityLabel="Close" style={styles.grab} testID="quiet-hours-grab">
+                  <View style={styles.grabBar} />
+                </Pressable>
+                <Hours key={quiet.open} end={quiet.open} quiet={quiet} />
                 {notice}
-              </View>
-              <PrimaryButton wrap label={quiet.on ? 'Turn off' : 'Turn on quiet hours'} tone={quiet.on ? 'outline' : 'forest'} onPress={() => quiet.flip(!quiet.on)} testID="quiet-hours-turn" />
-            </>
-          )}
-        </View>
-      </ScrollView>
+              </>
+            ) : (
+              <>
+                <View style={styles.say}>
+                  {quiet.same ? text(QUIET_HOURS_COPY.same) : quiet.on ? (
+                    <>
+                      {head(untilWords(quiet.hours.startTime, quiet.hours.endTime, now))}
+                      {text(QUIET_HOURS_COPY.onText)}
+                      <Text style={[styles.hint, { color: sc.textMuted }]}>{QUIET_HOURS_COPY.tap}</Text>
+                    </>
+                  ) : (
+                    <>
+                      {head(QUIET_HOURS_COPY.off)}
+                      {text(QUIET_HOURS_COPY.offText)}
+                    </>
+                  )}
+                  {notice}
+                </View>
+                <PrimaryButton wrap label={quiet.on ? 'Turn off' : 'Turn on quiet hours'} tone={quiet.on ? 'outline' : 'forest'} onPress={() => quiet.flip(!quiet.on)}
+                  style={quiet.on ? styles.turnOff : undefined} testID="quiet-hours-turn" />
+              </>
+            )}
+          </View>
+        </ScrollView>
+      </View>
     </Modal>
   );
 }
@@ -249,8 +257,10 @@ const HEAD_MAX = 1.15;
 const TIME_MAX = 1.1;
 const HOUR_MAX = 1.6;
 
-const serif = { ...typography.display, letterSpacing: 0 };
+/** Cormorant with numbers that all stand on the line: an hour is read at a glance. */
+const serif: TextStyle = { ...typography.display, letterSpacing: 0, fontVariant: ['lining-nums'] };
 const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: GROUND },
   bar: { height: 56, alignItems: 'center', justifyContent: 'center' },
   back: { position: 'absolute', left: spacing.sm, top: 6 },
   backTap: { width: layout.touchMin, height: layout.touchMin, alignItems: 'center', justifyContent: 'center' },
@@ -276,13 +286,14 @@ const styles = StyleSheet.create({
   ruleBack: { marginTop: 10, marginBottom: 14 },
   time: { minHeight: 56, borderRadius: radius.input, alignItems: 'center', justifyContent: 'center' },
   timeWord: { ...serif, color: GROUND },
-  timeLine: { position: 'absolute', bottom: 7, width: '76%', height: 1, backgroundColor: lightTokens.surface.forestBandLine },
+  timeLine: { position: 'absolute', bottom: 7, left: -2, right: -2, height: 1, backgroundColor: lightTokens.surface.forestBandLine },
   to: { ...typography.body, fontSize: 15, lineHeight: 20, letterSpacing: 0, textAlign: 'center' },
   sheet: { flexGrow: 1, marginTop: -radius.sheet, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingHorizontal: layout.gutter, backgroundColor: palette.bone },
   say: { flexGrow: 1, paddingTop: 26, paddingBottom: 20, gap: spacing.sm },
-  head: { ...typography.h1, letterSpacing: 0, textAlign: 'center' },
-  text: { ...typography.body, lineHeight: 25, letterSpacing: 0, textAlign: 'center' },
+  head: { ...serif, fontSize: 32, lineHeight: 40, textAlign: 'center' },
+  text: { ...typography.body, lineHeight: 25, letterSpacing: 0, textAlign: 'center', alignSelf: 'center' },
   hint: { ...typography.bodySmall, lineHeight: 20, textAlign: 'center', marginTop: spacing.xs },
+  turnOff: { borderColor: brand[300] },
   grab: { position: 'absolute', zIndex: 1, top: 0, alignSelf: 'center', width: 88, height: layout.touchMin, alignItems: 'center', paddingTop: 9 },
   grabBar: { width: 40, height: 5, borderRadius: 3, backgroundColor: neutral[400] },
   hoursPage: { paddingTop: 18 },
@@ -292,5 +303,5 @@ const styles = StyleSheet.create({
   hour: { minHeight: 50, borderWidth: 1, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center' },
   hourWord: { ...serif, fontSize: 23, lineHeight: 30 },
   other: { marginTop: spacing.xs, minHeight: 48, paddingHorizontal: 20 },
-  otherWord: { ...typography.bodyMd, lineHeight: 24 },
+  otherWord: { ...typography.bodyMd, lineHeight: 24, textDecorationColor: lightTokens.surface.forestBandLine },
 });

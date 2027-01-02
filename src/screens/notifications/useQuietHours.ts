@@ -14,12 +14,14 @@ const REST_MS = 600;
 /** A ready hour is seen as picked this long before the hours go away. */
 const SEEN_MS = 350;
 
+const isSame = (hours: QuietHours) => hours.enabled && hours.startTime === hours.endTime;
+
 export function useQuietHours(value: QuietHours, saving: boolean, onSave: (next: QuietHours) => boolean) {
   const [open, setOpen] = useState<QuietTime | null>(null);
   const [picked, setPicked] = useState(false);
   const [turned, setTurned] = useState<QuietHours | null>(null);
   const hours = turned ?? value;
-  const same = hours.enabled && hours.startTime === hours.endTime;
+  const same = isSame(hours);
   const due = same ? null : turned;
 
   useEffect(() => {
@@ -38,6 +40,8 @@ export function useQuietHours(value: QuietHours, saving: boolean, onSave: (next:
 
   const show = useCallback((end: QuietTime | null) => { setPicked(false); setOpen(end); }, []);
   const close = useCallback(() => show(null), [show]);
+  /** Two times that are the same are not saved, so they do not stay behind when the page is left. */
+  const leave = useCallback(() => { close(); setTurned((now) => (now && isSame(now) ? null : now)); }, [close]);
   useEffect(() => {
     if (!picked) return undefined;
     const seen = setTimeout(close, SEEN_MS);
@@ -62,5 +66,6 @@ export function useQuietHours(value: QuietHours, saving: boolean, onSave: (next:
     /** A turn of the phone's own wheels: they stay open until Done. */
     turn: (end: QuietTime, time: Date) => move(end, time.getHours() * 60 + time.getMinutes()),
     close,
+    leave,
   };
 }

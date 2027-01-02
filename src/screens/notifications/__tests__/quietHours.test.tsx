@@ -188,6 +188,20 @@ it('From and To at the same time are not sent: the page asks for two different t
   expect(sent()).toEqual([]);
   expect(screen.getByText('From and To are the same. Pick two different times.')).toBeTruthy();
   expect(screen.queryByText(/^(Starts|Ends) in/)).toBeNull();
+  await back(); // left so: Settings shows what is saved, not what was never sent
+  expect(screen.getByLabelText('Quiet hours, 10:00 PM to 6:00 AM')).toBeTruthy();
+});
+
+it('a save that fails while the wheels are still open is said at once', async () => {
+  rows['client-a'] = { ...ON };
+  await open();
+  patch.mockRejectedValue(offline());
+  await tap('From, 10:00 PM');
+  await tap('Another time');
+  await turn(21, 15);
+  await wait(600);
+  expect(screen.getByTestId('quiet-hours-wheels')).toBeTruthy();
+  await waitFor(() => expect(screen.getByTestId('notification-prefs-save-failed')).toBeTruthy());
 });
 
 it('left right after a tap, it is still saved, once: the page alone, or Settings with it', async () => {
