@@ -69,9 +69,9 @@ function withLastPortion(food: SearchResult, e: BrowseEntry): SearchResult {
       ? { qty: saved, unit: 'serving' }
       : { qty: Math.round(saved * 100 * 10000) / 10000, unit: 'g' },
   );
-  const match = candidates.find(
-    (c) => options.includes(c.unit) && sameMultiplier(quantityMultiplier(food, c.qty, c.unit), saved),
-  );
+  // "4 oz" saved when an ounce was always 28.3495 g (macros.ts, ounceGrams) still opens as 4 oz.
+  const match = candidates.find((c) => options.includes(c.unit)
+    && [food, { ...food, serving_size: undefined }].some((f) => sameMultiplier(quantityMultiplier(f, c.qty, c.unit), saved)));
   return match ? { ...food, last_quantity: match.qty, last_unit: match.unit } : food;
 }
 
