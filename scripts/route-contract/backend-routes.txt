@@ -1,4 +1,4 @@
-# backend-main 649baf4b62badee30982fc7105110d31ac475f0c
+# backend-main cd75361eaadd39ed622f41e85038e384064bbb92
 DELETE /api/admin/exercise-catalog/:id/video
 DELETE /api/coach/clients/:id/messages/:id
 DELETE /api/coach/clients/:id/messages/:id/pin
@@ -35,6 +35,7 @@ DELETE /api/me/ai-consent/roman
 DELETE /api/me/foods/favorites/:id
 DELETE /api/me/foods/saved-meals/:id
 DELETE /api/me/payout-methods/:id
+DELETE /api/me/profile-picture
 DELETE /api/messages/:id
 DELETE /api/messages/:id/pin
 DELETE /api/nutrition/water/:id
@@ -302,6 +303,8 @@ GET /api/me/meal-plan
 GET /api/me/meal-plan/today
 GET /api/me/onboarding
 GET /api/me/payout-methods
+GET /api/me/people-pictures
+GET /api/me/profile-picture
 GET /api/me/roman/usage
 GET /api/me/shopping-list
 GET /api/me/timeline
@@ -533,6 +536,7 @@ PATCH /api/community/workspaces/:id/layout
 PATCH /api/habits/:id
 PATCH /api/lists/items/:id
 PATCH /api/me/foods/saved-meals/:id
+PATCH /api/me/profile-picture
 PATCH /api/me/shopping-list
 PATCH /api/messages/:id
 PATCH /api/notifications/preferences
@@ -747,9 +751,11 @@ POST /api/me/foods/saved-meals
 POST /api/me/foods/saved-meals/:id/log
 POST /api/me/leaderboard/opt-in
 POST /api/me/onboarding/complete
+POST /api/me/onboarding/physician-ok
 POST /api/me/payout-methods/:id/default
 POST /api/me/payout-methods/financial-connections/complete
 POST /api/me/payout-methods/financial-connections/session
+POST /api/me/profile-picture/upload-url
 POST /api/messages
 POST /api/messages/:id/pin
 POST /api/messages/photos/upload-url
@@ -942,6 +948,7 @@ PUT /api/log/food/:id
 PUT /api/log/food/:id/photo
 PUT /api/me/foods/built/entries/:id
 PUT /api/me/onboarding/consultation
+PUT /api/me/profile-picture
 PUT /api/me/shopping-list/recipes/:id
 PUT /api/messages/inbox-pin
 PUT /api/messages/mute
