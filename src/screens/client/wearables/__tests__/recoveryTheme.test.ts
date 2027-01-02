@@ -1,12 +1,23 @@
 /**
- * recoveryTheme — assert the CALM colour doctrine: NEVER red, low score
- * desaturates to slate, plain-language state labels.
+ * recoveryTheme — assert the CALM colour doctrine: natural tones, NEVER red, a low
+ * score turns to a quiet grey-brown, plain-language state labels.
  */
 
+import { colors, lightTokens } from '../../../../theme/tokens';
 import { RECOVERY_PALETTE, resolveRecoveryState } from '../recoveryTheme';
 
 describe('RECOVERY_PALETTE — never red', () => {
-  it('uses cool indigo/slate accents, no pure-red tokens', () => {
+  it('wears the natural tones of the app, nothing that leans to blue or violet (SLEEP-TONES-A)', () => {
+    expect(RECOVERY_PALETTE).toMatchObject({
+      accent: colors.forest, accentMuted: lightTokens.data.planned, track: lightTokens.data.trackLight,
+    });
+    for (const hex of Object.values(RECOVERY_PALETTE)) {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+      expect(b).toBeLessThan(Math.max(r, g));
+    }
+  });
+
+  it('has no pure-red tokens', () => {
     const values = Object.values(RECOVERY_PALETTE);
     // No token should be a red (#Rxxxxx where red channel dominates strongly).
     for (const hex of values) {
@@ -29,7 +40,7 @@ describe('RECOVERY_PALETTE — never red', () => {
 });
 
 describe('resolveRecoveryState', () => {
-  it('labels high scores Recovered with the indigo accent', () => {
+  it('labels high scores Recovered with the accent', () => {
     const view = resolveRecoveryState(80);
     expect(view.state).toBe('recovered');
     expect(view.label).toBe('Recovered');
@@ -40,7 +51,7 @@ describe('resolveRecoveryState', () => {
     expect(resolveRecoveryState(50).label).toBe('Recovering');
   });
 
-  it('labels low scores Run-down with the DESATURATED slate (not red)', () => {
+  it('labels low scores Run-down with the quiet muted tone (not red)', () => {
     const view = resolveRecoveryState(20);
     expect(view.state).toBe('run_down');
     expect(view.label).toBe('Run-down');
