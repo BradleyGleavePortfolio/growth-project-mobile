@@ -170,7 +170,7 @@ describe('a message for an earlier coach', () => {
   it('stands at its time as not sent, with that coach\'s name; a tap offers Copy and Delete and no Send again', async () => {
     const u = await open();
     const said = await u.findByLabelText('Not sent. This was for Sam Rivera. Tap to copy or delete');
-    expect(u.getAllByLabelText(/^Message: /).map((b) => b.props.accessibilityLabel.split('.')[0])).toEqual(['Message: my knee hurts', 'Message: from the coach', 'Message: answer']);
+    expect(u.getAllByLabelText(/^(You\. )?Message: /).map((b) => b.props.accessibilityLabel.replace(/^You\. /, '').split('.')[0])).toEqual(['Message: my knee hurts', 'Message: from the coach', 'Message: answer']);
     await fireEvent.press(said);
     await waitFor(() => expect(u.getByLabelText('Delete')).toBeTruthy());
     expect(u.queryByLabelText('Send again')).toBeNull();
