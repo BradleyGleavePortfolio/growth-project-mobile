@@ -117,7 +117,7 @@ jest.mock('../../components/community/CommunityTermsGate', () => ({
 jest.mock('../../components/home/PushPermissionCard', () => () => null);
 jest.mock('../../hooks/useMacros', () => ({ useCurrentMacrosForClient: () => ({ isSuccess: false }) }));
 jest.mock('../../services/notificationsApi', () => ({ fetchUnreadCount: async () => 0 }));
-jest.mock('../../services/commandCenterApi', () => ({ __USING_MOCK_DATA: true }));
+jest.mock('../../services/commandCenterApi', () => ({ __USING_MOCK_DATA: true, isPinnedAlert: jest.requireActual('../../services/commandCenterApi').isPinnedAlert }));
 jest.mock('../../components/NotificationBadge', () => () => null);
 jest.mock('../../components/purchases/withNonP2PPurchaseGate', () => ({ withNonP2PPurchaseGate: (screen: unknown) => screen }));
 jest.mock('../../ui/haptics/haptics.service', () => ({ HapticService: { selection: jest.fn(), softImpact: jest.fn() } }));

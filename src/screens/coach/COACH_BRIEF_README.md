@@ -88,5 +88,5 @@ without `brief_context` (an older server) keeps the rows above unchanged: two ki
 | `src/services/__tests__/pushTapRouter.test.ts` | `CoachBrief` push tap opens the brief with Settings underneath. |
 | `src/screens/coach/brief/__tests__/briefActions.test.ts` | Action rows: messages {0,1,2,6} x weight {0,1,2,6} x check-ins {0,1,5}, whole result equal when reversed and shuffled; every order of tricky sets; repeats, names, ids, unknown kinds; head coach rows with Team Mode off and on. |
 | `src/screens/coach/brief/__tests__/CoachBriefListScreen.test.tsx` | Every counted client listed and opened; no "Client"; Back; empty list. |
-| `src/screens/coach/brief/__tests__/CoachBriefLightScreen.test.tsx` | Every state, every row's destination, haptics, mark read once, announce once, reveal never takes a hidden tap. |
+| `src/screens/coach/brief/__tests__/CoachBriefLightScreen.test.tsx` | Every state, every row's destination, haptics, mark read once, announce once, reveal never takes a hidden tap; opens when a phone clears a size event before the page is drawn (also an ESLint rule, `.eslintrc.js`). |
 | `src/navigation/__tests__/coachBriefGateFlagOff.test.ts` | Gate defaults off, no profile sets it; gate off keeps `CoachBriefScreen`, the tab bar and no list route. |

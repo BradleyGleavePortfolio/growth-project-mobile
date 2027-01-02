@@ -18,6 +18,7 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider, hashKey, hydrate } from '@tanstack/react-query';
 import { CommonActions, createNavigationContainerRef, NavigationContainer, type NavigationState, type ParamListBase } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const mockAddResponse = jest.fn((_cb: unknown) => ({ remove: jest.fn() }));
 const mockAddReceived = jest.fn((_cb: unknown) => ({ remove: jest.fn() }));
@@ -480,6 +481,7 @@ describe('f. S5 and S6', () => {
 describe('g. S7: no saved terms agreement on this phone', () => {
   it('the guidelines with Back first; Back returns to the page; agreeing opens his thread', async () => {
     mockPrefs.clear();
+    await AsyncStorage.clear(); // where the agreement is kept (communityTerms.ts)
     serve({ '/community/me': NOCOACH_ME(), '/me/onboarding': { consent_recorded: false, answers: {} } });
     const { ref, view } = await launch();
     await lockScreenTap();
@@ -495,6 +497,7 @@ describe('g. S7: no saved terms agreement on this phone', () => {
 
   it('the tap itself goes through the guidelines too: agreeing there opens his thread', async () => {
     mockPrefs.clear();
+    await AsyncStorage.clear(); // where the agreement is kept (communityTerms.ts)
     serve({ '/community/me': NOCOACH_ME(), '/me/onboarding': { consent_recorded: false, answers: {} } });
     const { view } = await launch();
     await lockScreenTap();
