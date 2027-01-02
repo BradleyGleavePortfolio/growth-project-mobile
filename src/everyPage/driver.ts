@@ -11,6 +11,7 @@ let pending = 0;
 let lastCommit = Date.now();
 let alertNow: any = null;
 const roots = new Set<any>();
+const first: Record<string, string> = {};
 
 const str = (x: any): string => {
   if (x == null) return String(x);
@@ -74,7 +75,7 @@ const stands = () => {
   let st: any = s; while (st?.routes) { const r = st.routes[st.index ?? st.routes.length - 1]; if (!r) break; on.add(r.key); names.push(r.name); leaf = r; st = r.state; }
   return { on, all, names, leaf };
 };
-const routeKeyOf = (p: any) => (typeof p?.onPress === 'function' ? undefined : p?.descriptor?.route?.key ?? (p?.navigation && p?.route?.key) ?? undefined);
+const routeKeyOf = (p: any) => (typeof p?.onPress === 'function' ? undefined : p?.descriptor?.route?.key ?? (p?.navigation && ('header' in p || 'screen' in p) ? p.route?.key : undefined));
 const flat = (s: any): any => (Array.isArray(s) ? Object.assign({}, ...s.map(flat)) : s && typeof s === 'object' ? s : {});
 function walk(see: (f: any) => boolean | void) {
   const { on, all } = stands();
@@ -106,7 +107,7 @@ function buttons() {
     byHost.set(host, f); // the innermost one wins: the walk goes down
   });
   return [...byHost].map(([host, f]) => { const p = f.memoizedProps, h = host.memoizedProps ?? {}; const text = words(f).join(' ');
-    return { f, id: p.testID ?? h.testID ?? '', label: p.accessibilityLabel ?? p['aria-label'] ?? h.accessibilityLabel ?? '', text, role: p.accessibilityRole ?? h.accessibilityRole ?? '', off: !!(p.disabled || p.accessibilityState?.disabled || h.accessibilityState?.disabled) }; });
+    return { f, id: p.testID ?? h.testID ?? '', label: p.accessibilityLabel ?? p['aria-label'] ?? h.accessibilityLabel ?? '', text, role: p.accessibilityRole ?? p.role ?? h.accessibilityRole ?? h.role ?? '', off: !!(p.disabled || p.accessibilityState?.disabled || h.accessibilityState?.disabled) }; });
 }
 const plain = (s: any) => String(s ?? '').replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
 function pick<T>(list: T[], want: string, of: (x: T) => string[], nth = 0): T | undefined {
@@ -122,7 +123,7 @@ const DO: Record<string, (c: any) => any> = {
   read: () => { const { names, leaf } = stands(); const b = buttons(); let boundary = false; const ids = new Set<string>(); walk((f) => { const id = f.tag !== 6 && f.memoizedProps?.testID; if (typeof id === 'string') ids.add(id); if (id === 'error-boundary') boundary = true; });
     return { route: names, params: leaf?.params, words: words(), ids: [...ids], buttons: b.map(({ f, ...r }) => r), inputs: inputs().map(({ f, host, ...r }) => r), boundary, alert: alertNow && { title: alertNow.title, msg: alertNow.msg, buttons: alertNow.buttons.map((x: any) => x.text) }, scrolls: scrolls().length, pending, os: Platform.OS + ' ' + Platform.Version }; },
   tap: ({ what, nth }) => { const list = buttons(); const on = list.filter((b) => !b.off); const b = pick(on, what, (x) => [x.id, x.label, x.text], nth) ?? pick(list, what, (x) => [x.id, x.label, x.text], nth); if (!b) throw new Error('not there: ' + what); if (b.off) throw new Error('there, but switched off: ' + what); b.f.memoizedProps.onPress(event); return b.label || b.text || b.id; },
-  tab: ({ what }) => { const b = pick(buttons().filter((x) => x.role === 'tab' || /tab/i.test(x.role)), what, (x) => [x.text, x.label]); if (!b) throw new Error('no such tab: ' + what); b.f.memoizedProps.onPress(event); return b.label || b.text; },
+  tab: ({ what }) => { const all = buttons(); const b = pick(all.filter((x) => x.role === 'tab'), what, (x) => [x.text, x.label]) ?? all.filter((x) => plain(x.text) === plain(what)).pop(); if (!b) throw new Error('no such tab: ' + what); b.f.memoizedProps.onPress(event); return b.label || b.text; },
   type: ({ what, text }) => { const i = pick(inputs(), what, (x: any) => [x.id, x.label, x.hint]); if (!i) throw new Error('no field: ' + what); i.f.memoizedProps.onFocus?.(event); i.f.memoizedProps.onChangeText(text); return i.label || i.hint; },
   submit: ({ what }) => { const i = pick(inputs(), what, (x: any) => [x.id, x.label, x.hint]); i?.f.memoizedProps.onSubmitEditing?.({ nativeEvent: { text: i.f.memoizedProps.value } }); },
   a11y: ({ what, action, times = 1 }) => { let hit: any; const all: any[] = []; walk((f) => { const p = f.memoizedProps; if (f.tag !== 6 && p && typeof p.onAccessibilityAction === 'function') all.push(p); }); hit = pick(all, what, (p: any) => [p.testID, p.accessibilityLabel]); if (!hit) throw new Error('no wheel: ' + what); for (let i = 0; i < times; i++) hit.onAccessibilityAction({ nativeEvent: { actionName: action } }); },
@@ -130,7 +131,8 @@ const DO: Record<string, (c: any) => any> = {
   set: ({ what, value }) => { const all: any[] = []; walk((f) => { const p = f.memoizedProps; if (f.tag !== 6 && p && typeof p.onValueChange === 'function') all.push(p); }); const hit = pick(all, what, (p: any) => [p.testID, p.accessibilityLabel]); if (!hit) throw new Error('no switch: ' + what); hit.onValueChange(value); },
   go: ({ name, params }) => { if (!g.__nav?.isReady?.()) throw new Error('no navigator yet'); g.__nav.navigate(name, params); },
   back: () => { if (!g.__nav?.canGoBack?.()) return false; g.__nav.goBack(); return true; },
-  fresh: () => { alertNow = null; g.__nav?.resetRoot?.(); },
+  // back to the first page of this navigator, with nothing open under it, as after a new start
+  fresh: () => { alertNow = null; const nav = g.__nav; if (!nav?.isReady?.()) return; const s = nav.getRootState(); const kind = s.type + s.routeNames.join(); first[kind] ??= s.routes[s.index].name; const routes = s.type === 'tab' ? s.routeNames.map((name: string) => ({ name })) : [{ name: first[kind] }]; nav.dispatch({ type: 'RESET', payload: { index: Math.max(0, routes.findIndex((r: any) => r.name === first[kind])), routes }, target: s.key }); return first[kind]; },
   end: () => { const s = scrolls(); for (const f of s) { try { f.stateNode.scrollToEnd({ animated: false }); } catch (x) { say('driver', x); } } return s.length; },
   top: () => { for (const f of scrolls()) { try { f.stateNode.scrollTo({ y: 0, animated: false }); } catch (x) { say('driver', x); } } },
   answer: ({ what }) => { const a = alertNow; if (!a) throw new Error('no question stands'); const b = pick(a.buttons, what, (x: any) => [x.text]); if (!b) throw new Error('no such answer: ' + what); alertNow = null; (b as any).onPress?.(); },

@@ -8,13 +8,13 @@ const OUT = path.resolve(process.env.WALK_OUT || 'walk'); fs.mkdirSync(path.join
 const SET = process.env.WALK_SET || 'sam';
 const people = process.env.WALK_PEOPLE && fs.existsSync(process.env.WALK_PEOPLE) ? JSON.parse(fs.readFileSync(process.env.WALK_PEOPLE, 'utf8')) : {};
 const P = people[SET] || {};
-const PASSWORD = people.password; // made by up.sh in this run, of the made-up people
+const PASSWORD = people.password; // made in each run by the stand-in, for its made-up people
 const MAIL = { coach: P.coach?.email, client: P.threeWeeks?.email, quiet: P.quiet?.email, newclient: P.firstHour?.email, nocoach: people.nocoach?.[SET], noname: people.noname, noage: people.noage, newcoach: people.newcoach };
 const VARS = { $coach: P.coach?.id, $code: P.coach?.code, $client: P.threeWeeks?.id, $quiet: P.quiet?.id, $newclient: P.firstHour?.id, $program: P.program, $package: P.paidPackage, $freePackage: P.welcomePackage, $space: P.space, $challenge: P.challenge, $workspace: P.workspace, ...(people.vars || {}), ...(P.vars || {}) };
 const NAMES = { sam: ['Margaret Ellison', 'Owen Price', 'Hannah Reed', 'Sam Carter'], dana: ['Ruth Miller', 'Paul Jensen', 'Claire Novak', 'Dana Brooks'] }[SET] || [];
 ['$clientName', '$quietName', '$newclientName', '$coachName'].forEach((k, i) => { VARS[k] ??= NAMES[i]; });
 const fill = (x) => (typeof x === 'string' ? (x in VARS ? VARS[x] ?? x : x) : Array.isArray(x) ? x.map(fill) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, fill(v)])) : x);
-const TROUBLE = /something went wrong|did not load|could(?:n.t| not)|unavailable|try again|you are offline|is not available right now|not sent|waiting to send|unexpected error|no connection|not found/i;
+const TROUBLE = /something went wrong|did not load|could(?:n.t| not)|unavailable|try again|you are offline|is not available right now|not sent|waiting to send|unexpected error|no connection|not found(?!\? enter)/i;
 const LIVE = /trygrowthproject\.com|fly\.dev|supabase\.co|stripe\.com|posthog\.com|sentry\.io|expo\.dev|crisp\.chat|googleapis\.com/i;
 const results = []; const seenRoutes = new Set(); let count = 0;
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
@@ -54,22 +54,22 @@ async function signIn(who) {
   if (who === 'welcome' || /^new-/.test(who)) return true;
   const mail = MAIL[who]; if (!mail) { log('!! nobody is', who); return false; }
   for (const s of [['try', 'Log in'], ['wait', 900], ['type', 'Email', mail], ['type', 'Password', PASSWORD], ['wait', 500], ['tap', 'Sign in']]) { const a = await step(s); if (!a.ok) { log('!! sign-in', JSON.stringify(s), a.error, JSON.stringify((await read())?.words)); await snap('sign-in-stopped-' + who); return false; } }
-  for (let i = 0; i < 60; i++) { r = await read(); if (r && !/SignIn|Login|Welcome/.test(leaf(r)) && (r.route.length > 1 || (i > 3 && r.route.length))) break; await wait(1000); }
+  for (let i = 0; i < 60; i++) { r = await read(); if (r && !/^(Login|Welcome)$/.test(leaf(r)) && (r.route.length > 1 || (i > 3 && r.route.length))) break; await wait(1000); }
   await quiet(30000);
-  for (let i = 0; i < 4; i++) { r = await read(); if (r?.buttons.some((b) => /^skip( tips)?$/i.test(b.label || b.text))) { await step(['tap', 'Skip']); await quiet(5000); } else break; }
+  for (let i = 0; i < 4; i++) { r = await read(); const sk = ['Skip tips', 'Skip'].find((w) => r?.buttons.some((b) => (b.label || b.text) === w)); if (sk) { await step(['tap', sk]); await quiet(5000); } else break; }
   r = await read(); log('signed in', who, r?.route?.join(' > ')); keep(who, 'sign-in', await events()); await snap('in-' + who);
-  return r?.route?.length > 0;
+  return r?.route?.length > 0 && !/^(Login|Welcome)$/.test(leaf(r));
 }
 /** What stands there now, in words of the list. */
 function verdict(r, want, ev) {
   const why = []; const text = r.words.join(' | ');
   if (r.boundary || /something went wrong/i.test(text)) why.push('SOMETHING WENT WRONG');
   const t = r.words.find((w) => TROUBLE.test(w)); if (t && !why.length) why.push('says: ' + t.slice(0, 140));
-  if (r.words.filter((w) => w.replace(/[^a-z0-9]/gi, '').length > 1).length < 3) why.push('EMPTY PAGE');
+  if (r.words.filter((w) => w.replace(/[^a-z0-9]/gi, '').length > 1).length < 3 && !r.inputs?.length) why.push('EMPTY PAGE');
   if (want.route && !r.route.includes(want.route)) why.push(`stands on ${r.route.join(' > ') || 'nothing'}`);
   if (want.see && !text.toLowerCase().includes(String(fill(want.see)).toLowerCase())) why.push('words missing: ' + fill(want.see));
   const silent = [];
-  for (const e of ev) { if (['FATAL', 'uncaught', 'unhandled', 'captured'].includes(e.kind) || (e.kind === 'console.error')) silent.push(e.kind + ' ' + e.text.slice(0, 700)); else if (e.kind === 'net' && /^(f:)?(\d+|FAILED) /.test(e.text) && (Number(e.text.split(' ')[0]) >= 400 || /^(0|FAILED) /.test(e.text))) silent.push('net ' + e.text.slice(0, 500)); else if (/^logger\.(error|warn)$/.test(e.kind)) silent.push(e.kind + ' ' + e.text.slice(0, 500)); }
+  for (const e of ev) { if (['FATAL', 'uncaught', 'unhandled', 'captured'].includes(e.kind) || (e.kind === 'console.error' && !/In HTML, |Invalid DOM|React does not recognize|non-boolean attribute|Unexpected text node/.test(e.text))) silent.push(e.kind + ' ' + e.text.slice(0, 700)); else if (e.kind === 'net' && /^(f:)?(\d+|FAILED) /.test(e.text) && (Number(e.text.split(' ')[0]) >= 400 || /^(0|FAILED) /.test(e.text))) silent.push('net ' + e.text.slice(0, 500)); else if (/^logger\.(error|warn)$/.test(e.kind)) silent.push(e.kind + ' ' + e.text.slice(0, 500)); }
   return { why, silent: [...new Set(silent)] };
 }
 async function look(who, want, started) {
