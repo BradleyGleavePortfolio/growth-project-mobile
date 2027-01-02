@@ -490,6 +490,19 @@ describe('outcome copy (integer minor units, no exclamation marks)', () => {
     expect(sheetButtonLabel(normalizePaymentQuote(QUOTE))).toBe('Save card and pay $150.00');
     expect(sheetButtonLabel(normalizePaymentQuote({ ...QUOTE, lines: [], totals: [] }))).toBe('Save card');
   });
+
+  it('MONEY-WALK: more than one unpaid month is never announced as one, and a closed plan is not full access', () => {
+    expect(updateCardIntro(PAST_DUE, '$150.00')).toBe(updateCardIntro(PAST_DUE));
+    for (const status of [PAST_DUE, LOCKED, { ...PAST_DUE, plan_closed: true }]) {
+      const said = updateCardIntro(status, '$450.00');
+      expect(said).not.toContain('$');
+      expect(said).toContain('the open balance is charged to it right away');
+    }
+    // Ten unpaid days closed this plan; another one of this client stays open, so the state is not "locked".
+    const closed = updateCardIntro({ ...PAST_DUE, plan_closed: true });
+    expect(closed).toContain('so your plan is paused');
+    expect(closed).not.toContain('You keep full access');
+  });
 });
 
 async function renderScreen(status: ClientDunningStatus, autostart = false) {
@@ -752,6 +765,23 @@ describe('S-DUNNING-R3 money truth on the device', () => {
       }),
     );
     expect(mockPost).toHaveBeenCalledWith('/v1/checkout/payment-method/confirm', CONFIRM_BODY);
+  });
+
+  it('MONEY-WALK: three unpaid months: the page says only what the card will pay', async () => {
+    const line = QUOTE.lines[0];
+    currentQuote = {
+      ...QUOTE,
+      lines: [line, { ...line, invoice_id: 'in_2', created: 2 }, { ...line, invoice_id: 'in_3', created: 3 }],
+      totals: [{ currency: 'usd', amount_cents: 45000 }],
+    };
+    mockSdk.presentPaymentSheet.mockImplementation(async () => ({ error: { code: 'Canceled', message: 'x' } }));
+    backend([]);
+    const { findByText, getByTestId, queryByText } = await renderScreen({ ...PAST_DUE, plan_closed: true });
+    await act(async () => {
+      await fireEvent.press(getByTestId('update-card-add'));
+    });
+    await findByText('Saving this card pays $450.00 now.');
+    expect(queryByText(/\$150\.00/)).toBeNull();
   });
 
   it('B-322-6: approval_required shows the fresh amount and re-confirms the same card with it', async () => {
