@@ -3,6 +3,7 @@
 // idempotency.ts and any uuid consumer) sees a crypto-grade RNG with no
 // Math.random fallback in any build mode.
 import 'react-native-get-random-values';
+import './src/everyPage/driver'; // throwaway: the walk through every page
 import { registerRootComponent } from 'expo';
 
 import App from './App';
