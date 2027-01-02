@@ -641,7 +641,8 @@ export default function ConnectProviderSheet({
     buildDisabled || !showCta || resumeTarget != null || connectedNotice ? 'Close' : 'Cancel';
 
   // The guide's first look on a low phone or with large letters: the two buttons stand side by side, so the words keep their room.
-  const beside = isGuided && showCta && error == null && !importing && height / fontScale < 600;
+  const low = isGuided && height / fontScale < 600;
+  const beside = low && showCta && error == null && !importing;
 
   return (
     <Modal
@@ -666,7 +667,7 @@ export default function ConnectProviderSheet({
           {config != null && (
             // Long words with large text scroll; the sheet never runs over the top edge.
             <ScrollView style={styles.scroll} bounces={false} keyboardShouldPersistTaps="handled">
-              {guided && !buildDisabled ? <GuidedWords store={config.displayName} who={guided.who} coachless={coachless} /> : (<>
+              {guided && !buildDisabled ? <GuidedWords store={config.displayName} who={guided.who} coachless={coachless} low={low} /> : (<>
               <View style={styles.header}>
                 <LetterTile name={config.displayName} />
                 <Text
@@ -797,7 +798,7 @@ export function onDeviceDisclosure(
 }
 
 /** WATCH-GUIDE-M: the guide's words before the phone asks: what is read, when, and who sees it. */
-function GuidedWords({ store, who, coachless }: { store: string; who: string; coachless: boolean }) {
+function GuidedWords({ store, who, coachless, low }: { store: string; who: string; coachless: boolean; low: boolean }) {
   const facts = [
     ['What', `All it can find in ${store}: activity, heart rate, workouts, sleep. Also weight or blood pressure, if an app puts it there.`],
     ['When', 'The last 30 days now. Then new numbers each time you open this app.'],
@@ -805,13 +806,13 @@ function GuidedWords({ store, who, coachless }: { store: string; who: string; co
   ] as const;
   return (
     <>
-      <Text style={styles.title} accessibilityRole="header">Let this app read your numbers</Text>
+      <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={low ? 1.1 : undefined}>Let this app read your numbers</Text>
       <Text style={styles.guided}>This app is TGP Fitness. Your phone asks you next.</Text>
       <View style={styles.facts}>
         {facts.map(([name, words]) => (
-          <View key={name} style={styles.fact} accessible accessibilityLabel={`${name}. ${words}`}>
-            <Text style={styles.factName}>{name}</Text>
-            <Text style={[styles.guided, styles.factWords]}>{words}</Text>
+          <View key={name} style={[styles.fact, low && styles.factLow]} accessible accessibilityLabel={`${name}. ${words}`}>
+            {low ? null : <Text style={styles.factName}>{name}</Text>}
+            <Text style={[styles.guided, styles.factWords]}>{low ? <><Text style={styles.factName}>{name}</Text>{` ${words}`}</> : words}</Text>
           </View>
         ))}
       </View>
@@ -826,6 +827,7 @@ const styles = StyleSheet.create({
   fact: { flexDirection: 'row', gap: spacing.md, paddingVertical: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderColor: lightTokens.border },
   factName: { ...typography.bodyMd, fontFamily: 'Inter_600SemiBold', fontSize: 15, lineHeight: 22, color: colors.ink, minWidth: 48 },
   factWords: { flex: 1 },
+  factLow: { paddingVertical: spacing.sm },
   beside: { flexDirection: 'row', gap: spacing.md },
   half: { flex: 1, marginTop: 0 },
   scrim: {
