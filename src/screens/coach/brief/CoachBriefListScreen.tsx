@@ -10,11 +10,13 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
+import MonogramBadge from '../../../components/community/coach/MonogramBadge';
 import { Headline, QuietRow, Screen, ScreenTopBar } from '../../../ui';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { typography } from '../../../theme/tokens';
 import type { CoachBriefActionItem } from '../../../api/coachBriefApi';
 import type { CoachTabParamList } from '../../../navigation/CoachNavigator';
+import { usePicturesOpen } from '../../../services/profilePictures';
 import { openTarget } from '../../../navigation/coachInbox';
 import { actionTarget, briefFirstName, briefSections, type BriefListKind } from './briefActions';
 
@@ -34,6 +36,7 @@ export default function CoachBriefListScreen({ route }: { route?: { params?: Coa
   const navigation = useNavigation<NavigationProp<CoachTabParamList>>();
   const { semanticColors: sc } = useTheme();
   const [shown, setShown] = useState<Record<string, number>>({});
+  const faces = usePicturesOpen();
   const kind = route?.params?.kind;
   const title = kind ? TITLE[kind] : undefined;
   const sections = briefSections((route?.params?.items ?? []).filter((item) => actionTarget(item) !== null));
@@ -67,6 +70,7 @@ export default function CoachBriefListScreen({ route }: { route?: { params?: Coa
                 return target ? (
                   <QuietRow
                     key={`${item.type}-${item.client_id ?? i}`}
+                    leading={faces && name ? <MonogramBadge personId={item.client_id} name={name} size={36} /> : undefined}
                     label={name ?? item.detail}
                     detail={name && !section.title ? item.detail : undefined}
                     onPress={() => openTarget(navigation, target)}

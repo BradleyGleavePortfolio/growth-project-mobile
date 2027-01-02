@@ -20,6 +20,11 @@ jest.mock('../spaceChatOutbox', () => ({
   spaceOutbox: { discard: jest.fn(), refusalShown: () => false },
   useSpaceOutbox: () => [],
 }));
+const mockMarks: Record<string, unknown>[] = [];
+jest.mock('../../coach/MonogramBadge', () => {
+  const Real = jest.requireActual('../../coach/MonogramBadge').default;
+  return { __esModule: true, default: (p: Record<string, unknown>) => { mockMarks.push({ name: p.name, personId: p.personId, avatarUrl: p.avatarUrl }); return Real(p); } };
+});
 jest.mock('../../../messaging/ReplyComposer', () => ({ ReplyComposer: () => null }));
 
 import SpaceChatComposer from '../SpaceChatComposer';
@@ -31,7 +36,7 @@ const ANSWER = {
   members: [
     { user_id: 'u-dana', display_name: 'Dana', role: 'coach' },
     { user_id: 'viewer', display_name: 'Me', role: 'student' },
-    { user_id: 'u-amy', display_name: 'Amy', role: 'student' },
+    { user_id: 'u-amy', display_name: 'Amy', role: 'student', avatar_url: 'https://pics.example.org/amy.jpg?s=1' },
   ],
   next_cursor: null,
 };
@@ -48,6 +53,9 @@ it('KT-2: the @ list reads only the members route of its space after "@", draws 
   expect(r.queryAllByTestId(/^space-mention-row-/).map((n) => n.props.testID)).toEqual(['space-mention-row-u-dana', 'space-mention-row-u-amy']);
   expect(r.queryByTestId('space-mention-row-viewer')).toBeNull();
   expect(r.queryByText('Blake')).toBeNull();
+  // A member's picture comes with the row; only the coach's may be asked for by id.
+  expect(mockMarks).toContainEqual({ name: 'Amy', personId: undefined, avatarUrl: 'https://pics.example.org/amy.jpg?s=1' });
+  expect(mockMarks).toContainEqual({ name: 'Dana', personId: 'u-dana', avatarUrl: undefined });
   expect(qc.getQueryCache().find({ queryKey: spaceMembersKey('space-1') })?.meta).toEqual({ persist: false });
   await r.unmount();
   qc.clear();

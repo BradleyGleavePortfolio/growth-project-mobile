@@ -6,6 +6,7 @@
  */
 import React from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import MonogramBadge from '../coach/MonogramBadge';
 import type { CommunityChallengeComment } from '../../../api/communityChallengesApi';
 import type { CurrentUser } from '../../../hooks/useCurrentUser';
 import { forestPop as fp, radius } from '../../../theme/tokens';
@@ -69,10 +70,12 @@ export default function ChallengeNotes({ head, notes, author, viewer, state, onE
     const testID = `community-challenge-comment-${item.id}`;
     return (
       <View role="listitem" style={s.note} testID={testID}>
-        <View style={[s.tile, { backgroundColor: tile.bg }, tile.edge ? { borderWidth: 1, borderColor: tile.edge } : null]}
-          accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={`${testID}-tile`}>
-          <Text style={[coach ? s.coachLetter : s.letter, { color: tile.fg }]} maxFontSizeMultiplier={1.3}>{name.trim().charAt(0).toUpperCase()}</Text>
-        </View>
+        <MonogramBadge personId={coach || mine ? item.author_user_id : undefined} avatarUrl={item.avatar_url} name={name} tile={s.tile}>
+          <View style={[s.tile, { backgroundColor: tile.bg }, tile.edge ? { borderWidth: 1, borderColor: tile.edge } : null]}
+            accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={`${testID}-tile`}>
+            <Text style={[coach ? s.coachLetter : s.letter, { color: tile.fg }]} maxFontSizeMultiplier={1.3}>{name.trim().charAt(0).toUpperCase()}</Text>
+          </View>
+        </MonogramBadge>
         <SafetyHold hold={mine || removed ? undefined : holds.hold(item.id)} style={s.said}>
           <View style={s.who}>
             <Text style={s.name}>{name}</Text>

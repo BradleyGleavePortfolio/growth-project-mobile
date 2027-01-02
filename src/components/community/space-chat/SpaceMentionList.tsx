@@ -10,6 +10,7 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { AccessibilityInfo, ActivityIndicator, FlatList, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import MonogramBadge from '../coach/MonogramBadge';
 import { colors, forestPop as fp, radius, spacing, voiceShades } from '../../../theme/tokens';
 import { matchIn, useSpaceMembers, type SpaceMember } from './spaceMembers';
 import { COACH_TILE, tileFor } from './SpaceChatRow';
@@ -102,9 +103,11 @@ function Row({ person, query, onPick }: { person: SpaceMember; query: string; on
       onPress={() => onPick(person)} accessibilityRole="button" accessibilityLabel={`Mention ${name}${coach ? ', Coach' : ''}`}
       style={s.row} testID={`space-mention-row-${person.user_id}`}
     >
-      <View style={[s.tile, { backgroundColor: tile.bg }, tile.edge ? { borderWidth: 1, borderColor: tile.edge } : null]}>
-        <Text style={[coach ? s.coachInitial : s.initial, { color: tile.fg }]}>{name.trim().charAt(0).toUpperCase()}</Text>
-      </View>
+      <MonogramBadge personId={coach ? person.user_id : undefined} avatarUrl={person.avatar_url} name={name} tile={s.tile}>
+        <View style={[s.tile, { backgroundColor: tile.bg }, tile.edge ? { borderWidth: 1, borderColor: tile.edge } : null]}>
+          <Text style={[coach ? s.coachInitial : s.initial, { color: tile.fg }]}>{name.trim().charAt(0).toUpperCase()}</Text>
+        </View>
+      </MonogramBadge>
       <Text style={s.name} numberOfLines={1}>
         {hit && hit.length ? (
           <>

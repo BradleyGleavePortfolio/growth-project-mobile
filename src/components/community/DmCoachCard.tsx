@@ -11,11 +11,13 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import MonogramBadge from './coach/MonogramBadge';
 import HapticPressable from '../HapticPressable';
 import { brand, forestPop as fp } from '../../theme/tokens';
 import { dmActivity } from './DmRow';
 
 export interface DmCoachCardProps {
+  coachId?: string | null;
   /** Her coach's name as the phone read it, or "Coach" until it has. */
   name: string;
   /** The name's first character for the tile; null draws the tile blank. */
@@ -27,7 +29,7 @@ export interface DmCoachCardProps {
   testID?: string;
 }
 
-export default function DmCoachCard({ name, letter, lastMessageAt, onPress, testID = 'dm-coach-card' }: DmCoachCardProps): React.ReactElement {
+export default function DmCoachCard({ coachId, name, letter, lastMessageAt, onPress, testID = 'dm-coach-card' }: DmCoachCardProps): React.ReactElement {
   const activity = lastMessageAt === undefined ? null : dmActivity(lastMessageAt);
   return (
     <HapticPressable
@@ -41,9 +43,13 @@ export default function DmCoachCard({ name, letter, lastMessageAt, onPress, test
     >
       {/* The name beside it is what is read; the letter grows with the phone's text size to 150% and no further (24 pt
           to 36 pt: the face's widest capital is then 33 pt and its line 43.6 pt, inside the tile's 46 pt). */}
-      <View style={styles.tile} testID={`${testID}-tile`} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      <View>
+        <MonogramBadge personId={coachId} name={name} tile={styles.tile}>
+          <View style={styles.tile} testID={`${testID}-tile`} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+            {letter ? <Text style={styles.letter} maxFontSizeMultiplier={1.5}>{letter}</Text> : null}
+          </View>
+        </MonogramBadge>
         {activity?.now ? <View style={styles.ring} testID={`${testID}-ring`} /> : null}
-        {letter ? <Text style={styles.letter} maxFontSizeMultiplier={1.5}>{letter}</Text> : null}
       </View>
       <View style={styles.words}>
         <Text style={styles.name}>{name}</Text>
@@ -63,8 +69,8 @@ const styles = StyleSheet.create({
   },
   // .ctile: 48 pt, radius 12, #2C4A36 with a 1 pt #3A5C46 line inside, Cormorant 600 24, #E0EBE4.
   tile: { width: 48, height: 48, borderRadius: 12, borderWidth: 1, borderColor: brand[500], backgroundColor: fp.forest, alignItems: 'center', justifyContent: 'center' },
-  // .ctile.ring: a 2 pt #A3C46A outline 2 pt off the tile (5 pt out from inside its 1 pt line, outer radius 16).
-  ring: { position: 'absolute', top: -5, right: -5, bottom: -5, left: -5, borderRadius: 16, borderWidth: 2, borderColor: fp.leaf },
+  // .ctile.ring: a 2 pt #A3C46A outline 2 pt off the mark, initials or picture (4 pt out, outer radius 16).
+  ring: { position: 'absolute', top: -4, right: -4, bottom: -4, left: -4, borderRadius: 16, borderWidth: 2, borderColor: fp.leaf },
   letter: { fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 24, color: fp.sage },
   words: { flex: 1, minWidth: 0 },
   // .cnm 600 17/1.25, wraps; .crel 14.5/1.3 #B8CCBF; .cmeta 13.5/1.3 #B8CCBF, "now" #FBF7F0 600.

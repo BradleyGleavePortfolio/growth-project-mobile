@@ -109,7 +109,7 @@ describe("the stat row and today's clients", () => {
     expect(await screen.findByText('Three need you; nine are steady.')).toBeTruthy();
     const card = await screen.findByTestId('coach-home-urgent');
     const monogram = within(card).getByLabelText('Jessica Miller');
-    expect([monogram.props.accessibilityRole, monogram.type]).toEqual(['image', 'View']); // a monogram, never a photo placeholder
+    expect([monogram.props.accessibilityRole, monogram.type]).toEqual([undefined, 'View']); // a monogram, never a photo placeholder; the name is read, never "image"
     expect(within(card).getByText('JM')).toBeTruthy();
     await fireEvent.press(within(card).getByTestId('coach-home-urgent-message'));
     expect(onOpenThread).toHaveBeenCalledWith('c-1', 'Jessica Miller');

@@ -7,11 +7,14 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import MonogramBadge from '../community/coach/MonogramBadge';
 import { ForestStatusBar } from '../StatusBarBand';
 import { useTheme } from '../../theme/ThemeProvider';
 import { layout, radius, type SemanticTokens } from '../../theme/tokens';
 
 export interface ChatBarProps {
+  /** Whose chat it is, for their picture. */
+  personId?: string;
   name: string;
   /** Two letters at most: the ring has room for no more. */
   letters: string;
@@ -30,7 +33,7 @@ export interface ChatBarProps {
 // One element for good: a bar that is drawn anew does not ask for the clock again.
 const CLOCK = <ForestStatusBar />;
 
-export default function ChatBar({ name, letters, line, onBack, onOpen, openLabel, sign, style, testID }: ChatBarProps): React.ReactElement {
+export default function ChatBar({ personId, name, letters, line, onBack, onOpen, openLabel, sign, style, testID }: ChatBarProps): React.ReactElement {
   const { semanticColors: sc } = useTheme();
   const s = useMemo(() => makeStyles(sc), [sc]);
   return (
@@ -40,10 +43,12 @@ export default function ChatBar({ name, letters, line, onBack, onOpen, openLabel
         <Ionicons name="chevron-back" size={24} color={sc.textOnAccent} />
       </TouchableOpacity>
       <TouchableOpacity onPress={onOpen} accessibilityRole="button" accessibilityLabel={openLabel} style={s.who}>
-        <View style={s.monogram}>
-          {/* The ring keeps its size, so its letters do: the name beside it is the text that grows. */}
-          <Text style={s.letters} numberOfLines={1} maxFontSizeMultiplier={1}>{letters}</Text>
-        </View>
+        <MonogramBadge personId={personId} name={name} tile={s.monogram}>
+          <View style={s.monogram}>
+            {/* The ring keeps its size, so its letters do: the name beside it is the text that grows. */}
+            <Text style={s.letters} numberOfLines={1} maxFontSizeMultiplier={1}>{letters}</Text>
+          </View>
+        </MonogramBadge>
         <View style={s.words}>
           <Text style={s.name} numberOfLines={1}>{name}</Text>
           <Text style={s.line}>{line}</Text>
