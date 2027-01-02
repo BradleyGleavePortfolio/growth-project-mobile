@@ -210,6 +210,12 @@ it('each phone is offered only what works with it, and no step is claimed that t
   expect([byId('garmin')?.steps, byId('amazfit')?.steps, byId('amazfit')?.sure]).toEqual(['look', 'look', false]);
 });
 
+it('a title that turns never leaves its last word alone on a line', async () => {
+  await open();
+  await title('Which watch do you wear?');
+  expect(screen.getByRole('header').props.children).toBe('Which watch do you\u00a0wear?');
+});
+
 // The drawing's small phone: 360 x 640 with letters at 130 percent, laid out by the phone's own engine.
 it('a small phone with large letters: the step, the numbers and where the nights stopped stand over the button, not under it', async () => {
   const window = Dimensions.get('window');

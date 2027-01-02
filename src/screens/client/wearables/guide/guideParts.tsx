@@ -32,7 +32,8 @@ export function GuidePage({ kicker, title, lead, foot, onBack, testID, children 
   return (
     <Screen testID={testID} keyboardAware={false} header={<ScreenTopBar onBack={onBack} testID={`${testID}-bar`} />} footer={foot}>
       {kicker ? <Text style={styles.kicker}>{kicker}</Text> : null}
-      <Headline level={low ? 'h2' : 'h1'}>{title}</Headline>
+      {/* The last two words stay together: no title ends with one word alone on its line. */}
+      <Headline level={low ? 'h2' : 'h1'}>{title.replace(/ (?=\S+$)/, '\u00a0')}</Headline>
       {lead ? <Words style={styles.lead}>{lead}</Words> : null}
       <View style={styles.body}>{children}</View>
     </Screen>
