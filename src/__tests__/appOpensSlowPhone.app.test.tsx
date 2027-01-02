@@ -256,6 +256,14 @@ it('a font that fails is not waited for until the limit, and the crash report he
   expect((captureError as jest.Mock).mock.calls.map(([err, where]) => [(err as Error).message, where])).toEqual([['this phone says no', { phase: 'fonts' }]]);
 });
 
+it('SPEED-13: the app starts under the opening mark, so its first reads do not wait for the mark to go', async () => {
+  const r = await render(<App />);
+  await wait(500);
+  expect([r.queryByText('TGP Fitness') !== null, mockDrawn]).toEqual([true, ['nothing kept']]);
+  await wait(1500);
+  expect([r.queryByText('TGP Fitness'), mockDrawn]).toEqual([null, ['nothing kept']]); // the same page, drawn once
+});
+
 it('a broken file: the crash report hears one fixed sentence, without a name, an id or anything that was in it', async () => {
   await leaveCache('user-B', BEA, () => undefined, pass);
   await spoilLeft('user-B', (file) => { file.clientState.queries.push(null); });
