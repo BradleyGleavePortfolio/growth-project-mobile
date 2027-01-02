@@ -26,13 +26,19 @@ const NAMES: [string, RegExp, string][] = [
   ['a Blob of raw bytes throws on a phone, and expo\'s fetch makes its blob() that way: File of expo-file-system', /\bnew Blob\(|\.blob\(\)|\bcreateObjectURL\b/, 'await res.blob()'],
   ['the signals of a phone have neither', /\.throwIfAborted\(|\bsignal\??\.reason\b/, 'signal.throwIfAborted()'],
   ['en-CA is month first with the locale data of some phones: bucketDateLocal', /['"]en-CA['"]/, "new Intl.DateTimeFormat('en-CA')"],
-  ['an iPhone cuts the name of a zone in formatToParts: zoneAbbrev, zoneWord', /timeZoneName:[^;]{0,120}\.formatToParts\(/, "f({ timeZoneName: 'short' }).formatToParts(d)"],
 ];
 
-/** The stores of src/storage/mmkv.ts answer undefined to getString on every phone. These files read again with getStringAsync. */
-const READ_AGAIN = [
-  'components/community/space-chat/SpaceChatComposer.tsx', 'lib/chatDrafts.ts', 'lib/userCache.ts', 'screens/client/MessagesScreen.tsx',
-  'services/support/crisp.service.ts', 'storage/mmkv.ts', 'store/blockedUsersStore.ts',
+/** Names that are right in these files only. Before a file is added here: read why, and see the page on an iPhone and on Android. */
+const ONLY_IN: [string, RegExp, string[]][] = [
+  // These read it again with getStringAsync.
+  ['a store of src/storage/mmkv.ts answers undefined to getString on every phone', /\b(prefs|cache|secure)Storage\.getString\(/, [
+    'components/community/space-chat/SpaceChatComposer.tsx', 'lib/chatDrafts.ts', 'lib/userCache.ts', 'screens/client/MessagesScreen.tsx',
+    'services/support/crisp.service.ts', 'store/blockedUsersStore.ts',
+  ]],
+  // These read numbers and AM or PM of a whole date or clock. An iPhone finds no weekday or month that stands alone, and cuts "GMT+1".
+  ['an iPhone names the parts of formatToParts another way', /\.formatToParts\(/, [
+    'calendar/calendarTime.ts', 'screens/coach/calendar/hoursWeek.ts', 'screens/coach/calendar/requestWords.ts',
+  ]],
 ];
 
 const files = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -52,7 +58,8 @@ it.each(NAMES)('%s', (_why, name, line) => {
   expect(app.filter((f) => name.test(f.text)).map((f) => f.name)).toEqual([]);
 });
 
-it('a store is read with getStringAsync', () => {
-  const asks = app.filter((f) => /\b(prefs|cache|secure)Storage\.getString\(/.test(f.text) || f.name === 'storage/mmkv.ts').map((f) => f.name);
-  expect(asks.filter((name) => !READ_AGAIN.includes(name))).toEqual([]);
+it.each(ONLY_IN)('%s', (_why, name, known) => {
+  const found = app.filter((f) => name.test(f.text)).map((f) => f.name);
+  expect(found.length).toBeGreaterThan(0);
+  expect(found.filter((file) => !known.includes(file))).toEqual([]);
 });
