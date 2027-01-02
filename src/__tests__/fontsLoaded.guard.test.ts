@@ -94,9 +94,7 @@ describe('no text asks for an app face in a style that Android has no file for',
 
   it('slanted (beyond the listed ones)', () => {
     expect(asks(/fontStyle: *['"](italic|oblique)|fontStyle=["']italic/)).toEqual([
-      'src/components/log/FoodDayView.tsx', // until its own slanted face has come
       'src/components/messaging/RomanDraftMark.tsx', // drawn slanted on purpose: Inter would need a slanted face
-      'src/components/roman/RomanHeldCard.tsx', // until its own slanted face has come
       'src/screens/client/habits/ring/HabitsRing.tsx', // drawn slanted on purpose, as RomanDraftMark
       'src/screens/coach/CoachHomeScreen.tsx', // names no app face: the phone's own letters on an iPhone too
     ]);
