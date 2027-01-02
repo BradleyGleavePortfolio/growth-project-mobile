@@ -3,11 +3,13 @@
  * the phone's own memory of the last open is real (prefsStorage).
  */
 import React from 'react';
-import { AppState, type AppStateStatus } from 'react-native';
+import { AppState, Dimensions, type AppStateStatus } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { addDays, getTodayString } from '../../../utils/date';
 import { prefsStorage } from '../../../storage/mmkv';
 import { drawn } from '../../../testSupport/answers';
+import { onPhone, type Part } from '../../../testSupport/phoneScreen';
 
 const mockNavigate = jest.fn();
 const mockHistory = jest.fn();
@@ -241,5 +243,31 @@ describe('the first day back after a week away', () => {
     await home();
     expect(await screen.findByText('Since Friday, October 16')).toBeTruthy();
     expect(screen.getByText(LINE)).toBeTruthy();
+  });
+});
+
+describe('on the phone itself', () => {
+  const real = Dimensions.get('window');
+  afterEach(() => Dimensions.set({ window: real, screen: real }));
+  it.each([
+    ['360 by 640', [360, 640, 24, 0], [1, 1.15, 1.3]],
+    ['360 by 640, three buttons of Android', [360, 640, 24, 48], [1, 1.15, 1.3]],
+    ['360 by 780, three buttons of Android', [360, 780, 24, 48], [1, 1.3, 1.5]],
+    ['375 by 667', [375, 667, 20, 0], [1, 1.3, 1.5]],
+    ['390 by 844', [390, 844, 47, 34], [1, 1.5, 2]],
+  ] as const)('%s: the button stands whole over the tab bar', async (_phone, [width, height, top, bottom], sizes) => {
+    await lastOpen(8);
+    for (const fontScale of sizes) {
+      const phone = { width, height, scale: 2, fontScale };
+      Dimensions.set({ window: phone, screen: phone });
+      const page = await render(<SafeAreaInsetsContext.Provider value={{ top, bottom, left: 0, right: 0 }}><HomeScreen /></SafeAreaInsetsContext.Provider>);
+      await screen.findByText(LINE);
+      await screen.findByTestId('home-continue-cta');
+      const all = onPhone([page.toJSON() as unknown as Part].flat(), { width, height, fontScale, insets: { top, bottom, left: 0, right: 0 } });
+      const [line, start] = ['since-monday', 'home-continue-cta'].map((id) => all.find((p) => p.part.props.testID === id)!);
+      // 64: the tab bar.
+      expect([fontScale, line.y + line.height <= start.y, start.y + start.height <= height - bottom - 64]).toEqual([fontScale, true, true]);
+      await page.unmount();
+    }
   });
 });

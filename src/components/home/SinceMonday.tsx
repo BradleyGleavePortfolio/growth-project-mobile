@@ -69,7 +69,8 @@ export function SinceMonday({ since }: { since: string }) {
   return (
     <View style={styles.head} testID="since-monday">
       {day ? <QuietOverline>{`Since ${homeDateLine(day)}`}</QuietOverline> : null}
-      <Text accessibilityRole="header" style={[typography.h2, { color: sc.textPrimary }]}>{'Nothing to make up.\nJust the next step.'}</Text>
+      {/* 36 pt at the most: with the phone's largest letters the button under it stays on the first page. */}
+      <Text accessibilityRole="header" maxFontSizeMultiplier={1.5} style={[typography.h2, { color: sc.textPrimary }]}>{'Nothing to make up.\nJust the next step.'}</Text>
     </View>
   );
 }
