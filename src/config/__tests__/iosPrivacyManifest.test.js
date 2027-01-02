@@ -5,7 +5,8 @@
  * Required-reason APIs: a pod whose podspec bundles its own PrivacyInfo.xcprivacy
  * declares itself (the SDK 56 Podfile aggregates those into the app manifest).
  * That holds for a pod built from source. A package with a prebuilds/ folder is
- * taken as a finished framework, and then only the framework's own file counts.
+ * taken as a finished framework, and then only the framework's own file counts, and
+ * that of each framework of another maker it brings (prebuilds/spm-deps).
  * Every other installed pod that calls one of these APIs must be declared here,
  * so a new dependency with an undeclared call fails this test.
  */
@@ -103,14 +104,33 @@ function finishedFrameworks(dir) {
 const holdsItsPrivacyFile = (archive) =>
   /\/ios-arm64\/.*\/PrivacyInfo\.xcprivacy$/m.test(execFileSync('tar', ['-tzf', archive], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
 
+/** package.json has these built from source; the pod's name counts and the package's (precompiled_modules.rb, build_from_source?). */
+const FROM_SOURCE = (require('../../../package.json').expo?.autolinking?.ios?.buildFromSource ?? []).map((p) => new RegExp(`^${p}$`));
+const isFromSource = ({ name, podspecs }) =>
+  [name, ...podspecs.map((p) => path.basename(p, '.podspec'))].some((n) => FROM_SOURCE.some((re) => re.test(n)));
+
+/** The finished frameworks of other makers that come with a package, without a privacy file in their part for the phone. */
+function broughtWithoutFile({ dir }) {
+  const deps = path.join(dir, 'prebuilds/spm-deps');
+  const parts = fs.existsSync(deps) ? fs.readdirSync(deps) : [];
+  return parts.filter((n) => !fs.readdirSync(path.join(deps, n, 'release', `${n}.xcframework`, 'ios-arm64'), { recursive: true })
+    .some((f) => path.basename(String(f)) === 'PrivacyInfo.xcprivacy'));
+}
+
 /** Do the pod's own reasons reach the app? */
-function declaresItself({ dir, podspecs }) {
-  const finished = finishedFrameworks(dir);
-  if (finished.length) return finished.every(holdsItsPrivacyFile);
+function declaresItself(pod) {
+  const { dir, podspecs } = pod;
+  const finished = isFromSource(pod) ? [] : finishedFrameworks(dir);
+  if (finished.length) return finished.every(holdsItsPrivacyFile) && !broughtWithoutFile(pod).length;
   return podspecs.some((p) => fs.readFileSync(p, 'utf8').includes('PrivacyInfo.xcprivacy'));
 }
 
 describe('M4a: iOS privacy manifest', () => {
+  test('a finished package brings no framework of another maker without its privacy file, or it is built from source', () => {
+    const without = installedPods().filter((pod) => !isFromSource(pod)).flatMap((pod) => broughtWithoutFile(pod).map((n) => `${pod.name}: ${n}`));
+    expect(without).toEqual([]);
+  });
+
   test('required-reason APIs of pods without their own manifest are declared, and nothing else', () => {
     const found = {};
     for (const pod of installedPods()) {

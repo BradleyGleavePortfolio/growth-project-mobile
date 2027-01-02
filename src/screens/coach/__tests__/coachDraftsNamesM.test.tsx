@@ -4,7 +4,7 @@
  * buttons, as the check-in card already does. A roster that was not read yet is read here. Until it answers, and for a
  * client it does not hold, the card says "Client"; a client with no saved name is "Client (their email)" (DECISION
  * 7947519213). No id, whole or cut, is drawn or spoken. VoiceOver: a View with `accessible` is one element on an
- * iPhone and hides what is inside it, so no parent of Approve and Reject carries it.
+ * iPhone and hides what is inside it, so no parent of Approve and Decline carries it.
  * The real PendingAiDraftsScreen and the real coachStore; services/api and the drafts queue mocked at their edge.
  */
 import React from 'react';
@@ -101,9 +101,9 @@ const draw = async () => render(page());
 /** The card, its two buttons and its spoken header say `who`. */
 async function names(view: Awaited<ReturnType<typeof draw>>, id: string, title: string, who: string) {
   await waitFor(() => expect(view.getByTestId(`ai-draft-approve-${id}`).props.accessibilityLabel).toBe(`Approve ${title} for ${who}`));
-  expect(view.getByTestId(`ai-draft-reject-${id}`).props.accessibilityLabel).toBe(`Reject ${title} for ${who}`);
+  expect(view.getByTestId(`ai-draft-reject-${id}`).props.accessibilityLabel).toBe(`Decline ${title} for ${who}`);
   expect(view.getAllByLabelText(`${title} for ${who}`).length).toBeGreaterThan(0);
-  expect(view.getAllByText(`For ${who}`).length).toBeGreaterThan(0);
+  expect(view.getAllByText(who).length).toBeGreaterThan(0);
 }
 
 beforeEach(() => {
@@ -148,7 +148,7 @@ describe('COACH-DRAFTS-NAMES-M: the draft cards name the client', () => {
     await act(async () => { answer({ data: [row(A, 'Jordan Reyes'), row(B, 'Sam Okafor')] }); });
     await names(view, 'w', 'Workout suggestion', 'Jordan Reyes');
     expect(within(view.getByTestId('checkin-draft-card-c')).getByText('Sam Okafor')).toBeTruthy();
-    expect(view.queryByText('For Client')).toBeNull();
+    expect(view.queryByText('Client')).toBeNull();
     noIdIn(view.root);
   });
 
@@ -217,7 +217,7 @@ describe('COACH-DRAFTS-NAMES-M: the draft cards name the client', () => {
     noIdIn(view.root);
   });
 
-  it('N9: VoiceOver: the header is one spoken element; Approve, Reject and the preview sit under no accessible parent', async () => {
+  it('N9: VoiceOver: the header is one spoken element; Approve, Decline and the preview sit under no accessible parent', async () => {
     useCoachStore.setState({ clients: [held(A, 'Jordan', 'Reyes')] });
     mockListPending.mockResolvedValue({ drafts: [draft('w', A)] });
     const view = await draw();
@@ -233,7 +233,7 @@ describe('COACH-DRAFTS-NAMES-M: the draft cards name the client', () => {
     expect(parents(view.getByText(/Leg day is ready/))).toEqual([]);
     const header = view.getByLabelText('Workout suggestion for Jordan Reyes');
     expect(header.props.accessible).toBe(true);
-    for (const words of ['Workout suggestion', 'For Jordan Reyes', 'AI draft']) expect(within(header).getByText(words)).toBeTruthy();
+    for (const words of ['Workout suggestion', 'Jordan Reyes']) expect(within(header).getByText(words)).toBeTruthy();
     expect(within(header).queryByText('Approve')).toBeNull();
   });
 

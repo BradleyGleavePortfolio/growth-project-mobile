@@ -164,6 +164,25 @@ describe('CoachCodesScreen', () => {
     expect(await findByText('GP-NEW567')).toBeTruthy();
   });
 
+  it('each box of a new code keeps its name when it is filled, for the eye and for a screen reader', async () => {
+    api.create.mockResolvedValue({ code: code({ id: 'row-2', code: 'GP-NEW567' }), replayed: false });
+    const view = await renderEntry();
+    await fireEvent.press(view.getByTestId('coach-code-create-open'));
+    const boxes = [
+      ['coach-code-create-label', 'Name (optional)', 'Front desk'],
+      ['coach-code-create-max', 'Signup limit (optional)', '50'],
+      ['coach-code-create-days', 'Stops working after this many days (optional)', '30'],
+    ] as const;
+    expect(boxes.map(([id]) => view.getByTestId(id).props.placeholder)).toEqual(['e.g. Front desk', undefined, undefined]);
+    for (const [, name, typed] of boxes) await fireEvent.changeText(view.getByLabelText(name), typed);
+    for (const [id, name, typed] of boxes) {
+      expect(view.getByText(name)).toBeTruthy();
+      expect(view.getByTestId(id).props.value).toBe(typed);
+    }
+    await act(async () => fireEvent.press(view.getByTestId('coach-code-create-submit')));
+    expect(api.create.mock.calls[0][0]).toEqual({ label: 'Front desk', max_uses: 50, expires_at: expect.any(String) });
+  });
+
   it('rotating the coach link sends the code on screen and the chosen grace period', async () => {
     const next = { ...LINK, code: 'GP-LINK99', join_url: 'https://app.trygrowthproject.com/join/GP-LINK99' };
     const prev = code({ id: 'arch-1', code: 'GP-LINK22', label: 'Previous coach link', status: 'retiring', expires_at: '2026-10-06T20:00:00Z' });
