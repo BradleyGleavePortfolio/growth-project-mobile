@@ -68,7 +68,7 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
   who: { flex: 1, minWidth: 0, minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', gap: 12 },
   monogram: {
     width: 40, height: 40, borderRadius: radius.chip, borderWidth: 1, borderColor: sc.surface.forestBandLine,
-    backgroundColor: sc.surface.forestBand, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: sc.surface.well, alignItems: 'center', justifyContent: 'center',
   },
   letters: { fontFamily: 'CormorantGaramond_400Regular', fontSize: 20, lineHeight: 25, color: sc.textOnAccent },
   words: { flex: 1, minWidth: 0 },

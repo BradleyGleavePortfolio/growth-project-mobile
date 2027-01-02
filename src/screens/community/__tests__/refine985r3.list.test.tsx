@@ -136,7 +136,7 @@ describe('L1: the coach first, then Conversations', () => {
     expect(rowIds(view)).toEqual([MEMBER_A, FORMER, MEMBER_B].map((o) => `dm-row-${idOf(o)}`));
     expect(css(card(view))).toMatchObject({ backgroundColor: fp.deep, borderRadius: 16, marginTop: 12, marginHorizontal: 16, marginBottom: 4, paddingVertical: 12, paddingHorizontal: 14, gap: 14 });
     const tile = within(card(view)).getByTestId('dm-coach-card-tile', HIDDEN);
-    expect(css(tile)).toMatchObject({ width: 48, height: 48, borderRadius: 12, backgroundColor: fp.forest, borderWidth: 1, borderColor: brand[500] });
+    expect(css(tile)).toMatchObject({ width: 48, height: 48, borderRadius: 12, backgroundColor: fp.well, borderWidth: 1, borderColor: brand[500] });
     expect(css(within(tile).getByText('S', HIDDEN))).toMatchObject({ fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 24, color: fp.sage });
     expect(css(within(card(view)).getByText('Sam Carter'))).toMatchObject({ fontFamily: 'Inter_600SemiBold', fontSize: 17, lineHeight: 21.25, color: fp.onDeep });
     expect(css(within(card(view)).getByText('Your coach'))).toMatchObject({ fontSize: 14.5, color: fp.onDeepMuted });

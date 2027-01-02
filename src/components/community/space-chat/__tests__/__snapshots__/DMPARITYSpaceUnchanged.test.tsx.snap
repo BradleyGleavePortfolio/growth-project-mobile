@@ -137,7 +137,7 @@ exports[`DM-PARITY space unchanged: the rows as main draws them the coach text r
       <Text
         style={
           {
-            "backgroundColor": "#1C3023",
+            "backgroundColor": "#2C4A36",
             "borderRadius": 999,
             "color": "#D4B96B",
             "fontFamily": "Inter_600SemiBold",

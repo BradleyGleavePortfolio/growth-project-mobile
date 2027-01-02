@@ -220,7 +220,7 @@ describe('LEADERBOARD-M: private', () => {
     for (const name of NAMES) expect(words()).not.toContain(name.split(' ')[0]);
     expect(screen.queryAllByLabelText(/^Rank/)).toEqual([]);
     expect(screen.queryByTestId('leaderboard-self-hero')).toBeNull();
-    expect(styles().filter((s) => s.backgroundColor === fp.forest)).toHaveLength(1);
+    expect(styles().filter((s) => s.backgroundColor === fp.forest && s.borderRadius != null)).toHaveLength(1);
   });
 
   it('says why, what others would see and that weight and money are never ranked, and keeps the own score to itself', async () => {

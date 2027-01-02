@@ -9,7 +9,7 @@ export const Colors = {
   primary:       '#2C4A36',  // forest (was #2D6A4F)
   primaryLight:  '#4D7059',  // forest light tint (was #52B788)
   primaryPale:   '#D6E4DA',  // forest pale (was #D8F3DC)
-  primaryDark:   '#1C3023',  // forest dark (was #1B4332)
+  primaryDark:   '#2C4A36',  // one green: the forest of every top (was brand 800)
   accent:        '#3A5C46',  // forest mid (was #40916C)
 
   // Backgrounds → bone/cream

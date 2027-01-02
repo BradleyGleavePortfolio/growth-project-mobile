@@ -232,8 +232,8 @@ describe('A1: the Home and Activity switch in the masthead (k01)', () => {
     expect(activity.props.accessibilityState).toEqual({ selected: false });
     expect(within(home).getByText('Home')).toBeTruthy();
     expect(within(activity).getByText('Activity')).toBeTruthy();
-    // The track is the forest band and the selected pill is leaf; the selected word is ink, the other light.
-    expect(flat(list).backgroundColor).toBe(fp.forest);
+    // The track is the dark well and the selected pill is leaf; the selected word is ink, the other light.
+    expect(flat(list).backgroundColor).toBe(fp.well);
     expect(flat(view.getByTestId('coach-home-switch-pill')).backgroundColor).toBe(fp.leaf);
     expect(flat(within(home).getByText('Home')).color).toBe(fp.ink);
     expect(flat(within(activity).getByText('Activity')).color).toBe(fp.onDeepMuted);
@@ -554,7 +554,7 @@ describe('A7: loading is the still skeleton (s01)', () => {
     const view = await mount();
     await waitFor(() => view.getByTestId('coach-home-loading'));
     const track = view.getByTestId('coach-home-switch-loading');
-    expect(flat(track)).toEqual(expect.objectContaining({ backgroundColor: fp.forest }));
+    expect(flat(track)).toEqual(expect.objectContaining({ backgroundColor: fp.well }));
     expect(view.queryByTestId('coach-home-switch')).toBeNull();
   });
 

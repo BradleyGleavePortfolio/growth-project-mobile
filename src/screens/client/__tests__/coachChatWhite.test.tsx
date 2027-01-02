@@ -213,7 +213,7 @@ describe('green on top', () => {
     expect(flat(bar.getByText('Sam Carter'))).toMatchObject({ fontFamily: 'Inter_600SemiBold', fontSize: 17, color: fp.onDeep });
     expect(flat(bar.getByText('Your coach'))).toMatchObject({ fontFamily: 'Inter_400Regular', fontSize: 13, color: fp.onDeepMuted });
     expect(flat(bar.getByText('S'))).toMatchObject({ fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 21, color: fp.gold });
-    expect(flat(bar.getByText('S').parent as never)).toMatchObject({ width: 36, height: 36, borderRadius: 10, backgroundColor: fp.forest });
+    expect(flat(bar.getByText('S').parent as never)).toMatchObject({ width: 36, height: 36, borderRadius: 10, backgroundColor: fp.well });
     expect(inkOf(bar.getByTestId('thread-mute-button'), 'notifications-outline')).toBe(fp.onDeep);
   });
 

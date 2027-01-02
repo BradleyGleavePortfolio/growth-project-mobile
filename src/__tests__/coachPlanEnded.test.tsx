@@ -509,7 +509,7 @@ describe('plan ended: RENEWAL3 Style A values, one class (FX5-859, LO B2/B3, LS 
   it('draws P1, P1-0, K1/K2 and K3 in Style A tones and sizes, and leaves the wins and reach-outs sheet as main has it', async () => {
     // P1 (r2b.py `.wbrow`, `.stk`; r3.py:69-71): the tile ground, 10 top and bottom, on-deep title, 30 discs with a 2 ring outside
     const v = await renderHome();
-    expect(pick(v.getByTestId('home-plan-ended'), ['backgroundColor', 'paddingVertical'])).toEqual(['#26402F', 10]);
+    expect(pick(v.getByTestId('home-plan-ended'), ['backgroundColor', 'paddingVertical'])).toEqual(['#1C3023', 10]);
     expect(st(v.getByText('Plan ended last 7 days, 5')).color).toBe('#F4F7F2');
     const discs = ['MO', 'DP', 'SO'].map((t) => v.getByText(t, { includeHiddenElements: true }).parent as unknown as { props: { style?: unknown } });
     expect(pick(discs[0], ['width', 'borderWidth', 'borderColor', 'margin', 'backgroundColor'])).toEqual([34, 2, '#26402F', -2, forestPop.leaf]); // 34 - 2 x 2 = a 30 disc

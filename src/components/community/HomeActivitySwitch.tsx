@@ -74,7 +74,7 @@ export default function HomeActivitySwitch({ value, onChange, count, idPrefix, c
 }
 
 const s = StyleSheet.create({
-  track: { flexDirection: 'row', padding: 4, borderRadius: 12, backgroundColor: fp.forest },
+  track: { flexDirection: 'row', padding: 4, borderRadius: 12, backgroundColor: fp.well },
   pill: { position: 'absolute', top: 4, bottom: 4, left: 4, borderRadius: 9, backgroundColor: fp.leaf },
   // Tight sides so "Activity" and "99+" fit whole in half of a 320 pt track at 130% text.
   seg: { minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },

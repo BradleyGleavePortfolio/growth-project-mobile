@@ -143,7 +143,7 @@ it("banner (RENEWAL3 B1-B2) has its own sizes and the pop-up keeps its own; the 
   const [bannerOwn, popupOwn] = s.getAllByTestId('renewal-own-coach').map(st);
   const [bannerHouse, popupHouse] = s.getAllByTestId('renewal-house-coach').map(st);
   expect(bannerOwn).toMatchObject({ minHeight: 48, paddingVertical: 10, paddingHorizontal: 14, marginTop: 14 });
-  expect(bannerHouse).toMatchObject({ minHeight: 48, marginTop: 8, backgroundColor: '#26402F', borderWidth: 1.5, borderColor: '#4A6553' });
+  expect(bannerHouse).toMatchObject({ minHeight: 48, marginTop: 8, backgroundColor: '#1C3023', borderWidth: 1.5, borderColor: '#7FA38A' });
   // the pop-up's own sizes (m#860, r2b.py .modal: choices 12 + 10 = 22 below, 10 apart, 1.5 quiet edge)
   expect(popupOwn).toMatchObject({ minHeight: 52, paddingVertical: 12, paddingHorizontal: 16, marginTop: 10 });
   expect(popupHouse).toMatchObject({ minHeight: 52, marginTop: 10, borderWidth: 1.5 });
@@ -203,7 +203,7 @@ it('m#860 FIX R2 (Sol B1): a house join still confirming at Continue settles on 
 it('m#860 FIX R2 (Sol B2) + R3 (Sol B1): quiet fill on the second choice; each ring painted outside the disc and taking no room', async () => {
   const s = await open(ended(0));
   for (const b of s.getAllByTestId('renewal-house-coach')) {
-    expect(StyleSheet.flatten(b.props.style)).toMatchObject({ backgroundColor: '#26402F', borderWidth: 1.5, borderColor: '#4A6553' });
+    expect(StyleSheet.flatten(b.props.style)).toMatchObject({ backgroundColor: '#1C3023', borderWidth: 1.5, borderColor: '#7FA38A' });
   }
   // painted: 72 (r2b.py .cm 64 + 2 gap + 2 ring) and 47 (r3.py .cms 40 + 2 + 1.5); laid out: the disc only, 64 and 40
   const rings = s.getAllByTestId('coach-monogram', { includeHiddenElements: true }).map((m) => StyleSheet.flatten(m.props.style));

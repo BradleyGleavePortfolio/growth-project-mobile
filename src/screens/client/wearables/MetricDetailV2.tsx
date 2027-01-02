@@ -131,7 +131,7 @@ export default function MetricDetailV2({ metric, bucket, title, goal, unit }: Pr
     void HapticService.selection();
     setRange(r);
   };
-  const shape = (height: number) => <View style={[styles.shape, { height, backgroundColor: sc.surface.forestBand }]} />;
+  const shape = (height: number) => <View style={[styles.shape, { height, backgroundColor: sc.surface.well }]} />;
 
   return (
     <Screen edges={[]} scroll={false} contentStyle={styles.column} testID="metric-detail-v2">

@@ -101,19 +101,19 @@ Reproduced from the header of `tokens.ts`. Required ratios: 4.5:1 body, 3:1 larg
 3. Solid colours only: no gradients, glow, shimmer or shadow on charts.
 4. One forest primary button per screen. Leaf is never a button colour.
 
-The `ui/charts` parts draw on light ground by default, with `onDark` on `surface.masthead`, and with `onBand` on `surface.forestBand`: the ring's done segments only, in leaf (4.98). plannedOnDark (2.89) and missedOnDark as text (4.19) fail on the band, so the ring's types refuse them there.
+The `ui/charts` parts draw on light ground by default, with `onDark` on `surface.masthead`, and with `onBand` on `surface.forestBand`: the ring's done segments only, in leaf (4.98). One green: the top and the band are the same brand.600; a small shape on a top is `surface.well` (brand.800), never `surface.forestBand`, which would vanish there.
 
 WCAG 2.x pairs, locked by `__tests__/contrastStyleC.test.ts` in both schemes (text 4.5:1, marks 3:1). `ink` is `colors.ink` in both schemes. The charcoal rows and deep on the page are light only: dark uses `textMuted` for that text, and deep on the dark page (1.34) waits for the owner's dark review.
 
 | Use | Pair | Light | Dark | Needs |
 | --- | --- | --- | --- | --- |
-| Masthead secondary text | `textOnMastheadMuted` on `surface.masthead` | 8.30 | 8.30 | text 4.5 |
-| Masthead primary text | `textOnAccent` on `surface.masthead` | 13.14 | 13.14 | text 4.5 |
-| Seen by Sam, done arcs and discs, today ring | `data.leaf` on `surface.masthead` | 7.12 | 7.12 | text 4.5 |
-| Missed ring and number | `data.missedOnDark` on `surface.masthead` | 6.00 | 6.00 | text 4.5 |
-| Best ever label and star | `data.peak` on `surface.masthead` | 7.32 | 7.32 | text 4.5 |
-| Planned arcs and rings | `data.plannedOnDark` on `surface.masthead` | 4.13 | 4.13 | mark 3 |
-| Error card edge | `colors.warningBg` on `surface.masthead` | 12.58 | 12.58 | mark 3 |
+| Masthead secondary text | `textOnMastheadMuted` on `surface.masthead` | 5.81 | 5.81 | text 4.5 |
+| Masthead primary text | `textOnAccent` on `surface.masthead` | 9.19 | 9.19 | text 4.5 |
+| Seen by Sam, done arcs and discs, today ring | `data.leaf` on `surface.masthead` | 4.98 | 4.98 | text 4.5 |
+| Missed ring and number | `data.missedOnDark` on `surface.masthead` | 4.95 | 4.95 | text 4.5 |
+| Best ever label and star | `data.peak` on `surface.masthead` | 5.12 | 5.12 | text 4.5 |
+| Planned arcs and rings | `data.plannedOnDark` on `surface.masthead` | 3.51 | 3.51 | mark 3 |
+| Error card edge | `colors.warningBg` on `surface.masthead` | 8.80 | 8.80 | mark 3 |
 | Error card title | `colors.ink` on `colors.warningBg` | 15.62 | 15.62 | text 4.5 |
 | Error card body | `colors.charcoal` on `colors.warningBg` | 9.77 | 9.77 | text 4.5 |
 | Error card border | `colors.warningInk` on `colors.warningBg` | 4.51 | 4.51 | mark 3 |
@@ -123,7 +123,7 @@ WCAG 2.x pairs, locked by `__tests__/contrastStyleC.test.ts` in both schemes (te
 | Up-next card of the Food day, words (`colors.nextCard`: this card alone, never a page) | `colors.charcoal` on `colors.nextCard` | 9.52 | light only | text 4.5 |
 | Up-next card, before a workout | `textMuted` on `colors.nextCard` | 4.92 | light only | text 4.5 |
 | Up-next card, links | `accentText` on `colors.nextCard` | 8.57 | light only | text 4.5 |
-| Effort 3-4 fill on the masthead | `data.fern` on `surface.masthead` | 5.00 | 5.00 | mark 3 |
+| Effort 3-4 fill on the masthead | `data.fern` on `surface.masthead` | 3.50 | 3.50 | mark 3 |
 | Rest band text | `textOnAccent` on `surface.forestBand` | 9.19 | 9.19 | text 4.5 |
 | Rest band secondary text | `textOnMastheadMuted` on `surface.forestBand` | 5.81 | 5.81 | text 4.5 |
 | Rest ring, done chip check | `data.leaf` on `surface.forestBand` | 4.98 | 4.98 | mark 3 |
@@ -158,7 +158,7 @@ Decorative, no ratio needed: `surface.sageLine`, `data.trackLight`, and the gold
 
 ## Forest Pop community colours (C6CHAT-S-V2)
 
-`forestPop` names the community roles from C6CHAT-S-V2 section 6. Each one is an existing token, so the palette gains no colour: `deep` brand.800, `forest` colors.forest, `leaf` data.leaf, `moss` data.moss, `gold` gold.300, `goldInk` gold.800, `sage` semantic.success.bg, `sageLine` surface.sageLine, `surface` bgSurface, `ink` colors.ink, `n700` neutral.700, `brand400` brand.400, `onDeep` textOnAccent, `onDeepMuted` brand.100, `error` colors.error. Light ground only; the app launches light.
+`forestPop` names the community roles from C6CHAT-S-V2 section 6. Each one is an existing token, so the palette gains no colour: `deep` brand.600 (the top of a page), `well` brand.800 (a small shape on it), `forest` colors.forest, `leaf` data.leaf, `moss` data.moss, `gold` gold.300, `goldInk` gold.800, `sage` semantic.success.bg, `sageLine` surface.sageLine, `surface` bgSurface, `ink` colors.ink, `n700` neutral.700, `brand400` brand.400, `onDeep` textOnAccent, `onDeepMuted` brand.100, `error` colors.error. Light ground only; the app launches light.
 
 One colour, one meaning: leaf is new, unread or active (on deep, or a fill with a moss edge); forest is the one filled action and the segment track; gold is the coach, on deep only, with goldInk on light; sage tints cards and chips; sageLine is the hairline. Leaf (1.94) and gold (1.89) are never text on the light page. Shadows only on lifted rows and sheets; no gradients. Pairs, locked by `__tests__/forestPop.test.ts` (text 4.5:1):
 
@@ -167,7 +167,7 @@ One colour, one meaning: leaf is new, unread or active (on deep, or a fill with 
 | ink / n700 / brand400 on surface | 17.15 / 6.81 / 5.47 |
 | forest / moss / goldInk / error on surface | 9.65 / 4.94 / 7.49 / 6.36 |
 | ink / n700 / forest on sage | 14.25 / 5.66 / 8.03 |
-| onDeep / onDeepMuted / leaf / gold on deep | 13.14 / 8.30 / 7.12 / 7.32 |
+| onDeep / onDeepMuted / leaf / gold on deep | 9.19 / 5.81 / 4.98 / 5.12 |
 | onDeep / onDeepMuted / leaf on forest | 9.19 / 5.81 / 4.98 |
 | ink on leaf / ink on gold | 8.85 / 9.09 |
 

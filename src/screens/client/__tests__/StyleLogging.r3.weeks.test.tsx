@@ -538,7 +538,7 @@ describe.each(DEVICES)('the drawn numbers at $name', (device) => {
     const st = flat(row);
     expect(st.minHeight).toBe(layout.rowMinHeight);
     expect(st.borderTopWidth).toBe(1);
-    expect(st.borderTopColor).toBe(sc.surface.forestBand);
+    expect(st.borderTopColor).toBe(sc.surface.well);
     const hidden = { includeHiddenElements: true };
     const mark = flat(view.getByTestId('week-mark-planned', hidden));
     expect([mark.width, mark.height, mark.borderColor]).toEqual([22, 22, sc.data.plannedOnDark]);

@@ -150,7 +150,7 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
   peakMuted: { ...typography.body, color: sc.textOnMastheadMuted, textAlign: 'center', fontVariant: ['tabular-nums'] },
   peakInk: { ...typography.body, color: sc.textOnAccent, textAlign: 'center' },
   bars: { flexDirection: 'row', gap: 6, alignSelf: 'stretch', marginTop: 14 },
-  bar: { flex: 1, height: 8, borderRadius: radius.chip, backgroundColor: sc.surface.forestBand },
+  bar: { flex: 1, height: 8, borderRadius: radius.chip, backgroundColor: sc.surface.well },
   barDone: { backgroundColor: sc.data.leaf },
   peakFoot: { paddingTop: 12 },
   dock: { flex: 1, justifyContent: 'flex-end' },

@@ -262,9 +262,9 @@ export function useOpenSpaceTarget(replaceSpace = false) {
 }
 
 /** The community's letter in gold (the coach's colour) on a forest tile. */
-export function Monogram({ name, size = 44 }: { name: string; size?: number }): React.ReactElement {
+export function Monogram({ name, size = 44, well = false }: { name: string; size?: number; /** It stands on a green top. */ well?: boolean }): React.ReactElement {
   return (
-    <View style={[s.tile, { width: size, height: size, borderRadius: size < 44 ? 10 : 12 }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View style={[s.tile, well && s.tileWell, { width: size, height: size, borderRadius: size < 44 ? 10 : 12 }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Text style={[s.letter, { fontSize: Math.round(size * 0.585), lineHeight: size * 0.75 }]} maxFontSizeMultiplier={1}>
         {(Array.from(name)[0] ?? '').toUpperCase()}
       </Text>
@@ -285,9 +285,9 @@ const PAGE = {
   cardText: fp.ink, wayBg: fp.surface, wayEdge: fp.forest, wayText: fp.forest,
 };
 const DEEP = {
-  side: 16, head: fp.onDeepMuted, text: fp.onDeepMuted, strong: fp.onDeep, meta: fp.onDeepMuted, icon: fp.onDeepMuted, edge: brand[500], chipText: fp.onDeepMuted,
-  badge: null, quiet: { backgroundColor: brand[500] }, quietText: fp.onDeep, muted: fp.onDeepMuted,
-  why: fp.onDeepMuted, whyLead: fp.onDeep, card: { backgroundColor: fp.forest }, cardText: fp.onDeep, wayBg: 'transparent', wayEdge: fp.onDeepMuted, wayText: fp.onDeep,
+  side: 16, head: fp.onDeepMuted, text: fp.onDeepMuted, strong: fp.onDeep, meta: fp.onDeepMuted, icon: fp.onDeepMuted, edge: brand[400], chipText: fp.onDeepMuted,
+  badge: null, quiet: { backgroundColor: fp.well }, quietText: fp.onDeep, muted: fp.onDeepMuted,
+  why: fp.onDeepMuted, whyLead: fp.onDeep, card: { backgroundColor: fp.well }, cardText: fp.onDeep, wayBg: 'transparent', wayEdge: fp.onDeepMuted, wayText: fp.onDeep,
 };
 /** The drawn sizes of a row's icon and a header's chevron, and the gap after each. */
 const ICON = 20, ICON_GAP = 12, CHEVRON = 14, CHEVRON_GAP = 8;
@@ -458,11 +458,12 @@ export function SpaceTree({ sections, deep = false, activeId, onOpen, dmsEnd, al
 
 const s = StyleSheet.create({
   tile: { backgroundColor: fp.forest, borderWidth: 1, borderColor: brand[500], alignItems: 'center', justifyContent: 'center' },
+  tileWell: { backgroundColor: fp.well },
   letter: { fontFamily: 'CormorantGaramond_600SemiBold', color: fp.gold, marginBottom: 2 }, // its capital stands low in its line
   header: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: CHEVRON_GAP, paddingTop: 12, paddingBottom: 4 },
   headText: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontSize: 12, lineHeight: 16, letterSpacing: 1.4, flex: 1 },
   row: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: ICON_GAP, paddingVertical: 8 },
-  active: { backgroundColor: fp.forest },
+  active: { backgroundColor: fp.well },
   activeEdge: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 3, backgroundColor: fp.leaf },
   label: { fontFamily: 'Inter_400Regular', fontSize: 16.5, lineHeight: 22, flex: 1, minWidth: 0 },
   bold: { fontFamily: 'Inter_600SemiBold' },

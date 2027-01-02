@@ -80,7 +80,7 @@ export default function CommunityTabs({ tabs, value, onChange, count }: {
 }
 
 const s = StyleSheet.create({
-  track: { flexDirection: 'row', padding: INNER, borderRadius: 12, backgroundColor: fp.forest },
+  track: { flexDirection: 'row', padding: INNER, borderRadius: 12, backgroundColor: fp.well },
   pill: { position: 'absolute', top: INNER, bottom: INNER, left: INNER, borderRadius: 9, backgroundColor: fp.leaf },
   tab: { minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: GAP },
   label: { fontFamily: 'Inter_600SemiBold', fontSize: 14, lineHeight: 19 },

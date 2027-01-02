@@ -96,7 +96,7 @@ function SpaceDrawer({ onClose }: { onClose: () => void }): React.ReactElement {
         <View style={s.head}>
           {tree.naming ? null : (
             <>
-              <Monogram name={tree.name} size={36} />
+              <Monogram name={tree.name} size={36} well />
               <Text accessibilityRole="header" style={s.name} maxFontSizeMultiplier={1.3}>{tree.name}</Text>
             </>
           )}
@@ -136,7 +136,7 @@ const s = StyleSheet.create({
   panel: { position: 'absolute', top: 0, bottom: 0, left: 0, backgroundColor: fp.deep },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 40, paddingHorizontal: 16, paddingBottom: 4 },
   name: { fontFamily: 'CormorantGaramond_400Regular', fontSize: 22, lineHeight: 28, color: fp.onDeep, flex: 1 },
-  jump: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, marginTop: 6, marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 14, borderRadius: 12, backgroundColor: fp.forest },
+  jump: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, marginTop: 6, marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 14, borderRadius: 12, backgroundColor: fp.well },
   input: { fontFamily: 'Inter_400Regular', fontSize: 15, flex: 1, minWidth: 0, minHeight: 44, color: fp.onDeep, paddingVertical: 8 },
   // SpaceTree's row, in the drawer's colours.
   home: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 8 },
