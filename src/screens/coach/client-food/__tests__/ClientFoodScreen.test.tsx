@@ -185,6 +185,13 @@ it('the client\'s note stands at its meal; the chat of the top row is the client
 });
 
 describe('the days', () => {
+  const width = () => StyleSheet.flatten(screen.getByTestId('food-week-1', H).props.style).width as number;
+  /** The finger takes the strip to the week so many back, and the phone ends the movement there. */
+  const swipe = async (week: number) => {
+    await fireEvent(screen.getByTestId('food-weeks'), 'scrollBeginDrag', { nativeEvent: { contentOffset: { x: 11 * width() } } });
+    await fireEvent(screen.getByTestId('food-weeks'), 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: (11 - week) * width() } } });
+    await wait();
+  };
   it('seven dates up to the client\'s today, a dot where food is logged; a date and the button open their day', async () => {
     answer({ meals: [...breakfast(), ...breakfast(D1)], fasts: [] });
     await open();
@@ -215,24 +222,40 @@ describe('the days', () => {
     expect(screen.getByText('2 large eggs, 1 slice turkey bacon')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Saturday, December 26, food logged' })).toBeTruthy();
 
-    // A swipe of the strip by one week, as the phone ends it: the same weekday of that week.
-    const strip = screen.getByTestId('food-weeks');
-    const width = StyleSheet.flatten(screen.getByTestId('food-week-1').props.style).width as number;
-    await fireEvent(strip, 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: 9 * width } } });
-    await wait();
+    // A swipe of the strip: the same weekday of that week.
+    await swipe(2);
     expect(screen.getByRole('header', { name: 'Saturday, December 19' })).toBeTruthy();
     expect(asked()).toEqual(['7', '14', '30']);
-    await fireEvent(strip, 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: 0 } } });
-    await wait();
+    await swipe(11);
     expect(screen.getByRole('header', { name: 'Saturday, October 17' })).toBeTruthy();
     expect(asked()).toEqual(['7', '14', '30', '90']);
+    await swipe(0); // all of it is here: nothing is read again
+    expect(screen.getByRole('header', { name: 'Saturday, January 2' })).toBeTruthy();
+    expect(asked()).toHaveLength(4);
+  });
+
+  it('a week of which only some days were read waits whole: a day not read yet never looks like one without food', async () => {
+    answer({ meals: breakfast() });
+    await open();
+    await swipe(3);
+    expect(asked()).toEqual(['7', '30']);
+    get.mockImplementation(() => new Promise(() => undefined));
+    await swipe(4); // December 5 is the 29th day back, in the thirty; November 29 of the same week is not
+    expect(screen.getByText('Loading meals\u2026')).toBeTruthy();
+  });
+
+  it('the strip moving by itself is no swipe: an end of it that comes half way changes no day', async () => {
+    answer({ meals: breakfast() });
+    await open();
+    await fireEvent(screen.getByTestId('food-weeks'), 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: 10 * width() } } });
+    await wait();
+    expect(screen.getByRole('header', { name: 'Saturday, January 2' })).toBeTruthy();
   });
 
   it('twelve weeks are the end: the first day has no button to a day before', async () => {
     answer({ meals: breakfast(), fasts: [] });
     await open();
-    await fireEvent(screen.getByTestId('food-weeks'), 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: 0 } } });
-    await wait();
+    await swipe(11);
     await press('Sunday, October 11');
     expect(screen.getByRole('header', { name: 'Sunday, October 11' })).toBeTruthy();
     expect(screen.queryByTestId('food-day-before')).toBeNull();
@@ -319,6 +342,17 @@ describe('the reading', () => {
     await pull();
     expect(screen.getByText('This client is not available. Return to Clients and select a current client.')).toBeTruthy();
     expect(screen.queryByText(/Fasted|eggs/)).toBeNull();
+    get.mockRejectedValue(Object.assign(new Error('403'), { response: { status: 403 } }));
+    await press('Retry');
+    expect(screen.getByText('This client is not available. Return to Clients and select a current client.')).toBeTruthy();
+  });
+
+  it('nothing read here stays on the phone when the page is left', async () => {
+    answer({ meals: breakfast(), fasts: [night] });
+    await open();
+    await press('Back');
+    await wait();
+    expect(cache.getQueryCache().findAll({ queryKey: ['coach-client-food'] })).toEqual([]);
   });
 
   it('more than a hundred fasts: every page of them is read, and each is shown once', async () => {

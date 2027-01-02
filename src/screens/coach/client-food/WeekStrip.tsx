@@ -23,16 +23,21 @@ export function WeekStrip({ day, today, logged, onDay }: { day: string; today: s
   const circle = CIRCLE * Math.min(Math.max(fontScale, 1), CAP);
   const open = weeksBack(day, today);
   const at = (WEEKS - 1 - open) * width;
+  const first = useRef({ x: at, y: 0 }).current;
   const drawn = useRef(false);
+  const dragged = useRef(false);
   const show = (animated: boolean) => strip.current?.scrollTo({ x: at, y: 0, animated });
   useEffect(() => { if (drawn.current) show(!still); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <ScrollView
       ref={strip} horizontal pagingEnabled showsHorizontalScrollIndicator={false} testID="food-weeks" style={s.strip}
-      contentOffset={{ x: at, y: 0 }}
+      contentOffset={first}
       onContentSizeChange={() => { drawn.current = true; show(false); }}
+      onScrollBeginDrag={() => { dragged.current = true; }}
       onMomentumScrollEnd={({ nativeEvent }) => {
+        if (!dragged.current) return; // the strip moved by itself, to a day that was tapped
+        dragged.current = false;
         const week = WEEKS - 1 - Math.round(nativeEvent.contentOffset.x / width);
         if (week !== open) onDay(plusDays(day, 7 * (open - week)));
       }}

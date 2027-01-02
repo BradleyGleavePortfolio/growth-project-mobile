@@ -8,7 +8,7 @@
  */
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import api from '../../../../services/api';
 import type { RecordedFoodEntry } from '../../../../api/coachFoodReviewApi';
@@ -56,7 +56,11 @@ async function open(words: string) {
   await render(<QueryClientProvider client={cache}><ClientFoodScreen /></QueryClientProvider>);
   await waitFor(() => expect(screen.getByText(words)).toBeTruthy());
 }
-const fails = (id: string) => act(async () => { fireEvent(screen.getByTestId(`coach-meal-photo-image-${id}`, H), 'error'); });
+/** These pictures fail at the same moment. */
+const fail = (...ids: string[]) => {
+  const errors = ids.map((id) => screen.getByTestId(`coach-meal-photo-image-${id}`, H).props.onError as () => void);
+  return act(async () => errors.forEach((error) => error()));
+};
 
 beforeEach(() => { jest.clearAllMocks(); cache = new QueryClient({ defaultOptions: { queries: { retryDelay: 1, gcTime: Infinity } } }); });
 afterEach(() => cache.clear());
@@ -95,12 +99,12 @@ it('one failed picture shows the empty frame and reads the answer again exactly 
   answer([meal('m1', photo(OLD))], [meal('m1', photo(FRESH))]);
   await open('Food m1');
   expect(get).toHaveBeenCalledTimes(1);
-  await fails('m1');
+  await fail('m1');
   await waitFor(() => expect(screen.getByTestId('coach-meal-photo-image-m1', H).props.source).toEqual({ uri: FRESH }));
   expect(get).toHaveBeenCalledTimes(2);
   expect(get).toHaveBeenLastCalledWith('/coach/clients/client-a/timeline?days=7');
   // The fresh link fails too: the frame stays empty and nothing more is read.
-  await fails('m1');
+  await fail('m1');
   expect(screen.queryByTestId('coach-meal-photo-image-m1', H)).toBeNull();
   expect(screen.getByTestId('icon-image-outline', H)).toBeTruthy();
   expect(get).toHaveBeenCalledTimes(2);
@@ -110,8 +114,7 @@ it('two pictures failing together read once, and a failed read keeps the meals o
   answer([meal('m1', photo(OLD)), meal('m2', photo(OLD))], new Error('offline'));
   await open('Food m1, Food m2');
   expect(screen.getByRole('button', { name: 'Lunch, 1,000\u00A0kcal. Food m1, Food m2. Photo' })).toBeTruthy();
-  const [one, two] = ['m1', 'm2'].map((id) => screen.getByTestId(`coach-meal-photo-image-${id}`, H));
-  await act(async () => { fireEvent(one, 'error'); fireEvent(two, 'error'); });
+  await fail('m1', 'm2');
   expect(get).toHaveBeenCalledTimes(2);
   expect(screen.getByText('Food m1, Food m2')).toBeTruthy();
   expect(screen.getAllByTestId('icon-image-outline', H)).toHaveLength(2);

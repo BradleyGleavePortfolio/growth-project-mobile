@@ -54,6 +54,8 @@ interface FoodTimelinePage {
 }
 
 export class FoodReviewUnavailableError extends Error {}
+/** The client is not this coach's any more, or never was. */
+export const NOT_YOUR_CLIENT = 'This client is not available. Return to Clients and select a current client.';
 
 // The timeline returns at most 100 entries per slice, with mealsCursor
 // supported by the existing controller. A 30-day review routinely exceeds
@@ -70,7 +72,7 @@ export async function loadCoachFoodReview(clientId: string, days: 7 | 14 | 30 | 
       `/coach/clients/${clientId}/timeline?${query.toString()}`,
     );
     if (data.error) {
-      throw new FoodReviewUnavailableError('This client is not available. Return to Clients and select a current client.');
+      throw new FoodReviewUnavailableError(NOT_YOUR_CLIENT);
     }
     if (!Array.isArray(data.meals)) {
       throw new FoodReviewUnavailableError('Food logs were not returned. Refresh to load the client’s recorded meals.');

@@ -4,6 +4,7 @@
  */
 import React from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { CommonActions, StackRouter } from '@react-navigation/native';
 
 const mockGetClients = jest.fn();
 const mockCache = new Map<string, string>();
@@ -110,6 +111,11 @@ it('"Food, Nothing logged yet" is one button, and opens the food over the page o
   const client = { clientId: ID, clientName: 'Jordan Reyes' };
   expect(navigate.mock.calls).toEqual([['ClientDetail', client], ['ClientFood', client]]);
   expect(screen.queryByTestId('peek-sheet')).toBeNull();
+  // The two on a real stack: one tap, and Back leads from the food to the file, not to the list.
+  const stack = StackRouter({});
+  const options = { routeNames: ['ClientsList', 'ClientDetail', 'ClientFood'], routeParamList: {}, routeGetIdList: {} };
+  const after = navigate.mock.calls.reduce((state, [name, params]) => stack.getStateForAction(state, CommonActions.navigate(name, params), options) as typeof state, stack.getInitialState(options));
+  expect(after.routes.map((r) => r.name)).toEqual(['ClientsList', 'ClientDetail', 'ClientFood']);
 });
 
 it.each<[string, () => void, string, string | null]>([

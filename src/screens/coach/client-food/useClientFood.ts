@@ -1,10 +1,10 @@
 /**
  * What the coach's food page reads: the meals and the fasts of the last days (GET /coach/clients/:id/timeline), and the goal.
- * Kept in memory only, never on the phone's store.
+ * Read anew at each visit, in memory only, and gone with the page.
  */
 import { useCallback, useRef } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FoodReviewUnavailableError, loadCoachFoodReview, type ClientFast, type RecordedFoodEntry } from '../../../api/coachFoodReviewApi';
+import { FoodReviewUnavailableError, loadCoachFoodReview, NOT_YOUR_CLIENT, type ClientFast, type RecordedFoodEntry } from '../../../api/coachFoodReviewApi';
 import { useCurrentMacrosForClient } from '../../../hooks/useMacros';
 import { coachApi } from '../../../services/api';
 import { errorStatus } from '../../../types/common';
@@ -23,7 +23,7 @@ interface Read {
 }
 
 const IN_MEMORY = {
-  meta: { persist: false },
+  staleTime: 0, gcTime: 0, meta: { persist: false },
   retry: (count: number, error: unknown) => count < 2 && !(error instanceof FoodReviewUnavailableError) && (errorStatus(error) ?? 500) >= 500,
 };
 
@@ -60,7 +60,7 @@ export function useClientFood(clientId: string, days: FoodDays) {
   return {
     data: gone ? undefined : read.data,
     /** The words for a read that failed. */
-    error: !read.error ? null : read.error instanceof FoodReviewUnavailableError ? read.error.message : 'Food logs could not be loaded. Check the connection, then tap Retry.',
+    error: !read.error ? null : read.error instanceof FoodReviewUnavailableError ? read.error.message : gone ? NOT_YOUR_CLIENT : 'Food logs could not be loaded. Check the connection, then tap Retry.',
     goal: set.data ? resolveCoachTargets(set.data, null) : own.data ?? null,
     goalFailed: set.isError || own.isError,
     readPhotosAgain,

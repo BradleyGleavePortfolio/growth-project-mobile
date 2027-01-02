@@ -45,20 +45,21 @@ function ClientFood({ clientId, clientName, today: known }: Params) {
   /** The day the coach chose; until then the client's today, also when a midnight passes. */
   const [chosen, setChosen] = useState<string | null>(null);
   const [opened, setOpened] = useState<string | null>(null); // the meal whose foods are shown
-  const zone = useRef<string | null>(null); // as the last answer named it: it stays while more days are read
-  const today = zone.current ? bucketDateLocal(new Date(), zone.current) : known ?? getTodayString();
+  const [zone, setZone] = useState<string | null>(null); // the client's, as the last answer named it
+  const today = zone ? bucketDateLocal(new Date(), zone) : known ?? getTodayString();
   const day = chosen ?? today;
-  const { data, error, goal, goalFailed, readPhotosAgain, refresh } = useClientFood(clientId, windowFor(weeksBack(day, today)));
-  const named = data?.zone ?? null;
-  const [, draw] = useState(named);
-  useEffect(() => { if (data) { zone.current = named; draw(named); } }, [data, named]);
+  const week = weeksBack(day, today);
+  const furthest = useRef(0); // the days that were read stay read on the way back to today
+  furthest.current = Math.max(furthest.current, week);
+  const { data, error, goal, goalFailed, readPhotosAgain, refresh } = useClientFood(clientId, windowFor(furthest.current));
+  useEffect(() => { if (data) setZone(data.zone); }, [data]);
 
   const byDay = useMemo(() => new Map(groupRecordedMeals(data?.meals ?? [])), [data]);
   const logged = useMemo(() => new Set(byDay.keys()), [byDay]);
   // A day before those that were read is not an empty one: it waits for its own answer.
-  const here = !!data && weeksBack(day, today) * 7 < data.days;
-  const meals = useMemo(() => mealsOfDay(byDay.get(day) ?? [], day, named), [byDay, day, named]);
-  const fasts = placeFasts((data?.fasts ?? []).filter((f) => f.day === day && fastWords(f, Date.now())), meals);
+  const here = !!data && windowFor(week) <= data.days;
+  const meals = useMemo(() => mealsOfDay(byDay.get(day) ?? [], day, zone), [byDay, day, zone]);
+  const fasts = placeFasts((data?.fasts ?? []).filter((f) => (f.end_time ? f.day : today) === day && fastWords(f, Date.now())), meals);
   const meal = meals.find((m) => m.type === opened);
   const before = plusDays(day, -1);
 
@@ -67,7 +68,7 @@ function ClientFood({ clientId, clientName, today: known }: Params) {
   const go = (to: string) => { setChosen(to); area.current?.scrollTo({ y: 0, animated: false }); };
   const chat = () => { setOpened(null); openInboxChat(navigation, clientId, clientName); };
   const soft = { color: sc.textMuted };
-  const cards = (list: ClientFast[]) => list.map((fast) => <View key={fast.id} style={s.card}><FastCard fast={fast} zone={named} /></View>);
+  const cards = (list: ClientFast[]) => list.map((fast) => <View key={fast.id} style={s.card}><FastCard fast={fast} zone={zone} /></View>);
 
   return (
     <Screen
