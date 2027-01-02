@@ -2,13 +2,8 @@
  * Skeleton — primitive animated placeholder block.
  *
  * Pulses opacity between a lighter and slightly darker variant of the
- * theme `bone` token, 1 500 ms each way. No third-party skeleton library.
- *
- * The pulse is React Native's own Animated on the native driver, on purpose:
- * a Reanimated frame is a commit of the page, and on Android one that arrives
- * just after the loaded content replaced the placeholder writes to a view
- * that is gone, which takes the whole app down to an empty page. The native
- * driver skips a view that is gone.
+ * theme `bone` token, 1 500 ms each way, on the native driver (pulse.ts says
+ * why not through Reanimated). No third-party skeleton library is required.
  *
  * Props:
  *   width        — numeric px or DimensionValue (e.g. '100%')
@@ -29,9 +24,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, DimensionValue, StyleSheet, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
 import { logger } from '../../utils/logger';
-
-/** There and back in one run (the sine in and out of each way), so the native side repeats it without the JS thread. */
-const thereAndBack = (t: number) => (1 - Math.cos(2 * Math.PI * t)) / 2;
+import { startPulse } from './pulse';
 
 export interface SkeletonProps {
   width: DimensionValue;
@@ -86,16 +79,7 @@ export function Skeleton({ width, height, borderRadius = 2, testID }: SkeletonPr
       opacity.setValue(0.7);
       return undefined;
     }
-    const pulse = Animated.loop(
-      Animated.timing(opacity, {
-        toValue: 1.0,
-        duration: 2 * 1500,
-        easing: thereAndBack,
-        useNativeDriver: true,
-      }),
-    );
-    pulse.start();
-    return () => pulse.stop();
+    return startPulse(opacity); // 0.4 to 1.0 and back, for as long as it stands
   }, [opacity, reduceMotion]);
 
   return (

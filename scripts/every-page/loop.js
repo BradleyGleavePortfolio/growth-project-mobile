@@ -52,7 +52,8 @@ module.exports = async ({ cmd, wait, phone, step, signIn, restart, tipsAway, rea
   };
   if (by === 'stress') { // nothing is opened: an opening is one time that the bars were taken away
     let before = 0; let now = 0; const on = () => cmd('stress', { on: true }, 8000); await on();
-    while (Date.now() < end) { await wait(1500); const a = await on(); if (a.ok) { now = a.is; state.openings = before + now; continue; } if (!a.gone) { log('stress', a.error); break; } await white('bars taken away'); before = state.openings; if (state.white.length % 5 === 0) save(); await on(); }
+    while (Date.now() < end) { await wait(1500); const a = await on(); if (a.ok) { now = a.is; state.openings = before + now; continue; } if (!a.gone) { log('stress', a.error); break; } await white('bars taken away'); before = state.openings; save(); await on(); }
+    await phone.picture(path.join(OUT, 'pics', 'bars.png'));
   } else
   for (let i = 0; Date.now() < end && state.white.length < Number(process.env.LOOP_STOP || 99); i++) { if (by === 'cold') await cold(i); else { const list = by === 'taps' ? roads : rows; await (by === 'taps' ? taps : driver)(list[i % list.length]); } save(); if (i % 20 === 19) log(`${state.openings} openings, ${state.white.length} white pages`); }
   const line = `LOOP ${by} ${state.pace}: ${state.white.length} white pages in ${state.openings} openings. ${JSON.stringify(state.per)}${state.starts ? ' starts ' + state.starts : ''}${Object.keys(state.missed).length ? ' missed ' + JSON.stringify(state.missed) : ''}`; log(line); fs.writeFileSync(path.join(OUT, 'opened.txt'), line + '\n'); save(); await wait(300); process.exit(0);

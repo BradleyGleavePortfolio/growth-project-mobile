@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: white-page
+  group: white-page-bars
   cancel-in-progress: false
 
 env:
@@ -30,10 +30,8 @@ jobs:
       fail-fast: false
       matrix:
         part:
-          - { name: bars-old, laps: 'stress-old:stress:fast:8:moving', bars: old }
-          - { name: bars-new, laps: 'stress-new:stress:fast:14:moving', bars: new }
-          - { name: walk-new, laps: 'driver-new:driver:fast:22:moving', bars: new }
-          - { name: twelve-starts, laps: 'twelve-cold:cold:person:24:moving', code: 3d1a36f2f3fc00ce3fea87a973e979b0ac43c121 }
+          - { name: bars-old, laps: 'stress-old:stress:fast:10:moving', bars: old }
+          - { name: bars-new, laps: 'stress-new:stress:fast:10:moving', bars: new }
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:

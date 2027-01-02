@@ -1,13 +1,18 @@
-// Throwaway, never merged: the waiting bars put on the glass and taken away again three times a second, as a page does once when its numbers arrive.
+// Throwaway, never merged: twelve rows of waiting bars, each put on the glass and taken away again on its own clock, as the cards of a page do when
+// their numbers arrive one after the other. Each taking away is one chance for a frame of the pulse to write to a bar that is gone.
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
-import { SkeletonList } from '../ui/skeletons/Skeleton';
+import { SkeletonRow } from '../ui/skeletons/Skeleton';
 
-let taken = 0; // how often the bars were taken away since the start of the app
+let taken = 0; // how often bars were taken away since the start of the app
+function Row({ every }: { every: number }) {
+  const [n, setN] = useState(0);
+  useEffect(() => { const t = setInterval(() => setN((k) => { if (k % 2) taken += 1; return k + 1; }), every); return () => clearInterval(t); }, [every]);
+  return n % 2 ? <SkeletonRow /> : <View style={{ padding: 8 }}><View><Text>{`Owen Price ${n}`}</Text><Text>{`Last logged December ${n % 31}`}</Text></View></View>;
+}
 export function Stress() {
-  const [on, setOn] = useState(false); const [n, setN] = useState(0);
+  const [on, setOn] = useState(false);
   useEffect(() => { (globalThis as any).__stress = (x: boolean) => { setOn(x); return taken; }; }, []);
-  useEffect(() => { if (!on) return undefined; const t = setInterval(() => setN((k) => { if (k % 2) taken += 1; return k + 1; }), 160); return () => clearInterval(t); }, [on]);
   if (!on) return null;
-  return <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 300, height: 320 }}>{n % 2 ? <SkeletonList count={6} /> : <Text>{n}</Text>}</View>;
+  return <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 160, height: 620, overflow: 'hidden' }}>{Array.from({ length: 12 }, (_, i) => <Row key={i} every={130 + i * 11} />)}</View>;
 }
