@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # pg.sh start|stop: a database of its own
 cd "$(dirname "$0")"; . ./env.sh
-B=$(ls -d /usr/lib/postgresql/16/bin /opt/homebrew/opt/postgresql@16/bin /usr/local/opt/postgresql@16/bin 2>/dev/null | head -1); [ -n "$B" ] || { echo 'no PostgreSQL 16'; exit 1; }
+B=${PG_BIN:-}; [ -n "$B" ] || B=$(ls -d /opt/homebrew/opt/postgresql@1[6-9]/bin /usr/local/opt/postgresql@1[6-9]/bin 2>/dev/null | tail -1); [ -n "$B" ] || B=$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -V | tail -1) # 16 or newer: ubuntu 26.04 has 18
+[ -x "$B/initdb" ] || { echo 'no PostgreSQL here'; exit 1; }
 me() { if [ "$(id -u)" = 0 ]; then su postgres -s /bin/bash -c "$1"; else bash -c "$1"; fi; }
 pre=; [ -f "$RP_PG/clock.so" ] && pre="LD_PRELOAD=$RP_PG/clock.so RP_CLOCK=$RP_PG/clock.bin"
 case $1 in
