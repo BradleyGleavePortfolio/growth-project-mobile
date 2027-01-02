@@ -1,6 +1,6 @@
 /**
- * BriefOpensItself: the day's brief comes up over the coach's Home once a day for each account, from 4 am on the phone's
- * clock, and only when Home is in front, untouched, and the brief is there within two seconds.
+ * BriefOpensItself: the day's brief comes up over the coach's Home once a day for each account, from 4 am to noon on the
+ * phone's clock, and only when Home is in front, untouched, and the brief is there within two seconds.
  */
 import React from 'react';
 import { AppState, Text } from 'react-native';
@@ -77,6 +77,16 @@ it('comes again the next morning to an app that stayed open, from 4 am', async (
   at('2026-11-06T04:00:00');
   await front();
   expect(mockNavigation.navigate).toHaveBeenCalledTimes(2);
+});
+
+it('comes up in the morning only: from noon on Home stays, and the next morning it comes again', async () => {
+  at('2026-11-05T12:00:00');
+  await start();
+  expect(mockToday).not.toHaveBeenCalled();
+  expect(mockNavigation.navigate).not.toHaveBeenCalled();
+  at('2026-11-06T11:59:00');
+  await front();
+  expect(mockNavigation.navigate).toHaveBeenCalledTimes(1);
 });
 
 it('is once a day for each account on the phone', async () => {

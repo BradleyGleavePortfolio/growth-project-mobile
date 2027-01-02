@@ -121,6 +121,14 @@ describe('CoachBriefLightScreen: busy', () => {
     });
   });
 
+  it('says the day and the hour its words were written, so the counts of the morning do not read as those of now', async () => {
+    mockToday.mockResolvedValue(brief([], { generated_at: '2026-10-13T08:04:00' }));
+    const s = await render(<CoachBriefLightScreen />);
+    await waitFor(() => expect(s.getByText(BODY)).toBeTruthy());
+    expect(s.getByText('Tuesday, October 13 \u00b7 8:04 AM', { includeHiddenElements: true })).toBeTruthy();
+    expect(s.getByTestId('brief-roman').props.accessibilityLabel).toBe('Roman, Tuesday, October 13, 8:04 AM');
+  });
+
   it('six weight changes: one "See weight logs" row that opens all six', async () => {
     mockToday.mockResolvedValue(brief(six('weight_flag')));
     const s = await render(<CoachBriefLightScreen />);
