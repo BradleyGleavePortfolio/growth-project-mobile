@@ -191,7 +191,7 @@ export function SummaryScreen({
           <Text style={[s.small, s.grey]}>{sec.body}</Text>
         </View>
       ))}
-      <RomanCard style={{ marginTop: 16 }} text={offline ? REVEAL_COPY.offlineRoman : 'All is in order. Shall I prepare your numbers and your plan?'} />
+      <RomanCard style={{ marginTop: 16 }} text={offline ? REVEAL_COPY.offlineRoman : 'That is all I need. Shall I prepare your numbers and your plan?'} />
     </Frame>
   );
 }
