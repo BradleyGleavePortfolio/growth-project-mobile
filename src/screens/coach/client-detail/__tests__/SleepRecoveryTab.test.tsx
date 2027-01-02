@@ -175,6 +175,17 @@ describe('SleepRecoveryTab — the ring without a score (SLEEP-RING)', () => {
     expect(getByTestId('recovery-ring-hero')).toHaveTextContent('7 h 12 masleep last night');
   });
 
+  it('a client\'s nap in the afternoon is not read as last night, in the ring nor in the stages (NAP-NIGHT)', async () => {
+    const wake = new Date();
+    wake.setHours(6, 0, 0, 0);
+    const at = (minutes: number) => new Date(wake.getTime() + minutes * 60_000).toISOString();
+    answer(resp((['SLEEP_TOTAL_MIN', 'SLEEP_LIGHT_MIN'] as const).map((metric) => ({ metric, unit: 'min', provider_used: 'HEALTH_CONNECT', sample_count: 2, samples: [
+      { start_at: at(-432), end_at: at(0), value: 432, provider: 'HEALTH_CONNECT' }, { start_at: at(480), end_at: at(540), value: 60, provider: 'HEALTH_CONNECT' }] }))));
+    const { getByTestId } = await render(<SleepRecoveryTab clientId="c1" colors={testColors} styles={styles} />);
+    expect(getByTestId('recovery-ring-hero')).toHaveTextContent('7 h 12 masleep last night');
+    expect(getByTestId('sleep-stages-headline')).toHaveTextContent('7h 12m asleep');
+  });
+
   it('claims no missing night while the read is on its way', async () => {
     answer(undefined);
     const { getByTestId, queryByTestId } = await render(<SleepRecoveryTab clientId="c1" colors={testColors} styles={styles} />);
