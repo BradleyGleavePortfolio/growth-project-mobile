@@ -71,6 +71,7 @@ import { CoachTeamEntryContext } from '../../../navigation/coachTeamEntry';
 import { useCoachStore } from '../../../store/coachStore';
 import { useBlockedUsersStore } from '../../../store/blockedUsersStore';
 import { featureFlags } from '../../../config/featureFlags';
+import { cacheStorage } from '../../../storage/mmkv';
 import { layout } from '../../../theme/tokens';
 
 // Pins EXPO_PUBLIC_FF_COACH_TABS_V2 off: this file opens chats over the Clients list (coachInbox.ts:18 sends them to Messages when on).
@@ -440,6 +441,25 @@ describe('UI-4 Search first (15 or more)', () => {
     await fireEvent.press(screen.getByTestId('lookup-az-m0'));
     expect(screen.getByText('peek m0')).toBeTruthy();
     await waitFor(() => expect(JSON.parse(mockCache.get('coach_lookup_recent:coach-1') ?? '[]')).toEqual(['m0', 'moved-away', 'm9']));
+  });
+  it('CALM-LOAD: the list comes with Opened recently in it, and a client opened now joins it only once the coach has left the page', async () => {
+    mockCache.set('coach_lookup_recent:coach-1', JSON.stringify(['m9']));
+    const heard: Record<string, (() => void)[]> = {};
+    const page = { ...(nav as object), addListener: (e: string, cb: () => void) => ((heard[e] ??= []).push(cb), () => undefined) } as never;
+    mockGetClients.mockImplementation(async (status: string) => ({ data: status === 'archived' ? [] : MANY }));
+    mockUnread.mockResolvedValue({ data: { total: 0, by_client: {} } });
+    let answer: () => void = () => undefined;
+    const read = jest.spyOn(cacheStorage, 'getStringAsync').mockImplementationOnce((k) => new Promise((r) => { answer = () => r(mockCache.get(k)); }));
+    await render(<ClientLookupScreen navigation={page} />);
+    await waitFor(() => expect(screen.getByTestId('lookup-count')).toBeTruthy());
+    expect([read.mock.calls.length, !!screen.queryByTestId('lookup-everyone'), !!screen.queryByText('Loading clients')]).toEqual([1, false, true]);
+    await act(async () => answer());
+    expect([!!screen.queryByTestId('lookup-everyone'), !!screen.queryByTestId('lookup-row-m9')]).toEqual([true, true]);
+    await fireEvent.press(screen.getByTestId('lookup-az-m0'));
+    await waitFor(() => expect(JSON.parse(mockCache.get('coach_lookup_recent:coach-1') ?? '[]')).toEqual(['m0', 'm9']));
+    expect(!!screen.queryByTestId('lookup-row-m0')).toBe(false); // nothing moved under the finger
+    await act(async () => heard.blur.forEach((cb) => cb()));
+    expect(screen.getByTestId('lookup-row-m0')).toBeTruthy();
   });
   it('the side index appears once Everyone is near the top; a touch, a slide or a screen reader step jumps to a letter', async () => {
     await mount(MANY);
