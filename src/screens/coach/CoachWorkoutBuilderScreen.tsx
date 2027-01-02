@@ -1253,7 +1253,7 @@ export default function CoachWorkoutBuilderScreen() {
   const clientFirst = route.params?.clientName?.trim().split(/\s+/)[0] || 'this client';
   const ai = useAiBuilder({ planId, isBlank, prepare: aiPrepare, onApplied: aiOnApplied, clientId, known: route.params?.roman, held: romanRef });
   statusRef.current = ai.status ?? undefined;
-  if (ai.unanswered) mayComeRef.current = true;
+  mayComeRef.current = mayComeRef.current || ai.unanswered;
   const wish = useWish(ai);
   const { write: writeWish, setOpen: setAsks, open: asks } = wish;
   useEffect(() => {
