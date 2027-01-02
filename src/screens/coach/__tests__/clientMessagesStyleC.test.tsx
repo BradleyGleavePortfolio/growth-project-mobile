@@ -7,6 +7,7 @@ import React from 'react';
 import { ActionSheetIOS, DeviceEventEmitter, StyleSheet, Text } from 'react-native';
 import { act, cleanup, fireEvent, render, within, type RenderResult } from '@testing-library/react-native';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import api from '../../../services/api';
@@ -449,4 +450,28 @@ describe('as the phone lays it out', () => {
     }
     expect(Math.round(height - keys - end(at('Message text')))).toBe(8); // the room of the home line is not kept twice
   });
+});
+
+it("PAIR-MENDS-M 2: opened from a client's page, its own Back leads to that page; opened from Messages, to the list", async () => {
+  const Tab = createBottomTabNavigator();
+  const Messages = () => (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="MessagesInbox" component={Pale} /><Stack.Screen name="ClientMessages" component={ClientMessagesScreen} />
+    </Stack.Navigator>
+  );
+  const u = await render(
+    <SafeAreaInsetsContext.Provider value={{ top: 47, bottom: 34, left: 0, right: 0 }}>
+      <NavigationContainer ref={nav}>
+        <Tab.Navigator screenOptions={{ headerShown: false }}>
+          <Tab.Screen name="ClientsStack" component={Pale} /><Tab.Screen name="Messages" component={Messages} />
+        </Tab.Navigator>
+      </NavigationContainer>
+    </SafeAreaInsetsContext.Provider>,
+  );
+  for (const [from, lands] of [[{ from: 'file' }, 'ClientsStack'], [{}, 'MessagesInbox']] as const) {
+    await act(async () => nav.navigate('Messages', { screen: 'ClientMessages', params: { clientId: 'client-1', clientName: 'Alice Smith', ...from }, initial: false }));
+    await settle();
+    await fireEvent.press(u.getByLabelText('Go back'));
+    expect(nav.getCurrentRoute()?.name).toBe(lands);
+  }
 });

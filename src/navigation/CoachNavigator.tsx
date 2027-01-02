@@ -234,7 +234,7 @@ export type ClientsStackParamList = {
    * weekly insight screen. Optional and ignored on screens that don't
    * support it.
    */
-  ClientMessages: { clientId: string; clientName: string; initialDraft?: string };
+  ClientMessages: { clientId: string; clientName: string; initialDraft?: string; from?: 'file' };
   InviteCodes: undefined;
   BloodworkReviewQueue: undefined;
   // Sprint B-2 coach surfaces — closed by this PR.

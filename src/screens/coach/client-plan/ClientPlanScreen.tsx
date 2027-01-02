@@ -17,6 +17,7 @@ import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { useExerciseNames } from '../../../hooks/useExerciseNames';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { useRefreshOnOpen } from '../../../hooks/useRefreshOnOpen';
+import { FROM_FILE } from '../../../navigation/backToHome';
 import { openInboxChat } from '../../../navigation/coachInbox';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { errorStatus } from '../../../types/common';
@@ -376,7 +377,7 @@ function ClientPlan({ clientId, clientName, day, workoutId, programId }: Params)
         <PlanDayBody
           week={data} day={place.day} draft={draft} first={first} names={names} onOpen={(id) => leave(() => go({ ...place, id }))}
           later={{ choices, set: picked, tooMany: canLater && !!draft && tooManyAhead(data, draft), onPick: (choice) => { setPick(choice); setSaid(null); } }}
-          card={told ?? (canChange && body ? 'unsent' : null)} onMessage={() => openInboxChat(navigation, clientId, clientName)}
+          card={told ?? (canChange && body ? 'unsent' : null)} onMessage={() => openInboxChat(navigation, clientId, clientName, undefined, FROM_FILE)}
           onMove={draft && canMove(data, draft.day) ? beginMove : null} off={sending}
           taps={canChange ? { off: sending, onExercise: (key) => begin({ exercise: key }), onNote: () => begin('note'), onAdd: () => begin('add') } : null}
         />

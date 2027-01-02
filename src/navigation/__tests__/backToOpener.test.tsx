@@ -54,10 +54,17 @@ jest.doMock('../../screens/coach/command-center/CommandCenterScreen', () => ({ _
   const Cards = require('../../screens/coach/command-center/CoachHomeCards').default;
   return <Cards part="setup" />;
 } }));
-// The client's file is too much to stand here: this page carries the way back as the real one does (ClientDetailScreen).
+// The client's file and the chat are too much to stand here: these pages carry the way back as the real ones do
+// (ClientDetailScreen; ClientMessagesScreen, whose own wiring is read in clientMessagesStyleC.test.tsx).
 jest.doMock('../../screens/coach/ClientDetailScreen', () => ({ __esModule: true, default: function File(props: never) {
   require('../backToHome').useBackToHome(props);
-  return <Text>file</Text>;
+  const { navigation, route } = props as { navigation: never; route: { params: { clientId: string; clientName: string } } };
+  const { openInboxChat } = require('../coachInbox');
+  return <Text onPress={() => openInboxChat(navigation, route.params.clientId, route.params.clientName, undefined, require('../backToHome').FROM_FILE)}>file</Text>;
+} }));
+jest.doMock('../../screens/coach/ClientMessagesScreen', () => ({ __esModule: true, default: function Chat(props: never) {
+  require('../backToHome').useBackToHome(props);
+  return <Text>chat</Text>;
 } }));
 jest.doMock('../../screens/coach/ed/FirstPaymentWowHost', () => ({ __esModule: true, default: ({ children }: { children: React.ReactNode }) => children }));
 for (const name of ['ProgramsStackNavigator', 'CoachCommunityNavigator']) jest.doMock(`../${name}`, () => ({ __esModule: true, default: () => null }));
@@ -109,4 +116,27 @@ it('a client\'s file opened from a session: Back shows the Calendar, where the s
   await act(async () => ref.navigate('ClientsStack', { screen: 'ClientDetail', params: { clientId: 'c1', clientName: 'Jordan Fox', from: 'calendar' }, initial: false }));
   await back();
   expect(here()).toBe('CalendarStack CoachSession');
+});
+
+it("Message on a client's file: Back shows that file, and its own Back goes on to where the file came from", async () => {
+  const view = await mount();
+  await act(async () => ref.navigate('CalendarStack', { screen: 'CoachSession', params: { sessionId: 's1' }, initial: false }));
+  await act(async () => ref.navigate('ClientsStack', { screen: 'ClientDetail', params: { clientId: 'c1', clientName: 'Jordan Fox', from: 'calendar' }, initial: false }));
+  for (const time of ['first', 'again']) {
+    await fireEvent.press(view.getByText('file'));
+    expect([time, here()]).toEqual([time, 'Messages ClientMessages']);
+    await back();
+    expect([time, here(), ref.getCurrentRoute()?.params]).toEqual([time, 'ClientsStack ClientDetail', expect.objectContaining({ clientId: 'c1' })]);
+  }
+  await back();
+  expect(here()).toBe('CalendarStack CoachSession');
+  await act(async () => ref.navigate('Messages'));
+  expect(ref.getCurrentRoute()?.name).toBe('MessagesInbox');
+});
+
+it('the same chat opened from Messages goes back to its list', async () => {
+  await mount();
+  await act(async () => ref.navigate('Messages', { screen: 'ClientMessages', params: { clientId: 'c1', clientName: 'Jordan Fox' }, initial: false }));
+  await back();
+  expect(here()).toBe('Messages MessagesInbox');
 });
