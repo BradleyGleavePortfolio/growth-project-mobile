@@ -93,7 +93,8 @@ const s = StyleSheet.create({
   text: { flex: 1, minWidth: 0, fontFamily: 'Inter_400Regular', fontSize: 14, lineHeight: 20, color: fp.onDeep, paddingVertical: spacing.sm },
   action: { minHeight: 44, minWidth: 44, paddingHorizontal: spacing.md, alignItems: 'center', justifyContent: 'center' },
   // s1_L11's failure toast: the words, then Try again under them at the words' left edge.
-  toastStacked: { alignItems: 'flex-start' },
+  // USUAL-AGAIN: with no action beside them the words keep the same room at the right as at the left.
+  toastStacked: { alignItems: 'flex-start', paddingRight: spacing.lg },
   stack: { flex: 1, minWidth: 0, paddingVertical: 6 },
   // In the column the words keep their own height (the row's flex: 1 would let them collapse there).
   textStacked: { flex: 0, alignSelf: 'stretch' },
