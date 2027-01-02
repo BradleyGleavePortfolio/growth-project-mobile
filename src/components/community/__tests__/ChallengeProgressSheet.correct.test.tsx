@@ -98,3 +98,18 @@ it('"Your total is locked in." is said only where that is so', async () => {
   await type('20');
   expect(await screen.findByText('Nicely done. Your total is locked in.')).toBeTruthy();
 });
+
+it('large totals are written with a comma, and a part of a mile keeps its decimals (WALK-MENDS-M)', async () => {
+  const steps = { target_value: 100000, unit: 'steps' };
+  const page = await open(0, steps);
+  expect(screen.getByText('0 of 100,000 steps')).toBeTruthy();
+  await type('120000');
+  expect(screen.getByText('Change your total from 0 to 120,000 steps?')).toBeTruthy();
+  await page.unmount();
+  await open(12500, steps);
+  await fireEvent.changeText(screen.getByTestId('sheet-input'), '900');
+  expect(screen.getByText('Keeping your saved total at 12,500 steps.')).toBeTruthy();
+  await page.unmount();
+  await open(2.55);
+  expect(screen.getByText('2.55 of 20 miles')).toBeTruthy();
+});

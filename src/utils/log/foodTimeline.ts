@@ -4,7 +4,7 @@
  * the day's log (createdAt) and the workout from Train. Nothing here saves or totals anything.
  *
  * Order: a done meal sits at its log time, a meal still to eat at the coach's time, an extra at its log time, the
- * workout at its scheduled time. A meal with no time keeps plan order and shows no time: a lunch stands at midday, a
+ * workout at the time it was finished, or else its scheduled time. A meal with no time keeps plan order and shows no time: a lunch stands at midday, a
  * dinner in the evening, and one still to eat today goes after the now line. A workout with no time follows the
  * pre-workout meal (or closes the day).
  */
@@ -15,7 +15,7 @@ import type { DaySlot, FoodDay } from './foodDay';
 export type TimelineItem =
   | { kind: 'slot'; slot: DaySlot; min: number | null }
   | { kind: 'extra'; log: FoodLog; min: number | null }
-  | { kind: 'workout'; name: string; min: number | null }
+  | { kind: 'workout'; name: string; min: number | null; done: boolean }
   | { kind: 'now'; min: number };
 
 const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -45,16 +45,18 @@ export const mealToLog = (min: number, logged: ReadonlySet<MealType>): MealType 
   return meals.slice(meals.indexOf(mealOfClock(min))).find((meal) => !logged.has(meal)) ?? null;
 };
 
+/** The phone's own clock at a moment, as minutes after midnight; null when it cannot be read or falls on another day than `day`. */
+export function clockOn(at: string, day?: string): number | null {
+  const d = new Date(at);
+  if (Number.isNaN(d.getTime()) || (day && bucketDateLocal(d) !== day)) return null;
+  return d.getHours() * 60 + d.getMinutes();
+}
+
 /**
  * A log row's local clock time, or null when the row has no readable createdAt. FOOD-DAY-ONE-M: a food written down on
  * another day than its own (yesterday's dinner, logged this morning) has no time either: the clock then is not that day's.
  */
-export function logMinutes(log: FoodLog): number | null {
-  if (!log.createdAt) return null;
-  const d = new Date(log.createdAt);
-  if (Number.isNaN(d.getTime()) || (log.date && bucketDateLocal(d) !== log.date)) return null;
-  return d.getHours() * 60 + d.getMinutes();
-}
+export const logMinutes = (log: FoodLog): number | null => (log.createdAt ? clockOn(log.createdAt, log.date) : null);
 
 const firstLogMin = (slot: DaySlot): number | null => {
   const mins = slot.logs.map(logMinutes).filter((m): m is number => m != null);
@@ -70,7 +72,8 @@ export function buildTimeline({ day, nowMin, workout }: {
   day: FoodDay;
   /** Minutes after midnight when the day is today; null on any other day (no now line). */
   nowMin: number | null;
-  workout?: { name: string; time: string | null | undefined } | null;
+  /** `done`: it is finished, at `min`, or on another day (null). */
+  workout?: { name: string; time: string | null | undefined; done?: { min: number | null } | null } | null;
 }): TimelineItem[] {
   // Each item gets a sort key; ties keep the order pushed here (plan order, then extras, then the workout).
   const rows: { item: TimelineItem; key: number }[] = [];
@@ -94,9 +97,9 @@ export function buildTimeline({ day, nowMin, workout }: {
     rows.push({ item: { kind: 'extra', log, min }, key: min ?? Number.MAX_SAFE_INTEGER });
   }
   if (workout) {
-    const min = minutesOf(workout.time);
+    const min = workout.done ? workout.done.min : minutesOf(workout.time);
     const key = min ?? (preworkoutKey != null ? preworkoutKey + 0.25 : Number.MAX_SAFE_INTEGER);
-    rows.push({ item: { kind: 'workout', name: workout.name, min }, key });
+    rows.push({ item: { kind: 'workout', name: workout.name, min, done: !!workout.done }, key });
   }
   // The now line goes after everything at or before this minute.
   if (nowMin != null) rows.push({ item: { kind: 'now', min: nowMin }, key: nowMin + 0.1 });

@@ -152,6 +152,13 @@ describe('useFoodBrowse — last portion reproduces the saved entry exactly (B-4
     expect(recentOats).toMatchObject({ last_quantity: 60, last_unit: 'g' });
     expect(multiplierOf(recentOats)).toBeCloseTo(0.6, 10);
   });
+
+  it.each([['by the label', 1.13], ['by the plain ounce, before WALK-MENDS-M', 1.13398]])('4 oz of a food "4 oz (113g)", saved %s, opens as 4 oz', async (_how, multiplier) => {
+    const steak = { ...chicken, id: 'food-steak', serving_size: '4 oz (113g)', serving_size_grams: 113 };
+    getDaily.mockImplementation(async (date: string) => ({ data: { entries: date === '2026-10-05' ? [entry('s1', steak, 'dinner', multiplier, 4, 'oz')] : [] } }) as never);
+    const result = await loaded();
+    expect(result.current.recentFoods.find((f) => f.id === 'food-steak')).toMatchObject({ last_quantity: 4, last_unit: 'oz' });
+  });
 });
 
 // FU-FOODLOG-126: offline, the week cannot be read. Recent stays usable from

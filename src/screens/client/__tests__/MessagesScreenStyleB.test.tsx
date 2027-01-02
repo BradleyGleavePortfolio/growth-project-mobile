@@ -77,6 +77,7 @@ jest.mock('@react-navigation/native', () => ({
 import MessagesScreen from '../MessagesScreen';
 import { useMessageOutboxDrain } from '../../../hooks/useMessageOutbox';
 import { sendCardViaOutbox } from '../../../services/messageOutbox';
+import { runSessionWrite } from '../../../services/sessionFence';
 
 function Host() {
   useMessageOutboxDrain();
@@ -520,6 +521,88 @@ describe('R3: offline is the calm state the mockup draws', () => {
     await ready(u);
     expect(mockList).toHaveBeenCalledTimes(calls + 1);
     expect(u.queryByText(ERR)).toBeNull();
+  });
+});
+
+/** WALK-MENDS-M: nothing answers without a signal, so the page has what the phone kept of the last read. */
+describe('no signal: the chat read before is on the page', () => {
+  const KEPT = 'messages_thread_client_client-1';
+  const NOTHING_YET = 'Your messages show when you reconnect.';
+  const down = async () => { throw axiosErr(); };
+  const noSignal = () => {
+    NetInfo.__setState(OFF);
+    mockList.mockImplementation(down);
+    mockCoachGet.mockImplementation(down);
+    getMock.mockImplementation(down);
+    serve('net');
+  };
+  const readThenLeave = async () => {
+    const u = await render(<App />);
+    await u.findByLabelText('Message text');
+    await u.rerender(<App thread={false} />);
+    return u;
+  };
+  const back = async (u: U) => {
+    await u.rerender(<App />);
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  };
+  const box = (u: U) => !!u.queryByLabelText('Message text');
+
+  it('the old messages and the box are there; what is written waits and goes out once when the signal returns', async () => {
+    const u = await readThenLeave();
+    noSignal();
+    await back(u);
+    expect(u.getByLabelText(/Message: from the coach/)).toBeTruthy();
+    expect(u.getByLabelText(/Message: answer/)).toBeTruthy();
+    expect([box(u), u.queryByText(NOTHING_YET), u.queryByText(ERR), u.queryByText('Load older')]).toEqual([true, null, null, null]);
+    await sendText(u, 'written in the gym');
+    expect(await u.findByText('Waiting to send')).toBeTruthy();
+    mockList.mockImplementation(async () => ({ data: [row({ id: 'm1', sender_id: 'coach-9', body: 'from the coach' })] }));
+    serve('ok');
+    await net(ON);
+    await waitFor(() => expect(delivered).toEqual(['written in the gym']));
+  });
+
+  it('nothing kept: one short line says why, and there is no box', async () => {
+    noSignal();
+    const u = await render(<App />);
+    expect(await u.findByText(NOTHING_YET)).toBeTruthy();
+    expect([box(u), u.queryByText(ERR)]).toEqual([false, null]);
+  });
+
+  it('with a signal the kept messages come first and the box waits for the server, as before (FX-872)', async () => {
+    const u = await readThenLeave();
+    let answer: () => void = () => undefined;
+    mockList.mockImplementation(() => new Promise((r) => { answer = () => r({ data: [], headers: { 'x-conversation-closed': 'true' } }); }));
+    await back(u);
+    expect(u.getByLabelText(/Message: from the coach/)).toBeTruthy();
+    expect(box(u)).toBe(false);
+    await act(async () => answer());
+    expect([box(u), u.queryByLabelText(/Message: from the coach/)]).toEqual([false, null]);
+  });
+
+  it.each([
+    ['closed', async () => ({ data: [], headers: { 'x-conversation-closed': 'true' } })],
+    ['without a coach', async () => { throw Object.assign(axiosErr(), { response: { status: 409, data: { code: 'NO_COACH_ASSIGNED' } } }); }],
+  ])('a chat that was %s when it was last read has no old messages and no box', async (_how, answer) => {
+    const u = await readThenLeave();
+    mockList.mockImplementation(answer);
+    await back(u);
+    await u.rerender(<App thread={false} />);
+    noSignal();
+    await back(u);
+    expect([box(u), u.queryByLabelText(/Message: from the coach/)]).toEqual([false, null]);
+  });
+
+  it('an answer that lands after the sign-out wiped the phone is not kept', async () => {
+    const u = await readThenLeave();
+    expect(stored.get(KEPT)).toContain('from the coach');
+    let answer: () => void = () => undefined;
+    mockList.mockImplementation(() => new Promise((r) => { answer = () => r({ data: [row({ id: 'm1', sender_id: 'coach-9', body: 'from the coach' })] }); }));
+    await back(u);
+    await runSessionWrite(undefined, async () => stored.clear());
+    await act(async () => answer());
+    expect(stored.get(KEPT)).toBeUndefined();
   });
 });
 

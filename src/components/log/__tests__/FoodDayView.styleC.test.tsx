@@ -173,6 +173,16 @@ describe('C_workout: the workout from Train on the same line', () => {
     expect(await screen.findByText('Before Full body A. Logs under Snacks.')).toBeTruthy();
   });
 
+  it('a finished workout stands at the time it was finished, on this phone, and says Done (WALK-MENDS-M)', async () => {
+    workouts = [{ id: 'w1', scheduled_for: today, scheduled_time: '18:00', completed_at: new Date(`${today}T11:20:00`).toISOString(), workout_plan: { name: 'Full body A' } }];
+    serve(timed);
+    await show(cDay);
+    const w = await screen.findByTestId('food-day-workout');
+    expect([within(w).getByText('11:20 am'), within(w).getByText('Done'), within(w).getByTestId('food-day-workout-done')]).toBeTruthy();
+    expect(w.props.accessibilityLabel).toBe('11:20 am. Workout. Full body A. Done');
+    expect(order()).toEqual(['food-day-slot-b', 'food-day-extra-2', 'food-day-workout', 'food-day-slot-l', 'food-day-now', 'food-day-next', 'food-day-slot-d']);
+  });
+
   it('a workout of a ready program goes by its own name, as on Home and in Train', async () => {
     const flag = jest.replaceProperty(featureFlags as { clientHomeRings: boolean }, 'clientHomeRings', true);
     workouts = [{ id: 'w1', scheduled_for: today, scheduled_time: '18:00', completed_at: null, workout_plan: { name: 'Week 1 · Steady Foundations · Session A' } }];

@@ -68,6 +68,7 @@ import { useMessageOutbox, useOwnPhotos } from '../../hooks/useMessageOutbox';
 import { drainOutbox, isTransient, outboxOn, readOutbox, refusal, removeFromOutbox, sendingKey, sendPhotosViaOutbox, sendViaOutbox, settleOutbox, takeBackRefused, type OutboxEvent } from '../../services/messageOutbox';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
 import { nameOrNull, YOUR_COACH } from '../../utils/userName';
+import { sessionGeneration } from '../../services/sessionFence';
 
 interface Message {
   id: string;
@@ -96,6 +97,8 @@ export function cacheKeyFor(userId: string): string {
   return `${CACHE_KEY_PREFIX}${userId}`;
 }
 const keepForNextStart = (uid: string, rows: Message[]) => void cacheStorage.set(cacheKeyFor(uid), JSON.stringify(forNextStart(rows)));
+/** Under the band "You are offline": in place of an empty page while the phone has no message to show. */
+const NO_SIGNAL = 'Your messages show when you reconnect.';
 
 /**
  * BACK-TO-ORIGIN-M: every tab can hold this chat, so it can be open more than once. The open ones, the one last on screen
@@ -262,22 +265,28 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   // otherwise flash through. Fails open on API failure.
   const { serverHydrationComplete } = useBlockedUsersHydration(currentUser?.id);
 
+  // WALK-MENDS-M: the phone's store answers later, never at once (storage/mmkv: getString has no answer in any build), so the
+  // read of the chat waits for it. Only an open chat is kept: one that is closed or has no coach leaves nothing.
+  const kept = useRef<Promise<void>>(Promise.resolve());
+  const [keptOpen, setKeptOpen] = useState(false);
   useEffect(() => {
-    if (!currentUser?.id) return;
-    const cached = cacheStorage.getString(cacheKeyFor(currentUser.id));
-    if (cached) {
-      try {
-        const parsed = JSON.parse(cached) as Message[];
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          onPage.current = parsed; // on the page before the next read asks: a row the server no longer has goes
-          setMessages(parsed);
-          setLoading(false);
-        }
-      } catch {
-        // Corrupt cache — ignore.
-      }
-    }
+    const uid = currentUser?.id;
+    if (!uid) return undefined;
+    let here = true;
+    kept.current = Promise.resolve().then(() => cacheStorage.getStringAsync(cacheKeyFor(uid))).then((cached) => {
+      const rows = cached ? (JSON.parse(cached) as Message[]) : [];
+      if (!here || !Array.isArray(rows) || rows.length === 0 || onPage.current.length > 0) return;
+      onPage.current = rows; // on the page before the next read asks: a row the server no longer has goes
+      setMessages(rows);
+      setKeptOpen(true);
+    }).catch(() => undefined); // nothing that can be read: the server brings the chat
+    return () => { here = false; };
   }, [currentUser?.id]);
+  // With no signal nobody can be asked: a chat that was open when it was last read stays open, and what is written waits in the
+  // outbox. With one the server answers first, as ever (FX-872).
+  useEffect(() => {
+    if (keptOpen && !online) setSaid((was) => was ?? { at: 0, closed: false, side: null });
+  }, [keptOpen, online]);
 
   // A block made or lifted on another phone: the read of the chat says so and this phone's own list does not yet, so the
   // page behind the name would offer the wrong one of Block and Unblock, and a lifted block would go on closing the chat.
@@ -308,6 +317,8 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   });
   /** Reads the newest page. The one way in for every read of it, so what it brings is marked by the one rule. */
   const load = useCallback(async (): Promise<void> => {
+    await kept.current;
+    const session = sessionGeneration();
     const asked = onPage.current;
     const at = closedRefusals.next();
     try {
@@ -324,7 +335,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
       setNoCoach(false);
       void loadCoachReview();
       const uid = currentUser?.id;
-      if (uid) {
+      if (uid && session === sessionGeneration()) { // the sign-out has wiped the phone and this page is still there: nothing is kept again
         setMessages((current) => {
           keepForNextStart(uid, current);
           return current;
@@ -336,6 +347,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
       if (errorStatus(err) === 409 || code === 'NO_COACH_ASSIGNED') {
         setNoCoach(true);
         setMessages([]);
+        if (currentUser?.id) keepForNextStart(currentUser.id, []);
       } else {
         console.error('client MessagesScreen: load failed', err);
         setError('Messages could not be loaded. Tap to try again.');
@@ -897,6 +909,8 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
         <TouchableOpacity style={styles.errorBanner} onPress={load} accessibilityRole="button" accessibilityLabel="Retry loading messages">
           <Text style={styles.errorBannerText}>{error}</Text>
         </TouchableOpacity>
+      ) : error && !closed && visibleMessages.length === 0 ? (
+        <View style={styles.errorBanner}><Text style={styles.errorBannerText}>{NO_SIGNAL}</Text></View>
       ) : null}
 
       {/* ED.6 — coach-is-watching micro-signal at the top of the thread. Gated
@@ -925,7 +939,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
         }
         ListFooterComponent={styleB && !online ? <StyleBQueued count={visibleMessages.filter((m) => m.outbox === 'waiting').length} /> : undefined}
         ListHeaderComponent={
-          hasMoreOlder && visibleMessages.length > 0 ? (
+          hasMoreOlder && visibleMessages.length > 0 && (online || !styleB) ? (
             <TouchableOpacity
               onPress={loadOlder}
               disabled={loadingOlder}

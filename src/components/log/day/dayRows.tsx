@@ -89,15 +89,16 @@ export function nowRow(s: Styles, min: number, onAdd: () => void) {
 }
 
 /** C_workout: the day's workout from Train on the timeline (plan, usual and first days alike). */
-export function workoutRow(s: Styles, name: string, min: number | null) {
+export function workoutRow(s: Styles, { name, min, done }: { name: string; min: number | null; done: boolean }, reduced: boolean) {
   return (
     <View key="workout" style={s.row} testID="food-day-workout" accessible
-      accessibilityLabel={`${min != null ? `${clockOf(min)}. ` : ''}Workout. ${name}`}>
+      accessibilityLabel={`${min != null ? `${clockOf(min)}. ` : ''}Workout. ${name}${done ? '. Done' : ''}`}>
       <Text style={s.time}>{min != null ? clockOf(min) : ''}</Text>
-      <View style={s.rail}><View style={s.line} /><View style={s.workoutMark} /></View>
+      <View style={s.rail}><View style={s.line} />{done ? <Mark done reduced={reduced} style={s.mark} fill={s.markFill} testID="food-day-workout-done" /> : <View style={s.workoutMark} />}</View>
       <View style={s.body}>
         <Text style={s.eyebrow}>WORKOUT</Text>
         <Text style={s.sansName}>{name}</Text>
+        {done ? <Text style={s.meta}>Done</Text> : null}
       </View>
     </View>
   );

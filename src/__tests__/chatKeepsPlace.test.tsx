@@ -21,7 +21,7 @@ const mockStored = new Map<string, string>();
 /** What the phone kept, for a build whose storage answers at once. */
 const mockCold = new Map<string, string>();
 jest.mock('../storage/mmkv', () => {
-  const store = { getString: (k: string) => mockCold.get(k), getStringAsync: async () => undefined, set: async (k: string, v: string) => { mockStored.set(k, v); }, delete: async () => undefined };
+  const store = { getString: () => undefined, getStringAsync: async (k: string) => mockCold.get(k), set: async (k: string, v: string) => { mockStored.set(k, v); }, delete: async () => undefined };
   return { prefsStorage: store, cacheStorage: store };
 });
 type Ask = { before?: string; limit: number };

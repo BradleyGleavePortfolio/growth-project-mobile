@@ -64,6 +64,9 @@ export interface ChallengeProgressSheetProps {
 }
 
 /** Clamp a fraction into [0, 1]; null target -> null (no bar, only a raw value). */
+/** "100,000", "2.55": a total as a person reads it. */
+const said = (total: number): string => total.toLocaleString('en-US');
+
 function fractionFor(value: number, target: number | null): number | null {
   if (target === null || target <= 0) return null;
   return Math.min(Math.max(value / target, 0), 1);
@@ -261,8 +264,8 @@ export default function ChallengeProgressSheet({
     nextFraction === null ? null : `${Math.round(nextFraction * 100)}%`;
   const goalLabel =
     target === null
-      ? `${nextValue}${unit ? ` ${unit}` : ''} logged`
-      : `${nextValue} of ${target}${unit ? ` ${unit}` : ''}`;
+      ? `${said(nextValue)}${unit ? ` ${unit}` : ''} logged`
+      : `${said(nextValue)} of ${said(target)}${unit ? ` ${unit}` : ''}`;
 
   const done = (
     <HapticPressable
@@ -402,7 +405,7 @@ export default function ChallengeProgressSheet({
                 accessibilityLiveRegion="polite"
                 testID={`${testID ?? 'challenge-progress'}-ask`}
               >
-                {`Change your total from ${current} to ${nextValue}${unit ? ` ${unit}` : ''}?`}
+                {`Change your total from ${said(current)} to ${said(nextValue)}${unit ? ` ${unit}` : ''}?`}
               </Text>
               <HapticPressable
                 intent="success"
@@ -464,7 +467,7 @@ export default function ChallengeProgressSheet({
               accessibilityLiveRegion="polite"
               testID={`${testID ?? 'challenge-progress'}-monotonic-clamp`}
             >
-              {`Keeping your saved total at ${current}${unit ? ` ${unit}` : ''}.`}
+              {`Keeping your saved total at ${said(current)}${unit ? ` ${unit}` : ''}.`}
             </Text>
           ) : null}
 
