@@ -18,6 +18,8 @@ let mockNeedsCoach = false;
 const mockBack = jest.fn();
 const mockJoin = jest.fn();
 const mockSupport = jest.fn();
+// Normal letters: jest's own window has them at 200 percent, where the tiles stand one under the other (REFINE-2-3).
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => ({ width: 390, height: 844, scale: 3, fontScale: 1 }) }));
 jest.mock('react-native-reanimated', () => {
   const actual = jest.requireActual('react-native-reanimated');
   return { ...actual, __esModule: true, default: actual.default, withRepeat: jest.fn(actual.withRepeat) };
