@@ -12,6 +12,8 @@ import { HapticService } from '../haptics/haptics.service';
 
 export interface QuietRowProps {
   label: string;
+  /** Before the words: the mark of the person the row is about. */
+  leading?: React.ReactNode;
   /** Right-aligned value (tabular numerals). */
   value?: string;
   /** Second line under the label. */
@@ -25,6 +27,7 @@ export interface QuietRowProps {
 }
 
 export function QuietRow({
+  leading,
   label,
   value,
   detail,
@@ -39,6 +42,7 @@ export function QuietRow({
   const a11yLabel = [label, detail, value].filter(Boolean).join(', ');
   const body = (
     <>
+      {leading ? <View style={styles.leading}>{leading}</View> : null}
       <View style={styles.text}>
         <Text style={[styles.label, { color: sc.textPrimary }]}>{label}</Text>
         {detail ? <Text style={[styles.detail, { color: sc.textMuted }]}>{detail}</Text> : null}
@@ -80,6 +84,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  leading: { marginRight: 12 },
   text: { flex: 1, paddingRight: 12 },
   label: { ...typography.body, lineHeight: 22 },
   detail: { ...typography.bodySmall, marginTop: 2 },

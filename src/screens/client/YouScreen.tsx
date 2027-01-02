@@ -6,10 +6,11 @@
  * Coachless clients get every row. Detail: src/screens/client/README.md.
  */
 import React, { useCallback, useEffect, useReducer, useRef } from 'react';
-import { Alert, Image, Platform, Pressable, StatusBar, StyleSheet, Text, View, useWindowDimensions, type ScrollView } from 'react-native';
+import { Alert, Platform, Pressable, StatusBar, StyleSheet, Text, View, useWindowDimensions, type ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
+import MonogramBadge from '../../components/community/coach/MonogramBadge';
 import api from '../../services/api';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { readUserCacheSync } from '../../lib/userCache';
@@ -199,14 +200,13 @@ export default function YouScreen() {
   };
 
   // The initial is decorative: the name sits beside it.
+  const face = [styles.avatar, segments.length > 0 ? styles.avatarInRing : null];
   const avatar = (
-    <View
-      style={[styles.avatar, segments.length > 0 ? styles.avatarInRing : null]}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
-      {initial ? <Text style={styles.avatarText}>{initial}</Text> : <Ionicons name="person-outline" size={26} color={sc.textOnAccent} />}
-    </View>
+    <MonogramBadge personId={userId} name={name} tile={face}>
+      <View style={face} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        {initial ? <Text style={styles.avatarText}>{initial}</Text> : <Ionicons name="person-outline" size={26} color={sc.textOnAccent} />}
+      </View>
+    </MonogramBadge>
   );
 
   const identity = user ? (
@@ -264,15 +264,15 @@ export default function YouScreen() {
       <View style={styles.card} testID="you-coach">
         <Overline accessibilityRole="header" style={styles.cardOverline}>{YOU_COPY.yourCoach}</Overline>
         <View style={styles.coachRow}>
-          {coach.data.avatar_url ? (
-            <Image source={{ uri: coach.data.avatar_url }} style={styles.coachAvatar} accessibilityIgnoresInvertColors />
-          ) : coachName ? (
-            <View style={styles.coachAvatar}><Text style={styles.coachInitial}>{coachName.charAt(0).toUpperCase()}</Text></View>
-          ) : (
-            <View style={styles.coachAvatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              <Ionicons name="person-outline" size={24} color={sc.textOnAccent} />
-            </View>
-          )}
+          <MonogramBadge personId={coach.data.id} avatarUrl={coach.data.avatar_url} name={coachName ?? ''} tile={styles.coachAvatar}>
+            {coachName ? (
+              <View style={styles.coachAvatar}><Text style={styles.coachInitial}>{coachName.charAt(0).toUpperCase()}</Text></View>
+            ) : (
+              <View style={styles.coachAvatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                <Ionicons name="person-outline" size={24} color={sc.textOnAccent} />
+              </View>
+            )}
+          </MonogramBadge>
           {coachName ? <Text style={styles.coachName}>{coachName}</Text> : null}
         </View>
         {coachChat.known && !coachChat.closed ? ( /* FR-880R3 (operator ruling): the same rule as Home's button */

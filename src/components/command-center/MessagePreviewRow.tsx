@@ -13,6 +13,7 @@ import {
   TouchableOpacity,
   ViewStyle,
 } from 'react-native';
+import MonogramBadge from '../community/coach/MonogramBadge';
 import { colors, spacing, typography, radius } from '../../theme/tokens';
 
 function formatRelativeTime(isoString: string): string {
@@ -26,6 +27,7 @@ function formatRelativeTime(isoString: string): string {
 }
 
 interface MessagePreviewRowProps {
+  clientId?: string;
   clientName: string;
   preview: string;
   lastMessageAt: string;
@@ -37,6 +39,7 @@ interface MessagePreviewRowProps {
 }
 
 export default function MessagePreviewRow({
+  clientId,
   clientName,
   preview,
   lastMessageAt,
@@ -63,15 +66,17 @@ export default function MessagePreviewRow({
       activeOpacity={0.75}
     >
       {/* Left: avatar initial */}
-      <View
-        style={styles.avatar}
-        accessibilityElementsHidden
-        importantForAccessibility="no"
-      >
-        <Text style={styles.avatarText}>
-          {clientName.charAt(0).toUpperCase()}
-        </Text>
-      </View>
+      <MonogramBadge personId={clientId} name={clientName} tile={styles.avatar}>
+        <View
+          style={styles.avatar}
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+        >
+          <Text style={styles.avatarText}>
+            {clientName.charAt(0).toUpperCase()}
+          </Text>
+        </View>
+      </MonogramBadge>
 
       {/* Centre: name + preview */}
       <View style={styles.content}>

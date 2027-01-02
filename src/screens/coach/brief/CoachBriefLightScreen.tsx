@@ -25,6 +25,7 @@ import {
 } from 'react-native';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
+import MonogramBadge from '../../../components/community/coach/MonogramBadge';
 import { coachBriefApi, CoachBriefApiError, type CoachBrief, type CoachBriefActionItem } from '../../../api/coachBriefApi';
 import RomanAvatar from '../../../components/roman/RomanAvatar';
 import { useStatusBarBandWhile } from '../../../components/StatusBarBand';
@@ -513,7 +514,7 @@ export default function CoachBriefLightScreen() {
                     const id = `${item.type}-${item.client_id}`;
                     const detail = name ? item.detail : undefined;
                     const go = tap(() => close(target));
-                    return [<Sub key={id} label={name ?? item.detail} detail={detail} hint={OPENS} onPress={go} testID={`brief-fold-${id}`} />];
+                    return [<Sub key={id} personId={name ? item.client_id : undefined} label={name ?? item.detail} detail={detail} hint={OPENS} onPress={go} testID={`brief-fold-${id}`} />];
                   })}
                   <Sub
                     label={`See all ${items.length}`}
@@ -532,10 +533,10 @@ export default function CoachBriefLightScreen() {
   );
 }
 
-type SubProps = { label: string; detail?: string; hint: string; onPress: () => void; all?: boolean; testID: string };
+type SubProps = { personId?: string | null; label: string; detail?: string; hint: string; onPress: () => void; all?: boolean; testID: string };
 
 /** One line inside an open fold: a client (name, detail) or "See all {n}". */
-function Sub({ label, detail, hint, onPress, all, testID }: SubProps) {
+function Sub({ personId, label, detail, hint, onPress, all, testID }: SubProps) {
   return (
     <Pressable
       onPress={onPress}
@@ -545,6 +546,7 @@ function Sub({ label, detail, hint, onPress, all, testID }: SubProps) {
       style={({ pressed }) => [styles.sub, pressed && styles.pressed]}
       testID={testID}
     >
+      <MonogramBadge personId={personId} name={label} tile={styles.subFace}>{null}</MonogramBadge>
       <View style={styles.subText}>
         <Text style={[styles.subName, all && styles.all]}>{label}</Text>
         {detail ? <Text style={styles.subDetail} numberOfLines={1}>{detail}</Text> : null}
@@ -614,6 +616,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: 'rgba(251,247,240,0.08)',
   },
+  subFace: { position: 'absolute', left: 12, width: 28, height: 28, borderRadius: radius.chip }, // in the room left of the words
   subText: { flex: 1, minWidth: 0 },
   subName: { fontFamily: 'Inter_500Medium', fontSize: 15, lineHeight: 20, color: BONE },
   subDetail: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 18, color: brand[100] },

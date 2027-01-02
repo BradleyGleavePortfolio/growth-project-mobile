@@ -24,6 +24,7 @@ import React, { useMemo, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import MonogramBadge from '../../components/community/coach/MonogramBadge';
 import HapticPressable from '../../components/HapticPressable';
 import { Monogram } from '../../components/community/SpaceTree';
 import { PrimaryButton } from '../../ui/buttons/PrimaryButton';
@@ -77,11 +78,13 @@ function ActivityItem({ row, onOpen }: { row: ActivityRow; onOpen: (r: ActivityR
       <View style={s.dotSlot}>
         {row.unread ? <View style={s.dot} testID={`coach-activity-dot-${row.id}`} /> : null}
       </View>
-      {row.actor.is_coach ? <Monogram name={row.actor.name.trim()} size={36} /> : (
-        <View style={s.tile} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Text style={s.letter} maxFontSizeMultiplier={1.3}>{row.actor.name.trim().charAt(0).toUpperCase()}</Text>
-        </View>
-      )}
+      <MonogramBadge avatarUrl={row.actor.avatar_url} name={row.actor.name} tile={s.tile}>
+        {row.actor.is_coach ? <Monogram name={row.actor.name.trim()} size={36} /> : (
+          <View style={s.tile} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Text style={s.letter} maxFontSizeMultiplier={1.3}>{row.actor.name.trim().charAt(0).toUpperCase()}</Text>
+          </View>
+        )}
+      </MonogramBadge>
       <View style={s.text}>
         <Text style={[s.title, row.unread && s.new]}>{title}</Text>
         {excerpt ? <Text style={s.excerpt} numberOfLines={2}>{row.kind === 'mention' ? `\u201c${excerpt}\u201d` : excerpt}</Text> : null}

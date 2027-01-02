@@ -1,6 +1,7 @@
 /** SEVERAL-GIVE-M: the picked as a plain list: before a meal plan is given, and with what became of each after a press. */
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import MonogramBadge from '../../../components/community/coach/MonogramBadge';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { radius, typography } from '../../../theme/tokens';
 import { mealStyles as ms } from '../meals/mealUi';
@@ -18,12 +19,15 @@ export function PersonRow({ id, name, heavy, line, spoken, first, end }: { id: s
   const quiet = useQuietInk();
   // Without the email that tells two of one name apart.
   const initials = name.replace(/ \(.*\)$/, '').split(/\s+/).filter(Boolean).map((w) => w[0]);
+  const disc = [s.disc, { borderColor: sc.surface.sageLine }];
   return (
     <View style={[s.row, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: sc.border }]} testID={`person-${id}`}>
       <View accessible accessibilityLabel={spoken} style={s.who}>
-        <View style={[s.disc, { borderColor: sc.surface.sageLine }]}>
-          <Text style={[s.initials, { color: sc.accentText }]} maxFontSizeMultiplier={1.3}>{[initials[0], initials.length > 1 ? initials[initials.length - 1] : ''].join('').toUpperCase()}</Text>
-        </View>
+        <MonogramBadge personId={id} name={name} tile={disc}>
+          <View style={disc}>
+            <Text style={[s.initials, { color: sc.accentText }]} maxFontSizeMultiplier={1.3}>{[initials[0], initials.length > 1 ? initials[initials.length - 1] : ''].join('').toUpperCase()}</Text>
+          </View>
+        </MonogramBadge>
         <View style={ms.fill}>
           <Text style={[s.name, { color: sc.textPrimary }]}>{name}</Text>
           {heavy}
