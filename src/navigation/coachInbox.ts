@@ -26,10 +26,12 @@ export const onMessagesTap = new Set<() => void>();
  * it comes to the front and on its pull, so a chat the coach has just read leaves both at once. useCoachUnreadPolling
  * listens and makes one request of the calls of one second.
  */
-export const onUnreadWanted = new Set<() => void>();
+export const onUnreadWanted = new Set<(now?: boolean) => void>();
 export const readUnreadAgain = (): void => {
   if (chatOpensSpaces()) onUnreadWanted.forEach((read) => read());
 };
+/** The server has just taken a chat as read. Asked at once, also within that second: an answer from before still counts the chat. */
+export const chatWasRead = (): void => onUnreadWanted.forEach((read) => read(true));
 
 /** The number of the tab's own badge (useCoachUnreadPolling) for the row "Client messages": undefined until one was read. */
 export const CoachUnread = createContext<number | undefined>(undefined);

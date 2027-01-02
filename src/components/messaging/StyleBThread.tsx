@@ -20,8 +20,13 @@ import { RomanDraftFrame, romanMarked, romanMarkedBubble, type RomanDraftContext
 import { SharedCard, sharedCardLabel } from '../share/shareCards';
 import { ChatPhotos, type PhotoGone } from './ChatPhotos';
 
-/** `sending`: a message with photos, which takes its time. */
-export type SendState = 'sent' | 'failed' | 'waiting' | 'sending';
+/** `sending`: a message with photos, which takes its time. `away`: written for an earlier coach, it never goes (UNSENT-STAYS). */
+export type SendState = 'sent' | 'failed' | 'waiting' | 'sending' | 'away';
+
+/** Under a message that stays on this phone: whom it was for, and on a line of its own what a tap offers. */
+export const awayLine = (name: string | undefined, hasWords: boolean) => `Not sent. This was for ${name || 'your last coach'}.\nTap to ${hasWords ? 'copy or ' : ''}delete`;
+/** The same for a screen reader, in one breath. */
+export const awaySaid = (line: string | undefined) => line?.replace('\n', ' ');
 
 /** Style B time marks read "6:03 pm". */
 export function timeB(iso: string): string {
@@ -138,6 +143,8 @@ export interface StyleBBubbleProps {
   reduceMotion: boolean;
   onLongPress: (m: BubbleMessage) => void;
   onRetry: () => void;
+  /** `away`: the line under it (awayLine). A tap on it opens the menu, as a hold does. */
+  away?: string;
   /** ROMANMARK: the coach's rows carry it; a drafted one gets the Roman mark (RomanDraftFrame). */
   draftContext?: RomanDraftContext;
   /** A photo of this message that is not there: the page reads the message again (usePhotoGone). */
@@ -146,18 +153,19 @@ export interface StyleBBubbleProps {
   onCheckIn?: (m: BubbleMessage) => void;
 }
 
-export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent, animateIn, reduceMotion, onLongPress, onRetry, draftContext, onPhotoGone, onCheckIn }: StyleBBubbleProps): React.ReactElement {
+export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent, animateIn, reduceMotion, onLongPress, onRetry, away, draftContext, onPhotoGone, onCheckIn }: StyleBBubbleProps): React.ReactElement {
   const marked = romanMarked(message, draftContext);
   const longPress = () => {
     HapticService.selection();
     onLongPress(message);
   };
+  const apart = isMe && state === 'away';
   const failed = isMe && state === 'failed';
   const waiting = isMe && state === 'waiting';
   const card = message.deleted ? undefined : message.card;
   const photos = message.deleted ? undefined : message.photos;
   const checkIn = message.checkIn && !message.deleted && onCheckIn ? () => onCheckIn(message) : undefined;
-  const filled = isMe && !failed && !waiting && !card;
+  const filled = isMe && !failed && !waiting && !apart && !card;
   const text = filled ? c.onMine : c.ink;
   const enter = useRef(new Animated.Value(animateIn ? 0 : 1)).current;
   useEffect(() => {
@@ -177,17 +185,17 @@ export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent,
   const marks = `${message.edited ? ' Edited.' : ''}${message.pinned ? ' Pinned.' : ''} Long press for actions.`;
   const quoted = message.deleted ? undefined : message.parent?.body;
   const time = groupEnd ? timeB(message.created_at) : '';
-  const meta = failed || waiting ? '' : `${message.pinned ? 'Pinned  ' : ''}${message.edited ? 'Edited  ' : ''}${time}`.trim();
+  const meta = failed || waiting || apart ? '' : `${message.pinned ? 'Pinned  ' : ''}${message.edited ? 'Edited  ' : ''}${time}`.trim();
   const metaInside = !!meta && !photos && !card && !checkIn;
   const shape = isMe ? s.mine : s.theirs;
-  const edge = failed ? [s.edge, { borderColor: c.warmEdge }] : waiting ? [s.edge, s.dashed, { borderColor: c.muted }] : undefined;
+  const edge = failed || apart ? [s.edge, { borderColor: c.warmEdge }] : waiting ? [s.edge, s.dashed, { borderColor: c.muted }] : undefined;
 
   const pictures = photos ? (
     <ChatPhotos id={message.id} photos={photos} said={photos.words ? undefined : `${photosSaid}${marks}`} edge={edge} onSendAgain={failed ? onRetry : undefined} onLongPress={longPress} onGone={onPhotoGone} />
   ) : null;
   const bubble = (
     <Pressable
-      onPress={failed ? onRetry : undefined}
+      onPress={failed ? onRetry : apart ? longPress : undefined}
       onLongPress={longPress}
       delayLongPress={350}
       accessibilityRole="button"
@@ -207,7 +215,7 @@ export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent,
       ]}
     >
       {quoted !== undefined ? (
-        <View accessibilityLabel={`Replying to: ${quoted}`} style={[s.quote, { backgroundColor: filled ? withAlpha(c.onMine, 0.14) : c.quote }, waiting || failed ? { borderWidth: StyleSheet.hairlineWidth, borderColor: c.line } : null]}>
+        <View accessibilityLabel={`Replying to: ${quoted}`} style={[s.quote, { backgroundColor: filled ? withAlpha(c.onMine, 0.14) : c.quote }, waiting || failed || apart ? { borderWidth: StyleSheet.hairlineWidth, borderColor: c.line } : null]}>
           <Text numberOfLines={2} style={[s.quoteText, { color: filled ? c.onMine : c.muted }]}>{quoted}</Text>
         </View>
       ) : null}
@@ -248,10 +256,10 @@ export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent,
           <Text style={[s.meta, { color: c.muted }]}>Waiting to send</Text>
         </View>
       ) : null}
-      {failed ? (
-        <TouchableOpacity onPress={onRetry} accessibilityRole="button" accessibilityLabel="Not sent. Tap to send again" style={[s.status, s.retry]}>
+      {failed || apart ? (
+        <TouchableOpacity onPress={apart ? longPress : onRetry} accessibilityRole="button" accessibilityLabel={apart ? awaySaid(away) : 'Not sent. Tap to send again'} style={[s.status, s.retry, apart && s.away]}>
           <Ionicons name="alert-circle-outline" size={14} color={c.warm} />
-          <Text style={[s.meta, { color: c.warm }]}>Not sent. Tap to send again</Text>
+          <Text style={[s.meta, { color: c.warm }, apart && s.awayText]}>{apart ? away : 'Not sent. Tap to send again'}</Text>
         </TouchableOpacity>
       ) : null}
       {readAt ? <Text style={[s.meta, { color: c.muted }]}>{`Read ${timeB(readAt)}`}</Text> : null}
@@ -342,6 +350,8 @@ const s = StyleSheet.create({
   meta: { ...typography.bodySmall, fontSize: 13, lineHeight: 18, marginTop: 4, paddingHorizontal: 4, fontVariant: ['tabular-nums'] },
   status: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 4 },
   retry: { minHeight: layout.touchMin },
+  away: { maxWidth: '80%' }, // as wide as a bubble may be: a long name goes on a second line
+  awayText: { flexShrink: 1, textAlign: 'right' },
   queued: { alignSelf: 'flex-end', borderRadius: radius.chip, paddingHorizontal: 16, paddingVertical: 8, marginTop: 4 },
   first: { flex: 1, justifyContent: 'center', paddingVertical: 48, gap: 20 },
   hero: { borderRadius: radius.sheet, padding: 24, gap: 16 },

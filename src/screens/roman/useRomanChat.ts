@@ -43,6 +43,8 @@ import { failedSendKeepsKey } from '../../lib/sendOnce';
 
 /** Page size for the initial / "load older" message fetch (<= backend cap 100). */
 const PAGE_LIMIT = 30;
+/** ROMAN-LOGS-M: the client's chat draws the box that logs a meal, so it asks for it; the coach's room asks for nothing new. */
+const asksFor = (surface: RomanSurface) => (surface === 'client' ? { logBox: true } : {});
 
 export type RomanChatPhase =
   | 'loading' // opening the session / loading first page
@@ -111,6 +113,8 @@ export interface UseRomanChatResult {
    * `sendOnce.keep()` is called when the send failed in a way that keeps it for Send again (lib/sendOnce.ts).
    */
   send: (content: string, sendOnce?: RomanSendOnce) => Promise<RomanSendOutcome>;
+  /** ROMAN-LOGS-M: reads the boxes of the newest messages again; the page read, or null. */
+  readBoxes: () => Promise<RomanMessage[] | null>;
   clearSendError: () => void;
 }
 
@@ -163,7 +167,7 @@ export function useRomanChat(surface: RomanSurface): UseRomanChatResult {
         logger.warn('useRomanChat.greetingHistory', err);
       }
       const s = await openOrResumeSession(surface);
-      const page = await listMessages(s.id, { limit: PAGE_LIMIT });
+      const page = await listMessages(s.id, { limit: PAGE_LIMIT, ...asksFor(surface) });
       if (!active.current) return;
       sessionRef.current = s;
       setSession(s);
@@ -222,6 +226,7 @@ export function useRomanChat(surface: RomanSurface): UseRomanChatResult {
       const page = await listMessages(s.id, {
         cursor: nextCursor,
         limit: PAGE_LIMIT,
+        ...asksFor(surface),
       });
       if (!active.current) return;
       // Older messages prepend (oldest-first list).
@@ -234,7 +239,7 @@ export function useRomanChat(surface: RomanSurface): UseRomanChatResult {
     } finally {
       if (active.current) setLoadingOlder(false);
     }
-  }, [nextCursor, loadingOlder]);
+  }, [nextCursor, loadingOlder, surface]);
 
   const send = useCallback(async (content: string, sendOnce?: RomanSendOnce): Promise<RomanSendOutcome> => {
     const trimmed = content.trim();
@@ -269,7 +274,7 @@ export function useRomanChat(surface: RomanSurface): UseRomanChatResult {
 
     let reply: RomanAssistantReply;
     try {
-      reply = await sendMessage(s.id, trimmed, { idempotencyKey: sendOnce?.key });
+      reply = await sendMessage(s.id, trimmed, { idempotencyKey: sendOnce?.key, ...asksFor(surface) });
     } catch (err) {
       logger.warn('useRomanChat.send', err);
       // SEND-ONCE-PHONE: no answer, a timeout, a 5xx, a cut stream or ROMAN_REPLY_PENDING may have stored this send
@@ -295,7 +300,7 @@ export function useRomanChat(surface: RomanSurface): UseRomanChatResult {
           });
         }
         try {
-          const page = await listMessages(s.id, { limit: PAGE_LIMIT });
+          const page = await listMessages(s.id, { limit: PAGE_LIMIT, ...asksFor(surface) });
           if (active.current) {
             setMessages([...page.messages].reverse());
             setNextCursor(page.nextCursor);
@@ -345,13 +350,14 @@ export function useRomanChat(surface: RomanSurface): UseRomanChatResult {
       interrupted: reply.interrupted,
       createdAt: new Date().toISOString(),
       ...(reply.safetyActions ? { safetyActions: reply.safetyActions } : {}),
+      ...(reply.logBox ? { logBox: reply.logBox } : {}),
     };
     setMessages((prev) => [...prev, localAssistant]);
 
     try {
       // Reconcile with the canonical backend page so the optimistic stand-ins
       // are replaced by their persisted shapes (real ids, ordering, cursor).
-      const page = await listMessages(s.id, { limit: PAGE_LIMIT });
+      const page = await listMessages(s.id, { limit: PAGE_LIMIT, ...asksFor(surface) });
       if (active.current) {
         setMessages([...page.messages].reverse());
         setNextCursor(page.nextCursor);
@@ -366,7 +372,24 @@ export function useRomanChat(surface: RomanSurface): UseRomanChatResult {
       if (active.current) setSending(false);
     }
     return 'sent';
-  }, []);
+  }, [surface]);
+
+  // ROMAN-LOGS-M: the boxes as the server has them now (a food went out of the phone's queue, or was taken out on Food).
+  // Only the boxes of messages that are drawn change; no row comes or goes. Null: not read.
+  const readBoxes = useCallback(async (): Promise<RomanMessage[] | null> => {
+    const s = sessionRef.current;
+    if (!s) return null;
+    try {
+      const page = await listMessages(s.id, { limit: PAGE_LIMIT, ...asksFor(surface) });
+      if (!active.current || sessionRef.current?.id !== s.id) return null;
+      const now = new Map(page.messages.flatMap((m) => (m.logBox ? [[m.id, m.logBox] as const] : [])));
+      setMessages((prev) => prev.map((m) => (m.logBox && now.has(m.id) ? { ...m, logBox: now.get(m.id) } : m)));
+      return page.messages;
+    } catch (err) {
+      logger.warn('useRomanChat.readBoxes', err);
+      return null;
+    }
+  }, [surface]);
 
   const clearSendError = useCallback(() => setSendError(null), []);
 
@@ -382,6 +405,7 @@ export function useRomanChat(surface: RomanSurface): UseRomanChatResult {
     reload: open,
     loadOlder,
     send,
+    readBoxes,
     clearSendError,
   };
 }

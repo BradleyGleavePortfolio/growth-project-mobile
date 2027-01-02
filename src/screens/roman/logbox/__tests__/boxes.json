@@ -1,0 +1,647 @@
+{
+ "eggs": {
+  "message": "Two eggs and toast with butter",
+  "say": "Here is what I would log. Nothing is logged until you confirm.",
+  "box": {
+   "id": "m-box",
+   "kind": "log",
+   "state": "waiting",
+   "replaces_text": true,
+   "day": "2027-01-02",
+   "meal": "breakfast",
+   "expires_at": "2027-01-04T08:00:00.000Z",
+   "lines": [
+    {
+     "asked": "eggs",
+     "amount_said": true,
+     "vague": null,
+     "food": {
+      "name": "Egg, whole, raw",
+      "brand": null,
+      "label": "2 large",
+      "quantity": 2,
+      "unit": "serving",
+      "grams": 100,
+      "kcal": 143,
+      "protein_g": 13,
+      "carbs_g": 1,
+      "fat_g": 10,
+      "save": {
+       "food_item_id": "seed Egg, whole, raw",
+       "quantity_multiplier": 1,
+       "original_quantity": 2,
+       "original_unit": "serving"
+      },
+      "source": "usda",
+      "source_id": null,
+      "item": {
+       "id": "seed Egg, whole, raw",
+       "name": "Egg, whole, raw",
+       "brand_or_restaurant": null,
+       "serving_description": "1 large (50g)",
+       "serving_size_grams": 50,
+       "calories": 143,
+       "protein_g": 12.6,
+       "carbs_g": 0.7,
+       "fat_g": 9.5,
+       "tags": [
+        "seed:common-foods",
+        "category:Dairy and Egg Products"
+       ],
+       "nutrient_basis": "PER_100G",
+       "supports_volume_units": false,
+       "basic_food": true
+      }
+     },
+     "options": [],
+     "measures": [],
+     "status": "ready",
+     "key": "m-box:0",
+     "entry_id": null,
+     "removed": false
+    },
+    {
+     "asked": "toast",
+     "amount_said": false,
+     "vague": null,
+     "food": {
+      "name": "Bread, white, commercially prepared, toasted",
+      "brand": null,
+      "label": "1 slice",
+      "quantity": 27,
+      "unit": "g",
+      "grams": 27,
+      "kcal": 78,
+      "protein_g": 2,
+      "carbs_g": 15,
+      "fat_g": 1,
+      "save": {
+       "food_item_id": "usda 174925",
+       "quantity_multiplier": 0.27,
+       "original_quantity": 27,
+       "original_unit": "g"
+      },
+      "source": "usda",
+      "source_id": "usda:174925",
+      "item": {
+       "id": "usda 174925",
+       "name": "Bread, white, commercially prepared, toasted",
+       "brand_or_restaurant": null,
+       "serving_description": "1 oz",
+       "serving_size_grams": 28.4,
+       "calories": 290,
+       "protein_g": 9,
+       "carbs_g": 54.5,
+       "fat_g": 4,
+       "tags": [
+        "usda:174925",
+        "basic-food",
+        "category:Baked Products"
+       ],
+       "nutrient_basis": "PER_100G",
+       "supports_volume_units": false,
+       "basic_food": true
+      }
+     },
+     "options": [],
+     "measures": [],
+     "status": "ready",
+     "key": "m-box:1",
+     "entry_id": null,
+     "removed": false
+    },
+    {
+     "asked": "butter",
+     "amount_said": false,
+     "vague": null,
+     "food": {
+      "name": "Butter, salted",
+      "brand": null,
+      "label": "1 tablespoon",
+      "quantity": 1,
+      "unit": "serving",
+      "grams": 14,
+      "kcal": 100,
+      "protein_g": 0,
+      "carbs_g": 0,
+      "fat_g": 11,
+      "save": {
+       "food_item_id": "seed Butter, salted",
+       "quantity_multiplier": 0.14,
+       "original_quantity": 1,
+       "original_unit": "serving"
+      },
+      "source": "usda",
+      "source_id": null,
+      "item": {
+       "id": "seed Butter, salted",
+       "name": "Butter, salted",
+       "brand_or_restaurant": null,
+       "serving_description": "1 tbsp (14g)",
+       "serving_size_grams": 14,
+       "calories": 717,
+       "protein_g": 0.9,
+       "carbs_g": 0.1,
+       "fat_g": 81.1,
+       "tags": [
+        "seed:common-foods",
+        "category:Fats and Oils"
+       ],
+       "nutrient_basis": "PER_100G",
+       "supports_volume_units": true,
+       "cup_grams": 224,
+       "tbsp_grams": 14,
+       "tsp_grams": 4.7,
+       "basic_food": true
+      }
+     },
+     "options": [],
+     "measures": [],
+     "status": "ready",
+     "key": "m-box:2",
+     "entry_id": null,
+     "removed": false
+    }
+   ],
+   "total": {
+    "kcal": 321,
+    "protein_g": 15
+   }
+  }
+ },
+ "cake": {
+  "message": "Two eggs and a slice of Grandma’s plum cake",
+  "say": "Here is what I would log. Nothing is logged until you confirm.",
+  "box": {
+   "id": "m-box",
+   "kind": "log",
+   "state": "waiting",
+   "replaces_text": true,
+   "day": "2027-01-02",
+   "meal": "breakfast",
+   "expires_at": "2027-01-04T08:00:00.000Z",
+   "lines": [
+    {
+     "asked": "eggs",
+     "amount_said": true,
+     "vague": null,
+     "food": {
+      "name": "Egg, whole, raw",
+      "brand": null,
+      "label": "2 large",
+      "quantity": 2,
+      "unit": "serving",
+      "grams": 100,
+      "kcal": 143,
+      "protein_g": 13,
+      "carbs_g": 1,
+      "fat_g": 10,
+      "save": {
+       "food_item_id": "seed Egg, whole, raw",
+       "quantity_multiplier": 1,
+       "original_quantity": 2,
+       "original_unit": "serving"
+      },
+      "source": "usda",
+      "source_id": null,
+      "item": {
+       "id": "seed Egg, whole, raw",
+       "name": "Egg, whole, raw",
+       "brand_or_restaurant": null,
+       "serving_description": "1 large (50g)",
+       "serving_size_grams": 50,
+       "calories": 143,
+       "protein_g": 12.6,
+       "carbs_g": 0.7,
+       "fat_g": 9.5,
+       "tags": [
+        "seed:common-foods",
+        "category:Dairy and Egg Products"
+       ],
+       "nutrient_basis": "PER_100G",
+       "supports_volume_units": false,
+       "basic_food": true
+      }
+     },
+     "options": [],
+     "measures": [],
+     "status": "ready",
+     "key": "m-box:0",
+     "entry_id": null,
+     "removed": false
+    },
+    {
+     "asked": "Grandma's plum cake",
+     "amount_said": false,
+     "vague": null,
+     "food": null,
+     "options": [],
+     "measures": [],
+     "status": "not_found",
+     "key": "m-box:1",
+     "entry_id": null,
+     "removed": false
+    }
+   ],
+   "total": {
+    "kcal": 143,
+    "protein_g": 13
+   }
+  }
+ },
+ "mixed": {
+  "message": "Two eggs and a bowl of oatmeal",
+  "say": "Here is what I would log. Nothing is logged until you confirm.",
+  "box": {
+   "id": "m-box",
+   "kind": "log",
+   "state": "waiting",
+   "replaces_text": true,
+   "day": "2027-01-02",
+   "meal": "breakfast",
+   "expires_at": "2027-01-04T08:00:00.000Z",
+   "lines": [
+    {
+     "asked": "eggs",
+     "amount_said": true,
+     "vague": null,
+     "food": {
+      "name": "Egg, whole, raw",
+      "brand": null,
+      "label": "2 large",
+      "quantity": 2,
+      "unit": "serving",
+      "grams": 100,
+      "kcal": 143,
+      "protein_g": 13,
+      "carbs_g": 1,
+      "fat_g": 10,
+      "save": {
+       "food_item_id": "seed Egg, whole, raw",
+       "quantity_multiplier": 1,
+       "original_quantity": 2,
+       "original_unit": "serving"
+      },
+      "source": "usda",
+      "source_id": null,
+      "item": {
+       "id": "seed Egg, whole, raw",
+       "name": "Egg, whole, raw",
+       "brand_or_restaurant": null,
+       "serving_description": "1 large (50g)",
+       "serving_size_grams": 50,
+       "calories": 143,
+       "protein_g": 12.6,
+       "carbs_g": 0.7,
+       "fat_g": 9.5,
+       "tags": [
+        "seed:common-foods",
+        "category:Dairy and Egg Products"
+       ],
+       "nutrient_basis": "PER_100G",
+       "supports_volume_units": false,
+       "basic_food": true
+      }
+     },
+     "options": [],
+     "measures": [],
+     "status": "ready",
+     "key": "m-box:0",
+     "entry_id": null,
+     "removed": false
+    },
+    {
+     "asked": "oatmeal",
+     "amount_said": false,
+     "vague": "bowl",
+     "status": "ask_amount",
+     "food": {
+      "name": "Cereals, oats, regular and quick and instant, unenriched, cooked with water (includes boiling and microwaving), with salt",
+      "brand": null,
+      "label": "1 cup",
+      "quantity": 1,
+      "unit": "serving",
+      "grams": 234,
+      "kcal": 166,
+      "protein_g": 6,
+      "carbs_g": 28,
+      "fat_g": 4,
+      "save": {
+       "food_item_id": "usda 171675",
+       "quantity_multiplier": 2.34,
+       "original_quantity": 1,
+       "original_unit": "serving"
+      },
+      "source": "usda",
+      "source_id": "usda:171675",
+      "item": {
+       "id": "usda 171675",
+       "name": "Cereals, oats, regular and quick and instant, unenriched, cooked with water (includes boiling and microwaving), with salt",
+       "brand_or_restaurant": null,
+       "serving_description": "1 cup",
+       "serving_size_grams": 234,
+       "calories": 71,
+       "protein_g": 2.5,
+       "carbs_g": 12,
+       "fat_g": 1.5,
+       "tags": [
+        "usda:171675",
+        "basic-food",
+        "category:Breakfast Cereals"
+       ],
+       "nutrient_basis": "PER_100G",
+       "supports_volume_units": true,
+       "cup_grams": 234,
+       "tbsp_grams": 14.6,
+       "tsp_grams": 4.9,
+       "basic_food": true
+      }
+     },
+     "options": [],
+     "measures": [
+      {
+       "label": "1 cup",
+       "quantity": 1,
+       "unit": "cup",
+       "grams": 234,
+       "kcal": 166,
+       "protein_g": 6,
+       "carbs_g": 28,
+       "fat_g": 4,
+       "save": {
+        "food_item_id": "usda 171675",
+        "quantity_multiplier": 2.34,
+        "original_quantity": 1,
+        "original_unit": "cup"
+       }
+      },
+      {
+       "label": "1½ cups",
+       "quantity": 1.5,
+       "unit": "cup",
+       "grams": 351,
+       "kcal": 249,
+       "protein_g": 9,
+       "carbs_g": 42,
+       "fat_g": 5,
+       "save": {
+        "food_item_id": "usda 171675",
+        "quantity_multiplier": 3.51,
+        "original_quantity": 1.5,
+        "original_unit": "cup"
+       }
+      },
+      {
+       "label": "2 cups",
+       "quantity": 2,
+       "unit": "cup",
+       "grams": 468,
+       "kcal": 332,
+       "protein_g": 12,
+       "carbs_g": 56,
+       "fat_g": 7,
+       "save": {
+        "food_item_id": "usda 171675",
+        "quantity_multiplier": 4.68,
+        "original_quantity": 2,
+        "original_unit": "cup"
+       }
+      }
+     ],
+     "key": "m-box:1",
+     "entry_id": null,
+     "removed": false
+    }
+   ],
+   "total": {
+    "kcal": 143,
+    "protein_g": 13
+   }
+  }
+ },
+ "whey": {
+  "message": "2 scoops of whey protein",
+  "say": "Here is what I would log. Nothing is logged until you confirm.",
+  "box": {
+   "id": "m-box",
+   "kind": "log",
+   "state": "waiting",
+   "replaces_text": true,
+   "day": "2027-01-02",
+   "meal": "breakfast",
+   "expires_at": "2027-01-04T08:00:00.000Z",
+   "lines": [
+    {
+     "asked": "whey protein",
+     "amount_said": true,
+     "vague": null,
+     "food": null,
+     "options": [
+      {
+       "name": "Whey protein powder",
+       "brand": null,
+       "label": "2 scoops",
+       "quantity": 2,
+       "unit": "serving",
+       "grams": 60,
+       "kcal": 232,
+       "protein_g": 48,
+       "carbs_g": 5,
+       "fat_g": 2,
+       "save": {
+        "food_item_id": "seed Whey protein powder",
+        "quantity_multiplier": 0.6,
+        "original_quantity": 2,
+        "original_unit": "serving"
+       },
+       "source": "usda",
+       "source_id": null,
+       "item": {
+        "id": "seed Whey protein powder",
+        "name": "Whey protein powder",
+        "brand_or_restaurant": null,
+        "serving_description": "1 scoop (30g)",
+        "serving_size_grams": 30,
+        "calories": 387,
+        "protein_g": 80,
+        "carbs_g": 8.5,
+        "fat_g": 3.3,
+        "tags": [
+         "seed:common-foods",
+         "category:Dairy and Egg Products"
+        ],
+        "nutrient_basis": "PER_100G",
+        "supports_volume_units": false,
+        "basic_food": true
+       }
+      },
+      {
+       "name": "Beverages, Whey protein powder isolate",
+       "brand": null,
+       "label": "2 scoops",
+       "quantity": 0.667,
+       "unit": "serving",
+       "grams": 57.3,
+       "kcal": 206,
+       "protein_g": 33,
+       "carbs_g": 17,
+       "fat_g": 1,
+       "save": {
+        "food_item_id": "usda 173177",
+        "quantity_multiplier": 0.5733333333333333,
+        "original_quantity": 0.667,
+        "original_unit": "serving"
+       },
+       "source": "usda",
+       "source_id": "usda:173177",
+       "item": {
+        "id": "usda 173177",
+        "name": "Beverages, Whey protein powder isolate",
+        "brand_or_restaurant": null,
+        "serving_description": "3 scoop",
+        "serving_size_grams": 86,
+        "calories": 359,
+        "protein_g": 58.1,
+        "carbs_g": 29.1,
+        "fat_g": 1.2,
+        "tags": [
+         "usda:173177",
+         "basic-food",
+         "category:Beverages"
+        ],
+        "nutrient_basis": "PER_100G",
+        "supports_volume_units": false,
+        "basic_food": true
+       }
+      }
+     ],
+     "measures": [],
+     "status": "choose",
+     "key": "m-box:0",
+     "entry_id": null,
+     "removed": false
+    }
+   ],
+   "total": null
+  }
+ },
+ "bigmac": {
+  "message": "a Big Mac and fries",
+  "say": "Here is what I would log. Nothing is logged until you confirm.",
+  "box": {
+   "id": "m-box",
+   "kind": "log",
+   "state": "waiting",
+   "replaces_text": true,
+   "day": "2027-01-02",
+   "meal": "breakfast",
+   "expires_at": "2027-01-04T08:00:00.000Z",
+   "lines": [
+    {
+     "asked": "Big Mac",
+     "amount_said": true,
+     "vague": null,
+     "food": {
+      "name": "McDonald's Big Mac",
+      "brand": "McDonald's",
+      "label": "1 sandwich",
+      "quantity": 1,
+      "unit": "serving",
+      "grams": 219,
+      "kcal": 563,
+      "protein_g": 26,
+      "carbs_g": 44,
+      "fat_g": 33,
+      "save": {
+       "food_item_id": "chain_mcdonalds-big-mac",
+       "quantity_multiplier": 1,
+       "original_quantity": 1,
+       "original_unit": "serving"
+      },
+      "source": "restaurant",
+      "source_id": null,
+      "item": {
+       "id": "chain_mcdonalds-big-mac",
+       "name": "McDonald's Big Mac",
+       "brand_or_restaurant": "McDonald's",
+       "serving_description": "1 sandwich (219 g)",
+       "serving_size_grams": 219,
+       "calories": 563,
+       "protein_g": 25.8,
+       "carbs_g": 44,
+       "fat_g": 32.9,
+       "tags": [
+        "truth:chain-menu",
+        "chain:mcdonalds-big-mac",
+        "category:Fast Foods"
+       ],
+       "nutrient_basis": "PER_SERVING",
+       "supports_volume_units": false,
+       "basic_food": false
+      }
+     },
+     "options": [],
+     "measures": [],
+     "status": "ready",
+     "key": "m-box:0",
+     "entry_id": null,
+     "removed": false
+    },
+    {
+     "asked": "fries",
+     "amount_said": false,
+     "vague": null,
+     "food": {
+      "name": "Fast foods, potato, french fried in vegetable oil",
+      "brand": null,
+      "label": "1 serving small",
+      "quantity": 1,
+      "unit": "serving",
+      "grams": 71,
+      "kcal": 222,
+      "protein_g": 2,
+      "carbs_g": 29,
+      "fat_g": 10,
+      "save": {
+       "food_item_id": "usda 170698",
+       "quantity_multiplier": 0.71,
+       "original_quantity": 1,
+       "original_unit": "serving"
+      },
+      "source": "usda",
+      "source_id": "usda:170698",
+      "item": {
+       "id": "usda 170698",
+       "name": "Fast foods, potato, french fried in vegetable oil",
+       "brand_or_restaurant": null,
+       "serving_description": "1 serving small",
+       "serving_size_grams": 71,
+       "calories": 312,
+       "protein_g": 3.4,
+       "carbs_g": 41.4,
+       "fat_g": 14.7,
+       "tags": [
+        "usda:170698",
+        "basic-food",
+        "category:Fast Foods"
+       ],
+       "nutrient_basis": "PER_100G",
+       "supports_volume_units": false,
+       "basic_food": true
+      }
+     },
+     "options": [],
+     "measures": [],
+     "status": "ready",
+     "key": "m-box:1",
+     "entry_id": null,
+     "removed": false
+    }
+   ],
+   "total": {
+    "kcal": 785,
+    "protein_g": 28
+   }
+  }
+ }
+}

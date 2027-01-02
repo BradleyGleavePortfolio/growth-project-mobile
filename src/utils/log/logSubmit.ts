@@ -30,7 +30,7 @@ interface SearchLogArgs {
   link?: PlanLink;
 }
 
-interface ManualLogArgs {
+export interface ManualLogArgs {
   foodName: string;
   calories: string;
   protein: string;
@@ -165,7 +165,7 @@ function manualServingGrams(qty: number, unit: string): number | null {
   return null;
 }
 
-function buildManualPayload(args: ManualLogArgs) {
+export function buildManualPayload(args: ManualLogArgs) {
   const name = args.foodName.trim();
   if (!name) {
     throw new FoodLogValidationError('A food name is required.');

@@ -15,7 +15,9 @@ const CORMORANT_EM = [
   439, 435, 405, 289, 168, 283, 443,
 ];
 // Inter Medium (the selected tab's face, the wider of the two) for each unit label.
-const UNIT_EM: Record<string, number> = { g: 0.62, oz: 1.164, serving: 3.561, cup: 1.797, tbsp: 2.116, tsp: 1.498 };
+const UNIT_EM: Record<string, number> = { g: 0.62, oz: 1.164, serving: 3.561, cup: 1.797, tbsp: 2.116, tsp: 1.498,
+  // ROMAN-LOGS-M: the full words of the amount page in Roman's box.
+  grams: 3.001, ounces: 3.51, cups: 2.335, tablespoons: 5.871, teaspoons: 5 };
 
 // Rounding and kerning margin: a fitted line is sized 2% under the room it has.
 const SAFE = 0.98;

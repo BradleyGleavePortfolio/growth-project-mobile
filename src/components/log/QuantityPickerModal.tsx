@@ -9,6 +9,7 @@ import {
   useWindowDimensions,
   AccessibilityInfo,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { colors, gold, layout, radius, typography } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
 import { QuietText as Text } from '../../ui/progress/QuietBar';
@@ -20,7 +21,8 @@ import { SearchResult, unitOptionsFor } from '../../utils/log/types';
 import { amountIn, calcMacros, parseQuantityInput, quantityMultiplier, servingLine } from '../../utils/log/macros';
 import { carbsFatWords } from '../../utils/log/notKnown';
 import { dayLeft, type Fuel } from '../../utils/log/foodTimeline';
-import PortionRuler from './PortionRuler';
+import { aboutGrams, boxUnits, shortName, unitTab, unitWord } from '../../utils/log/logBox';
+import PortionRuler, { rulerStep, stepDown, stepUp } from './PortionRuler';
 import { useUnitChange } from './useUnitChange';
 import { fitTitle, fitUnitTabs, sheetRoom } from './portionFit';
 
@@ -63,6 +65,11 @@ interface Props {
    * in here would count from the top of the sheet and end under the number pad, so it is a plain view there.
    */
   inSheet?: boolean;
+  /**
+   * ROMAN-LOGS-M: the amount of a food in Roman's box. Nothing is saved here: the button goes back to the box. Its units stand in
+   * full words, minus and plus beside the number, and where the numbers come from under them.
+   */
+  inBox?: { source: string | null; onOther: () => void; onRemove?: () => void };
 }
 
 export default function QuantityPickerModal({ visible, ...props }: Props) {
@@ -103,6 +110,7 @@ export function QuantityPickerContent({
   under,
   saveFailure,
   inSheet = false,
+  inBox,
 }: Omit<Props, 'visible'>) {
   const quantity = parseQuantityInput(quantityInput);
   const { semanticColors: sc } = useTheme();
@@ -122,13 +130,14 @@ export function QuantityPickerContent({
     ? calcMacros(selectedFood, quantity ?? 0, selectedUnit)
     : { calories: 0, protein: 0, carbs: 0, fat: 0 };
   const shown = (value: number) => Number.isFinite(value) ? String(Math.round(value)) : '—';
-  const units = [...unitOptionsFor(selectedFood)].sort((a, b) => UNIT_ORDER.indexOf(a) - UNIT_ORDER.indexOf(b));
+  const units = [...(inBox ? boxUnits(selectedFood) : unitOptionsFor(selectedFood))].sort((a, b) => UNIT_ORDER.indexOf(a) - UNIT_ORDER.indexOf(b));
   const screenSize = useWindowDimensions();
   const room = sheetRoom(screenSize.width);
-  const title = fitTitle(selectedFood?.name ?? '', room, screenSize.fontScale || 1, typography.h1.letterSpacing);
-  const tabs = fitUnitTabs(units, room, screenSize.fontScale || 1);
+  const name = inBox ? shortName(selectedFood?.name ?? '') : selectedFood?.name ?? '';
+  const title = fitTitle(name, room, screenSize.fontScale || 1, typography.h1.letterSpacing);
+  const tabs = fitUnitTabs(inBox ? units.map(unitTab) : units, room, screenSize.fontScale || 1);
   // No-break spaces keep each number with its unit when the line wraps (320 pt, 130% text).
-  const summary = `${shown(previewMacros.calories)}\u00A0kcal, ${shown(previewMacros.protein)}\u00A0g protein, `
+  const summary = `${shown(previewMacros.calories)}\u00A0${inBox ? 'calories (kcal)' : 'kcal'}, ${shown(previewMacros.protein)}\u00A0g protein, `
     + `${carbsFatWords(`${shown(previewMacros.carbs)}\u00A0g`, `${shown(previewMacros.fat)}\u00A0g`,
       { carbs: !Number.isFinite(previewMacros.carbs), fat: !Number.isFinite(previewMacros.fat) })}.`;
   // C2-S-32: what the day says once this plate is logged (dayLeft). Once the plate passes the target there is no drawn sentence,
@@ -140,7 +149,15 @@ export function QuantityPickerContent({
     ? `After this plate: ${after.kcal.toLocaleString('en-US')} kcal left and ${after.protein.toLocaleString('en-US')} g protein to go.`
     : null;
   const inUnit = useUnitChange(selectedFood, (amount, from, to) => amountIn(selectedFood, amount, from, to, (n, unit) => quantityMultiplier(selectedFood, n, unit)));
-  const serving = servingLine(selectedFood);
+  const serving = inBox && selectedUnit !== 'serving' ? null : servingLine(selectedFood);
+  const about = inBox ? aboutGrams(selectedFood, quantity, selectedUnit) : null;
+  const step = (next: typeof stepUp) => () => onQuantityChange(String(next(quantity ?? 0, rulerStep(selectedUnit))));
+  const stepper = (label: string, icon: 'remove' | 'add', next: typeof stepUp) => (
+    <HapticPressable intent="light" disableAnimation disabled={saving} onPress={step(next)} accessibilityRole="button" accessibilityLabel={label}
+      accessibilityValue={{ text: quantity == null ? '' : `${quantityInput} ${unitWord(quantity, selectedUnit)}` }} style={styles.stepper} testID={`portion-${icon}`}>
+      <Ionicons name={icon} size={24} color={sc.accentText} />
+    </HapticPressable>
+  );
 
   return (
     <KeyboardAvoidingView
@@ -170,21 +187,22 @@ export function QuantityPickerContent({
               intent="light"
               disableAnimation
               accessibilityRole="tab"
-              accessibilityLabel={`Portion unit ${u}`}
+              accessibilityLabel={`Portion unit ${inBox ? unitTab(u) : u}`}
               accessibilityState={{ selected: selectedUnit === u }}
               style={[styles.unitTab, { minWidth: tabs.minWidth, paddingHorizontal: tabs.padding }, selectedUnit === u && styles.unitTabActive]}
               onPress={() => onUnitChange(u, inUnit(quantityInput, selectedUnit, u))}
             >
               <Text allowFontScaling={false} style={[styles.unitTabText, { fontSize: Math.min(15 * (screenSize.fontScale || 1), tabs.fontSize) },
-                selectedUnit === u && styles.unitTabTextActive]}>{u}</Text>
+                selectedUnit === u && styles.unitTabTextActive]}>{inBox ? unitTab(u) : u}</Text>
             </HapticPressable>
           ))}
         </View>
 
-        <View style={styles.amountRow}>
+        <View style={[styles.amountRow, inBox ? styles.stepRow : null]}>
+          {inBox ? stepper('Less', 'remove', stepDown) : null}
           <TextInput
             accessibilityLabel="Food quantity"
-            style={[styles.quantityInput, { width: amountWidth }]}
+            style={[styles.quantityInput, { width: amountWidth }, inBox ? styles.typed : null]}
             value={quantityInput}
             onChangeText={onQuantityChange}
             keyboardType="decimal-pad"
@@ -193,15 +211,19 @@ export function QuantityPickerContent({
             placeholderTextColor={sc.textMuted}
             maxFontSizeMultiplier={1.3}
           />
-          <Text style={styles.amountUnit} importantForAccessibility="no" accessibilityElementsHidden>{selectedUnit}</Text>
+          <Text style={[styles.amountUnit, inBox ? styles.typedUnit : null]} importantForAccessibility="no" accessibilityElementsHidden>{inBox ? unitWord(quantity ?? 0, selectedUnit) : selectedUnit}</Text>
+          {inBox ? stepper('More', 'add', stepUp) : null}
         </View>
         <PortionRuler value={quantity} unit={selectedUnit} label="Quantity" disabled={saving}
           onChange={(next) => onQuantityChange(String(next))} />
+        {inBox ? <Text style={[styles.servingSizeInfo, styles.hint]}>Tap the number to type.</Text> : null}
 
         {quantity != null ? <Text style={styles.summary} testID="portion-summary">{summary}</Text> : null}
         {afterPlate ? <Text style={styles.afterPlate} testID="portion-after-plate">{afterPlate}</Text> : null}
         {serving ? <Text style={styles.servingSizeInfo}>{serving}</Text> : null}
-        {['cup', 'tbsp', 'tsp'].includes(selectedUnit) ? (
+        {inBox?.source ? <Text style={styles.servingSizeInfo}>{inBox.source}</Text> : null}
+        {about ? <Text style={styles.servingSizeInfo}>{`That is about ${about} ${about === 1 ? 'gram' : 'grams'}. If you weighed it, use grams.`}</Text> : null}
+        {!inBox && ['cup', 'tbsp', 'tsp'].includes(selectedUnit) ? (
           <Text style={styles.servingSizeInfo}>Volume weights are estimates. Use grams for a weighed portion.</Text>
         ) : null}
         {quantity == null ? (
@@ -226,7 +248,12 @@ export function QuantityPickerContent({
             && !['cup', 'tbsp', 'tsp'].includes(selectedUnit) && !notice) ? styles.afterPlateButton : undefined]}
         />
         {under}
-        {onAddAnother ? (
+        {inBox ? (
+          <View style={[styles.boxLinks, screenSize.fontScale > 1.2 ? styles.boxLinksNear : null]}>
+            <TextLink label="Choose another food" tone="accent" disabled={saving} onPress={inBox.onOther} testID="quantity-other-food" />
+            {inBox.onRemove ? <TextLink label="Remove" tone="accent" disabled={saving} onPress={inBox.onRemove} testID="quantity-remove" /> : null}
+          </View>
+        ) : onAddAnother ? (
           <TextLink label="Add another food" tone="accent" disabled={saving || quantity == null || blocked} onPress={onAddAnother}
             testID="quantity-add-another" />
         ) : (
@@ -320,6 +347,16 @@ const makeStyles = (sc: ReturnType<typeof useTheme>['semanticColors']) => StyleS
     // Figures of one height, as every large number in the app; proportional, so the 1 stands close to the 5 (m#1138).
     fontVariant: ['lining-nums'],
   },
+  // ROMAN-LOGS-M (the drawing's picture 2): minus, the number on a line, plus.
+  stepRow: { alignItems: 'center', marginBottom: 8 },
+  stepper: {
+    width: 48, height: 48, borderRadius: radius.chip, borderWidth: 1.5, borderColor: sc.accent, alignItems: 'center', justifyContent: 'center',
+  },
+  typed: { marginLeft: 'auto', borderBottomWidth: 1.5, borderBottomColor: sc.accent },
+  typedUnit: { marginRight: 'auto', marginTop: 14, flexShrink: 1 },
+  hint: { textAlign: 'center' },
+  boxLinks: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 24, marginTop: 4 },
+  boxLinksNear: { columnGap: 4 }, // both links on one line at 360 with large letters, as drawn
   amountUnit: {
     fontFamily: typography.body.fontFamily,
     fontSize: 16,
