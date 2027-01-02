@@ -29,7 +29,6 @@ import { coachBriefApi, CoachBriefApiError, type CoachBrief, type CoachBriefActi
 import RomanAvatar from '../../../components/roman/RomanAvatar';
 import { useStatusBarBandWhile } from '../../../components/StatusBarBand';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
-import { getGreeting } from '../../../utils/date';
 import { firstNameFor, firstNameOrNull } from '../../../utils/userName';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { coachLandingTab } from '../../../navigation/coachLanding';
@@ -38,6 +37,7 @@ import { brand, colors, motion, radius } from '../../../theme/tokens';
 import { useScreenInsets } from '../../../ui';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { logger } from '../../../utils/logger';
+import { getGreeting } from '../../../utils/date';
 import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import BriefField, { FIELD_TOP } from './BriefField';
 import {
