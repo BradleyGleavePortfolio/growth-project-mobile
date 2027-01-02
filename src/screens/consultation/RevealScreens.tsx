@@ -496,9 +496,10 @@ export function PlanRevealScreen({
   const coach = nameOrNull(result.coach?.display_name) ?? ctx.coachName ?? null;
   const c2 = { ...ctx, coachName: coach };
   const screened = anyScreeningYes(answers);
-  const first = firstSessionLine(answers.C1, now);
-  const firstDay = firstSessionWeekday(answers.C1);
-  const days = planWeekdays(p.key, p.days_per_week, firstDay);
+  const days = planWeekdays(p.key, p.days_per_week, firstSessionWeekday(answers.C1));
+  // WALK-MENDS-M: no first session is named while the line above asks for the physician's OK.
+  const first = screened ? null : firstSessionLine(answers.C1, now);
+  const firstDay = screened ? null : firstSessionWeekday(answers.C1);
   const length = sessionMinutesLine(minutes);
   // Each reason once: Roman says the first, "Why this plan" has the others. None speaks of a coach to a client who has none.
   const [why, ...more] = p.why.filter((one) => one && !(ctx.coachless && /\byour coach\b/i.test(one)));
