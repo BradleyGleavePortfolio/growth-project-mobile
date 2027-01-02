@@ -68,7 +68,6 @@ export interface InboxTileProps {
   unread?: number;
   pinned?: boolean;
   muted?: boolean;
-  italic?: boolean;
   onPress: () => void;
   onLongPress?: () => void;
   accessibilityLabel: string;
@@ -98,7 +97,7 @@ export function InboxTile(p: InboxTileProps): React.ReactElement {
           {p.muted ? <Ionicons name="notifications-off-outline" size={14} color={B.muted} accessibilityLabel="Muted" /> : null}
           {p.time ? <Text style={s.time}>{p.time}</Text> : null}
         </View>
-        <Text style={[s.preview, p.italic && s.italic]} numberOfLines={2}>{p.preview}</Text>
+        <Text style={s.preview} numberOfLines={2}>{p.preview}</Text>
         {unread > 0 ? (
           <View style={s.pill}>
             <Text style={[s.pillText, p.muted && s.pillTextMuted]}>{unread > 99 ? '99+' : unread}</Text>
@@ -157,7 +156,6 @@ const s = StyleSheet.create({
   name: { flexShrink: 1, fontFamily: 'Inter_600SemiBold', fontSize: 17, lineHeight: 22, fontWeight: '600', color: B.ink },
   time: { marginLeft: 'auto', flexShrink: 0, fontFamily: 'Inter_400Regular', fontSize: 14, lineHeight: 19, color: B.muted },
   preview: { fontFamily: 'Inter_400Regular', fontSize: 16, lineHeight: 22, color: B.body },
-  italic: { fontStyle: 'italic' },
   pill: { alignSelf: 'flex-start', marginTop: 4, minWidth: 32, borderRadius: radius.chip, backgroundColor: B.chip, paddingHorizontal: 12, paddingVertical: 4, alignItems: 'center' },
   pillText: { fontFamily: 'Inter_600SemiBold', fontSize: 14, lineHeight: 19, fontWeight: '600', color: B.deep },
   pillTextMuted: { color: B.muted },

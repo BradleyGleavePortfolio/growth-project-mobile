@@ -481,7 +481,7 @@ function makeFormStyles(sc: SemanticTokens) {
     edit: { minHeight: layout.touchMin, justifyContent: 'center' },
     under: { textDecorationLine: 'underline' },
     title: { ...typography.h1 }, // S1_F01 draws the meal's name at h1 (32 pt), not the masthead's 40
-    note: { fontFamily: typography.display.fontFamily, fontStyle: 'italic', fontSize: 19, lineHeight: 25 },
+    note: { fontFamily: typography.display.fontFamily, fontSize: 19, lineHeight: 25 },
     input: {
       borderWidth: 1,
       borderColor: sc.border,

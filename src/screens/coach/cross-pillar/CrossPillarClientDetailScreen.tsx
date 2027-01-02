@@ -469,7 +469,6 @@ const makeStyles = (colors: ThemeColors) =>
       color: colors.textMuted,
       paddingHorizontal: 16,
       paddingVertical: 12,
-      fontStyle: 'italic',
     },
     insight: {
       flexDirection: 'row',
@@ -501,7 +500,6 @@ const makeStyles = (colors: ThemeColors) =>
       flex: 1,
       ...Typography.caption,
       color: colors.textMuted,
-      fontStyle: 'italic',
     },
     loadingBlock: { paddingVertical: 48, alignItems: 'center' },
     emptyBlock: {

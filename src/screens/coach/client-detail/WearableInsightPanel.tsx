@@ -770,7 +770,6 @@ const styles = StyleSheet.create({
     ...typography.body,
     color: colors.charcoal,
     marginTop: spacing.xs,
-    fontStyle: 'italic',
   },
   readMore: {
     ...typography.bodySmall,

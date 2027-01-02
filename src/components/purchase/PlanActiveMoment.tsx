@@ -131,7 +131,6 @@ export function CoachMark({
                     color: colors.forest,
                     fontFamily: "CormorantGaramond_500Medium",
                     fontWeight: "500",
-                    fontStyle: "italic",
                     fontSize: initialSize,
                     lineHeight: Math.ceil(initialSize * SERIF_MIN_LINE_RATIO),
                   }
@@ -296,7 +295,7 @@ export default function PlanActiveMoment({
       testID="payment-success"
       accessibilityLiveRegion="polite"
     >
-      {/* C5 seal: a 72 disc in a 2 pt gold ring, the initial in italic. */}
+      {/* C5 seal: a 72 disc in a 2 pt gold ring, with the initial. */}
       <CoachMark
         name={coach}
         size={SEAL + 2 * SEAL_RING}

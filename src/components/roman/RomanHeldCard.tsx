@@ -30,7 +30,7 @@ import { useTheme } from '../../theme/useTheme';
 const FACE = 22;
 const DOTS = 18;
 
-/** Roman's italic face, loaded where it is drawn and named as FoodDayView.tsx does; a slanted serif until it loads. */
+/** Roman's italic face, loaded where it is drawn and named as FoodDayView.tsx does; the upright one until it loads. */
 function useRomanItalic() {
   const [loaded] = useFonts({ CormorantGaramond_400Regular_Italic });
   return loaded ? styles.italicFace : null;
@@ -124,7 +124,6 @@ const serifItalic = {
   ...typography.h3,
   fontFamily: typography.h2.fontFamily,
   fontWeight: '400' as const,
-  fontStyle: 'italic' as const,
   letterSpacing: 0,
 };
 
@@ -148,7 +147,7 @@ const styles = StyleSheet.create({
   firstLine: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   // Cormorant italic 18 on h3's 25 line, ink (the drawing's 18/25).
   line: { ...serifItalic, fontSize: 18, flex: 1 },
-  italicFace: { fontFamily: 'CormorantGaramond_400Regular_Italic', fontStyle: 'normal' },
+  italicFace: { fontFamily: 'CormorantGaramond_400Regular_Italic' },
   // Today's forest underlined text action, whole at 44 x 44, its words in line with Roman's face.
   sendAgain: {
     alignSelf: 'flex-start',
