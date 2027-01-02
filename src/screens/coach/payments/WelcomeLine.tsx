@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
-import { coachPackagesApi, isLivePackage, type CoachPackage } from '../../../api/packagesApi';
+import { coachPackagesApi, isLivePackage, isWelcomePackage, type CoachPackage } from '../../../api/packagesApi';
 import { colors, typography } from '../../../theme/tokens';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { errorMessage } from '../../../types/common';
@@ -8,6 +8,7 @@ import { errorMessage } from '../../../types/common';
 const WELCOME_COPY = {
   label: 'Give this to everyone who joins',
   line: 'A client who joins without paying starts with what is in it. People who pay get the package they buy.',
+  replaces: (name: string) => `This replaces “${name}”.`,
 };
 
 /**
@@ -18,7 +19,20 @@ export default function WelcomeLine({ pkg, onSaved }: { pkg: CoachPackage; onSav
   const sc = useTheme().semanticColors;
   const [asked, setAsked] = useState<boolean | null>(null);
   const [failed, setFailed] = useState('');
-  if (pkg.welcome === undefined || pkg.priceCents !== 0 || !isLivePackage(pkg)) return null;
+  const [other, setOther] = useState(''); // the one chosen now, which a yes here takes the place of
+  const open = pkg.welcome !== undefined && pkg.priceCents === 0 && isLivePackage(pkg);
+  const wanted = open && pkg.welcome === false;
+  useEffect(() => {
+    if (!wanted) return setOther('');
+    let here = true;
+    coachPackagesApi.list().then(
+      ({ data }) => { if (here) setOther(data.find((p) => p.id !== pkg.id && isWelcomePackage(p))?.title ?? ''); },
+      () => undefined, // not known just now: the line says what it always said
+    );
+    return () => { here = false; };
+  }, [wanted, pkg.id]);
+  if (!open) return null;
+  const line = other ? `${WELCOME_COPY.line} ${WELCOME_COPY.replaces(other)}` : WELCOME_COPY.line;
   const on = asked ?? pkg.welcome;
   const busy = asked !== null;
   const turn = async (next: boolean) => {
@@ -37,7 +51,7 @@ export default function WelcomeLine({ pkg, onSaved }: { pkg: CoachPackage; onSav
     <Pressable style={[s.row, { borderColor: sc.border }]} onPress={() => void turn(!on)} disabled={busy} accessible={false} testID="package-welcome">
       <View style={s.words}>
         <Text style={[s.label, { color: sc.textPrimary }]}>{WELCOME_COPY.label}</Text>
-        <Text style={s.line}>{WELCOME_COPY.line}</Text>
+        <Text style={s.line}>{line}</Text>
         {failed ? <Text accessibilityRole="alert" style={[s.line, { color: colors.error }]}>{failed}</Text> : null}
       </View>
       <Switch
@@ -49,7 +63,7 @@ export default function WelcomeLine({ pkg, onSaved }: { pkg: CoachPackage; onSav
         ios_backgroundColor={sc.border}
         accessibilityRole="switch"
         accessibilityLabel={WELCOME_COPY.label}
-        accessibilityHint={WELCOME_COPY.line}
+        accessibilityHint={line}
         accessibilityState={{ checked: on, disabled: busy }}
       />
     </Pressable>
