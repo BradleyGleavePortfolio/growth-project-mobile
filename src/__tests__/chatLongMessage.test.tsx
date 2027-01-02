@@ -4,7 +4,7 @@
  * scrollToEnd guesses the new row at the usual height and stops short: the end of the message stays under the box.
  */
 import React, { useRef } from 'react';
-import { AccessibilityInfo, FlatList, Text, VirtualizedList } from 'react-native';
+import { AccessibilityInfo, FlatList, Platform, Text, VirtualizedList } from 'react-native';
 import { act, fireEvent, render, type RenderResult } from '@testing-library/react-native';
 import { useNewestInView } from '../ui/layout/keepInView';
 
@@ -89,4 +89,67 @@ it('a picture in the newest message loads late and makes it taller: all of it is
   await drawn(u, more, [more[30]]);
   await scrolled(u);
   expect(under()).toBe(0);
+});
+
+// PHONE-FINDS-3-M: on Android a chat sometimes opened with its newest message under the writing line. There a scroll that is asked
+// for in the same frame as a new layout is carried out before that layout (MountItemDispatcher: all commands first), so it stops at
+// the old end. The phone below does the same: what a list is told to do in a frame, it does with the length of the frame before.
+describe('Android, where a scroll is carried out before the layout of its own frame', () => {
+  const phone = { content: 0, view: FULL };
+  const bottom = () => phone.content - phone.view - went.to;
+  const nextFrame = () => act(async () => { jest.advanceTimersByTime(16); });
+  const rows: Row[] = Array.from({ length: 30 }, (_x, i) => ({ id: `r${i}`, height: 60 }));
+  beforeEach(() => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    phone.content = 0;
+    phone.view = FULL;
+    went.to = 0;
+    jest.spyOn(FlatList.prototype, 'getNativeScrollRef').mockReturnValue({ scrollToEnd: () => { went.to = Math.max(0, phone.content - phone.view); } } as never);
+  });
+  const told = async (u: RenderResult, content: number, view: number) => {
+    await fireEvent(u.getByTestId('chat'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 360, height: view } } });
+    await fireEvent(u.getByTestId('chat'), 'contentSizeChange', 360, content);
+    Object.assign(phone, { content, view }); // the frame ends: only now is the list as long as it said
+  };
+  const scrollTo = async (u: RenderResult, y: number) => {
+    went.to = y;
+    await fireEvent.scroll(u.getByTestId('chat'), { nativeEvent: { contentOffset: { x: 0, y }, contentSize: { width: 360, height: phone.content }, layoutMeasurement: { width: 360, height: phone.view } } });
+  };
+
+  it('the chat opens, and then the writing line comes: the newest message is over it', async () => {
+    const u = await render(<Chat rows={rows} />);
+    await told(u, 1800, FULL);
+    await nextFrame();
+    await told(u, 1800, 320); // the writing line takes its room
+    await act(async () => { jest.advanceTimersByTime(300); });
+    expect(bottom()).toBe(0);
+  });
+
+  it('a reader who moves up in that moment is left alone, also with a finger that has just touched the list', async () => {
+    const u = await render(<Chat rows={rows} />);
+    await told(u, 1800, FULL);
+    await act(async () => { jest.advanceTimersByTime(300); });
+    await scrollTo(u, 1400);
+    await told(u, 1860, FULL); // a message arrives: still at the newest
+    await scrollTo(u, 1390);
+    await scrollTo(u, 1200);
+    await act(async () => { jest.advanceTimersByTime(300); });
+    expect(went.to).toBe(1200);
+
+    await scrollTo(u, 1460); // back at the newest, and another message arrives under a finger
+    await told(u, 1920, FULL);
+    await fireEvent(u.getByTestId('chat'), 'scrollBeginDrag', { nativeEvent: {} });
+    went.to = 1440;
+    await act(async () => { jest.advanceTimersByTime(300); });
+    expect(went.to).toBe(1440);
+  });
+
+  it('a chat that is closed in that moment asks nothing more', async () => {
+    const u = await render(<Chat rows={rows} />);
+    await told(u, 1800, FULL);
+    await u.unmount();
+    went.to = 5;
+    await act(async () => { jest.advanceTimersByTime(300); });
+    expect(went.to).toBe(5);
+  });
 });

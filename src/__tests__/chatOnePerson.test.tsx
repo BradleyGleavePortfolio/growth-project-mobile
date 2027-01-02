@@ -154,8 +154,8 @@ describe('Join a coach opens Messages with the code sheet, and it stays once the
 });
 
 const chats = [
-  { chat: "the client's chat", Page: MessagesScreen, styleB: true, a: 'client-1', b: 'client-2', reads: { chat: 2, pins: 1, coach: 1, profile: 0 } },
-  { chat: "the client's chat, the plain look", Page: MessagesScreen, styleB: false, a: 'client-1', b: 'client-2', reads: { chat: 2, pins: 1, coach: 1, profile: 0 } },
+  { chat: "the client's chat", Page: MessagesScreen, styleB: true, a: 'client-1', b: 'client-2', reads: { chat: 1, pins: 1, coach: 1, profile: 0 } },
+  { chat: "the client's chat, the plain look", Page: MessagesScreen, styleB: false, a: 'client-1', b: 'client-2', reads: { chat: 1, pins: 1, coach: 1, profile: 0 } },
   { chat: "the coach's chat", Page: ClientMessagesScreen, styleB: true, a: 'coach-1', b: 'coach-2', reads: { chat: 2, pins: 1, coach: 0, profile: 0 } },
 ];
 describe.each(chats)('$chat', ({ Page, styleB, a, b, reads }) => {
@@ -189,14 +189,15 @@ describe.each(chats)('$chat', ({ Page, styleB, a, b, reads }) => {
   const signOut = async () => { mockPhone.person = null; await act(async () => { authEvents.emit('logout'); }); await settle(); };
   const signIn = async (id: string) => { mockPhone.person = person(id); await act(async () => { authEvents.emit('login'); }); await settle(); };
 
-  it('each opening reads as often as before: the chat twice, the pins and the coach once', async () => {
+  it('each opening reads the pins and the coach once, and the chat once the person is known (the coach\'s page before that too)', async () => {
     await open();
     await settle();
     const asked = (end: string) => (api.get as jest.Mock).mock.calls.filter(([url]) => String(url).endsWith(end)).length;
     expect({ chat: mockList.mock.calls.length, pins: asked('/pins'), coach: asked('/v1/clients/me/coach'), profile: jest.mocked(profileApi.get).mock.calls.length }).toEqual(reads);
   });
 
-  it('nobody, then the first person: the page and a half typed text stay', async () => {
+  // The client's page opens its box only for a known person: whose messages are whose is not known before.
+  if (Page === ClientMessagesScreen) it('nobody, then the first person: the page and a half typed text stay', async () => {
     let known: () => void = () => undefined;
     mockPhone.held = new Promise((r) => { known = r; });
     const u = await open();
@@ -230,5 +231,39 @@ describe.each(chats)('$chat', ({ Page, styleB, a, b, reads }) => {
     await signIn(a);
     expect(u.getByLabelText('Message text') === box).toBe(true);
     expect(last()).toEqual(Array.from({ length: 100 }, (_x, i) => `note ${i} of ${a}`));
+  });
+});
+
+// PHONE-FINDS-3-M: once, right after signing in, all of the client's own messages stood on the coach's side.
+describe.each([['', true], [', the plain look', false]])("the client's chat right after signing in%s", (_look, styleB) => {
+  const mine = ['c-1', 'c-3', 'c-5'];
+  const rows = Array.from({ length: 6 }, (_x, i) => ({ id: `c-${i}`, sender_id: i % 2 ? 'client-1' : 'coach-9', body: `note ${i}`, created_at: new Date(Date.UTC(2026, 10, 1, 0, i)).toISOString() }));
+  let drawn: Array<{ id: string; sender_role: string }> = [];
+  beforeEach(() => {
+    jest.replaceProperty(featureFlags, 'c3StyleB', styleB);
+    const draw = FlatList.prototype.render;
+    jest.spyOn(FlatList.prototype, 'render').mockImplementation(function render(this: FlatList) {
+      drawn = (this.props as unknown as { data: typeof drawn }).data;
+      return draw.call(this);
+    });
+    jest.spyOn(FlatList.prototype, 'scrollToEnd').mockImplementation(() => undefined);
+  });
+  const open = () => render(<NavigationContainer><Stack.Navigator><Stack.Screen name="Chat" component={MessagesScreen} /></Stack.Navigator></NavigationContainer>);
+
+  it('the chat is read only when the phone knows who is signed in, and the own messages stand on the own side whichever answer comes last', async () => {
+    let known: () => void = () => undefined;
+    mockPhone.held = new Promise((r) => { known = r; });
+    const answers: Array<() => void> = [];
+    mockList.mockImplementation(() => new Promise((r) => { answers.push(() => r({ data: { messages: rows } })); }));
+    await open();
+    await settle();
+    const early = mockList.mock.calls.length;
+    await act(async () => known());
+    await settle();
+    for (const answer of answers.reverse()) await act(async () => answer());
+    await settle();
+    expect(drawn).toHaveLength(6);
+    expect(drawn.filter((m) => m.sender_role === 'client').map((m) => m.id)).toEqual(mine);
+    expect(early).toBe(0);
   });
 });

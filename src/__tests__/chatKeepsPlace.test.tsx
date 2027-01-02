@@ -247,6 +247,29 @@ describe.each(chats)('$chat', ({ Page, me, other, thread, styleB }) => {
       expect(c.shown().map((m) => m.body)).toContain('on my way');
     });
 
+    // PHONE-FINDS-3-M: the page is read at its opening, at every ping and every minute, so two reads can be out at once.
+    it('two reads are out and the one asked first answers last, or fails: the page stays as the newer answer made it', async () => {
+      const c = await open(5);
+      const out: Array<{ comes: () => void; fails: () => void }> = [];
+      mockRead.mockImplementation((ask: Ask, id: string) => {
+        const then = answer(ask, id); // what the server holds as it is asked
+        return new Promise((r, no) => { out.push({ comes: () => r(then), fails: () => no(new Error('down')) }); });
+      });
+      jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      await act(async () => mockPing.arrives()); // asked first
+      await act(async () => mockPing.arrives());
+      threads[thread] = threads[thread].map((m) => (m.id === 'n4' ? { ...m, body: 'new words' } : m));
+      await act(async () => mockPing.arrives()); // asked last
+      await act(async () => out[2].comes());
+      await settle();
+      expect(c.shown().find((m) => m.id === 'n4')?.body).toBe('new words');
+      await act(async () => out[1].comes());
+      await act(async () => out[0].fails());
+      await settle();
+      expect(c.shown().find((m) => m.id === 'n4')?.body).toBe('new words');
+      expect(c.u.queryByText(/could not be loaded|Could not load messages/i)).toBeNull();
+    });
+
     if (!isCoach) {
       it('a message still waiting to be sent stays through every read', async () => {
         const c = await open(130);

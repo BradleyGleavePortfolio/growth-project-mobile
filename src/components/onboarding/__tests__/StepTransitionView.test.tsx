@@ -14,7 +14,7 @@
  * assertion is deterministic without real timers.
  */
 import React from 'react';
-import { Text } from 'react-native';
+import { Platform, Text } from 'react-native';
 import { render, act } from '@testing-library/react-native';
 
 // Reanimated mock: withTiming resolves to its target value synchronously, and
@@ -25,7 +25,7 @@ jest.mock('react-native-reanimated', () => {
   const RN = require('react-native');
   return {
     __esModule: true,
-    default: { View: RN.View },
+    default: { View: (p: object) => require('react').createElement(RN.View, { ...p, testID: 'moving' }) },
     useSharedValue: (initial: number) => {
       const sv = { value: initial };
       mockSharedValues.push(sv);
@@ -100,6 +100,19 @@ describe('StepTransitionView', () => {
     const [opacity, translateY] = mockSharedValues;
     expect(opacity.value).toBe(1);
     expect(translateY.value).toBe(0);
+  });
+
+  // PHONE-FINDS-3-M: React Native 0.85 can end the whole app on Android when a view goes away while Reanimated moves it (holdStill).
+  it.each([['android', false], ['ios', true]] as const)('on %s, Reanimated gets a view to move: %s', async (os, moves) => {
+    const phone = jest.replaceProperty(Platform, 'OS', os);
+    try {
+      const { getByText, queryByTestId } = await render(<StepTransitionView enabled><Text>step content</Text></StepTransitionView>);
+      expect(getByText('step content')).toBeTruthy();
+      expect(!!queryByTestId('moving')).toBe(moves);
+      expect(mockSharedValues.map((v) => v.value)).toEqual([1, 0]); // at rest
+    } finally {
+      phone.restore();
+    }
   });
 
   // Timer-driven assertion last: fake timers can perturb the async render flush

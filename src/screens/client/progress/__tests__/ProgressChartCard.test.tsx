@@ -16,6 +16,7 @@
  * depend on async timing; the line + flag + commentary still render.
  */
 import React from 'react';
+import { Platform } from 'react-native';
 import { render, fireEvent, act } from '@testing-library/react-native';
 
 // ── expo-haptics — assert selection feedback on scrubber crossover. ─────────
@@ -49,6 +50,17 @@ jest.mock('react-native-gesture-handler', () => {
       mockReact.createElement(mockReact.Fragment, null, children),
   };
 });
+
+// Reanimated has no native side here: what it would move is drawn as it stands at the start.
+jest.mock('react-native-reanimated', () => ({
+  __esModule: true,
+  default: { createAnimatedComponent: (c: unknown) => c },
+  useSharedValue: (value: number) => mockRef({ value }),
+  useAnimatedProps: () => ({}),
+  withTiming: (to: number) => to,
+  Easing: { inOut: (e: unknown) => e, cubic: () => 0 },
+}));
+const mockRef = <T,>(first: T): T => React.useRef(first).current;
 
 import ProgressChartCard from '../ProgressChartCard';
 
@@ -205,5 +217,19 @@ describe('ProgressChartCard — ED.4', () => {
     expect(node.queryByTestId('progress-pr-flag')).toBeNull();
     expect(node.queryByTestId('progress-pr-commentary')).toBeNull();
     expect(node.queryByTestId('progress-pr-text')).toBeNull();
+  });
+
+  // PHONE-FINDS-3-M: React Native 0.85 can end the whole app on Android when a view goes away while Reanimated moves it (holdStill).
+  it.each([['android', false], ['ios', true]] as const)('without Reduce Motion, on %s the line draws itself: %s', async (os, moves) => {
+    const phone = jest.replaceProperty(Platform, 'OS', os);
+    try {
+      const node = await render(<ProgressChartCard data={PR_SERIES} liftName="Back Squat" reduceMotionOverride={false} />);
+      await layout(node);
+      const line = node.getByTestId('progress-line');
+      expect(line.props.d).toMatch(/^M /);
+      expect(line.props.strokeDasharray !== undefined).toBe(moves); // the dash is how the line draws itself
+    } finally {
+      phone.restore();
+    }
   });
 });

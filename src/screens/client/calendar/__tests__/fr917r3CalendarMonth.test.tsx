@@ -2,7 +2,7 @@
  * copied from calendarWeek.test.tsx. */
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
-import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react-native';
+import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { CalendarStackParamList } from '../../../../navigation/calendarRoutes';
@@ -182,4 +182,37 @@ it('an earlier month pages past sessions back to its first day (more than one pa
   await fireEvent.press(r.getByLabelText('Previous month'));
   await waitFor(() => expect(pastCalls().length).toBeGreaterThanOrEqual(2));
   expect(pastCalls()[1][1]).toMatchObject({ scope: 'past', before: page1[19].start_at, beforeId: page1[19].id });
+});
+
+// PHONE-FINDS-3-M: on an iPhone the month once stood empty. React Native puts the opacity that React last drew back on the view each
+// time the view's length changes, and with the phone's own driver React draws 0 until the fade is over: check-ins that arrive at its
+// end left the page invisible. So what React draws must follow the fade itself and end at 1, whenever anything arrives.
+it.each([0, 60, 140, 170, 400])('Month: check-ins that arrive %i ms after the tap leave the page fully visible', async (late) => {
+  jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
+  try {
+    const at = (data: Partial<CalendarWeekData>) => <CalendarWeekPage data={{ ...base, ...data }} onRefresh={refresh} onSession={openSession} onBook={book} />;
+    const r = await render(at({}));
+    const wait = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
+    /** What React drew last for the view that fades, the one around the month. */
+    const drawn = () => {
+      let view = r.getByTestId('calendar-month').parent!;
+      while (StyleSheet.flatten(view.props.style)?.opacity === undefined) view = view.parent!;
+      return StyleSheet.flatten(view.props.style).opacity as number;
+    };
+    await wait(1000);
+    await fireEvent.press(r.getByTestId('calendar-tab-month'));
+    await r.rerender(at({ loading: true, checkIns: [] }));
+    await wait(late);
+    await r.rerender(at({}));
+    if (late >= 60) expect(drawn()).toBeGreaterThan(0);
+    await wait(1000);
+    expect(drawn()).toBe(1);
+    await fireEvent.press(r.getByTestId('calendar-tab-week'));
+    await wait(1000);
+    await fireEvent.press(r.getByTestId('calendar-tab-month'));
+    await wait(1000);
+    expect(drawn()).toBe(1);
+  } finally {
+    jest.useRealTimers();
+  }
 });

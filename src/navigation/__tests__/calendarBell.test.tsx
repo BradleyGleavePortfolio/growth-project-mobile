@@ -11,6 +11,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { onPhone, type Part, type Placed } from '../../testSupport/phoneScreen';
 import { lightTokens } from '../../theme/tokens';
+import { noticesWereRead } from '../../services/noticesRead';
 
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('../../config/featureFlags', () => ({ featureFlags: { coachTabsV2: true } }));
@@ -65,6 +66,19 @@ it('opens the notices in the Clients tab with the clients under them; the gear s
   await act(async () => ref.navigate('CalendarStack'));
   await fireEvent.press(view.getByTestId('calendar-hours-button'));
   expect(ref.getCurrentRoute()?.name).toBe('CoachHours');
+});
+
+// PHONE-FINDS-3-M: after Mark all read the bell kept its 32 for up to 30 seconds.
+it('notices taken as read: the bell asks again at once, and an answer from before does not bring the old number back', async () => {
+  const { view } = await calendar(32);
+  let old: (n: number) => void = () => undefined;
+  mockUnread.mockReturnValueOnce(new Promise((r) => { old = r; }));
+  await act(async () => noticesWereRead());
+  mockUnread.mockResolvedValue(0);
+  await act(async () => noticesWereRead());
+  expect(view.queryByLabelText(/^Notifications, /)).toBeNull();
+  await act(async () => old(32));
+  expect(view.queryByLabelText(/^Notifications, /)).toBeNull();
 });
 
 it('both bells share one read of the count', async () => {
