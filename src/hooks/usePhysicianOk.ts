@@ -71,7 +71,7 @@ async function read(id: string): Promise<void> {
     tell({ ...shared, answer: { id, waits } });
     if (said && state?.physician_ok_at === undefined) return; // a server of before: the word stays on the phone
     void keep(waits);
-    if (said) secureStorage.removeItem(PHYSICIAN_OK_KEY).catch(() => undefined);
+    if (said) await secureStorage.removeItem(PHYSICIAN_OK_KEY); // not gone: tried again at the next start
   } catch {
     if (mine === visit) tell({ ...shared, failed: shared.failed + 1 });
   } finally {
