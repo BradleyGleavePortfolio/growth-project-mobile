@@ -151,6 +151,22 @@ it('a server without the route changes nothing: asked once in an hour at most, a
   expect(posts).toHaveLength(2);
 });
 
+it('a phone too full to keep the mark that it was sent sends it once an hour at most, not at every look at Home', async () => {
+  secure.set(PHYSICIAN_OK_KEY, 'client-a');
+  const write = SecureStore.setItemAsync as jest.Mock;
+  const real = write.getMockImplementation() as (k: string, v: string) => Promise<void>;
+  write.mockImplementation(async (k: string, v: string) => { if (k === SENT_KEY) throw new Error('full'); return real(k, v); });
+  await open();
+  for (let i = 0; i < 10; i += 1) await back();
+  expect(posts).toHaveLength(1);
+  expect(secure.get(PHYSICIAN_OK_KEY)).toBe('client-a');
+  write.mockImplementation(real);
+  later();
+  await back();
+  expect(posts).toHaveLength(2);
+  expect(secure.get(SENT_KEY)).toBe('client-a');
+});
+
 describe('two accounts on one phone', () => {
   it('the OK of one is not sent for the other', async () => {
     secure.set(PHYSICIAN_OK_KEY, 'client-a');

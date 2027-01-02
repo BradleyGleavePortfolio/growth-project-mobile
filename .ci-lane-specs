@@ -1,0 +1,3 @@
+src/hooks/__tests__/usePhysicianOk.send.test.tsx
+src/screens/client/__tests__/physicianEveryDoor.test.tsx
+src/services/__tests__/authActions.test.ts
