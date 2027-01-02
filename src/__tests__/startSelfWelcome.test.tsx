@@ -54,6 +54,16 @@ describe('START-SELF: the line on the package page', () => {
     expect(mockApi.put).toHaveBeenLastCalledWith('/v1/coach/packages/pkg_1/welcome', { on: false });
   });
 
+  it('REAL-MENDS: says which package it replaces, until this one is chosen', async () => {
+    mockApi.get.mockImplementation(async (url: string) => (url === '/v1/coach/packages'
+      ? { data: { packages: [ROW, { ...ROW, id: 'pkg_2', name: 'Strong Welcome', welcome: true }] } } : { data: { state: 'active' } }));
+    const s = await open();
+    expect(await s.findByText(/People who pay get the package they buy\. This replaces “Strong Welcome”\.$/)).toBeTruthy();
+    mockApi.put.mockResolvedValueOnce({ data: { ...ROW, welcome: true } });
+    await fireEvent.press(s.getByTestId('package-welcome'));
+    await waitFor(() => expect(s.queryByText(/Strong Welcome/)).toBeNull());
+  });
+
   it('goes back and says so when it was not saved', async () => {
     mockApi.put.mockRejectedValueOnce(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }));
     const s = await open();

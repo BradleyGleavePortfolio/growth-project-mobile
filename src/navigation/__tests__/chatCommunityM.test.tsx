@@ -1098,6 +1098,16 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
         expect(shown(view)).toEqual(NAME_ALONE);
       });
 
+      it('REAL-MENDS: read within the second of the last call for the number: it goes at once all the same', async () => {
+        server(1);
+        const view = await openHome(); // has just asked
+        expect(shown(view)).toEqual(counted(1));
+        server(0);
+        await act(async () => require('../coachInbox').chatWasRead());
+        await settle();
+        expect(shown(view)).toEqual(NAME_ALONE);
+      });
+
       it('point 2: the Messages tab, from the list a chat was left for: the number is read again', async () => {
         server(1);
         const view = await openHome();

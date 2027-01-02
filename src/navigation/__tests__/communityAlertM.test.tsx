@@ -212,6 +212,19 @@ describe('where a tap on Actions leads', () => {
     expect(where()).toEqual(['CommandCenter']);
   });
 
+  it('REAL-MENDS: the Home tab leads from Actions back to the Home, also from another tab; a new alert opens Actions again', async () => {
+    const view = await actions(row('no_login'));
+    const home = async () => { await fireEvent.press(view.getByRole('tab', { name: /^(Home|Overview), tab/ })); };
+    await home();
+    expect(view.queryByText('Action Queue')).toBeNull();
+    await act(async () => ref.navigate('CommandCenter', { tab: 'action-queue' }));
+    await waitFor(() => expect(view.getByText('Action Queue')).toBeTruthy());
+    await act(async () => ref.navigate('ClientsStack'));
+    await home();
+    expect(where()[0]).toBe('CommandCenter');
+    expect(view.queryByText('Action Queue')).toBeNull();
+  });
+
   it.each(KINDS)('the look (%s): safety gold with the name, the Safety tag and the server\'s line in full, never a quote', async (kind) => {
     const view = await actions(row(kind, { quote: 'My words.' }));
     const card = view.getByTestId('command-center-safety-alert-row');
