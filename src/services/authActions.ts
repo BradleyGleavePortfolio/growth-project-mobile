@@ -545,16 +545,21 @@ export interface SignOutOptions {
  * NAME-LEFTOVERS-M: the saved app tour, tutorial/tutorialStorage; TOUR-KEEP-M: what the account remembers of it, tour/tourStore)
  * and that only a confirmed or scheduled account deletion removes. Only that
  * account's keys: another account on this phone keeps its own.
- * CUPBOARD-KEY-M: with them a coach's setup answers that were not sent, the coach's settings, the macro view, the mark of
- * an older setup, the zone that was sent, and (deletedAccountPrefixes) the finishes and credit notes already shown.
- * services/__tests__/whatSignOutLeaves.test.ts holds the whole list of what is kept, and why.
  */
 function deletedAccountKeys(userId: string): string[] {
   return [
     firstPaymentSeenKey(userId), `${ROMAN_JOIN_OFFER_KEY_PREFIX}${userId}`, onboardingDoneKey(userId), tutorialStorageKey(userId), tourCopyKey(userId),
-    `coach_consult_v1:${userId}`, `gp_coach_settings_${userId}`, `tgp.macroDisplay.v1:${userId}`, `onboarding_standard_path:${userId}`, 'gp_synced_timezone',
   ];
 }
+
+/**
+ * CUPBOARD-KEY-M: the same for the rest of them: a coach's setup answers that were not sent, the coach's settings, the macro view, the
+ * mark of an older setup, the zone that was sent, and by their start the finishes and credit notes already shown.
+ * services/__tests__/whatSignOutLeaves.test.ts holds the whole list of what is kept, and why.
+ */
+const moreDeletedAccountKeys = (userId: string): string[] => [
+  `coach_consult_v1:${userId}`, `gp_coach_settings_${userId}`, `tgp.macroDisplay.v1:${userId}`, `onboarding_standard_path:${userId}`, 'gp_synced_timezone',
+];
 const deletedAccountPrefixes = (userId: string): string[] => [`roman.p3.completion-consumed:${userId}:`, `tgp.coachCredits.moment.v1:${userId}:`];
 
 export async function signOut(userId?: string | null, opts: SignOutOptions = {}): Promise<void> {
@@ -664,7 +669,7 @@ async function signOutWhileHealthRetires(
     ? [
         ...PER_USER_KEY_PREFIXES.map((p) => `${p}${signingOutUserId}`),
         `grocery_changes_${signingOutUserId}_needed`, // CUPBOARD-KEY-M: the foods of the cupboard to buy (screens/client/grocery/changes)
-        ...(accountLeaving ? deletedAccountKeys(signingOutUserId) : []),
+        ...(accountLeaving ? [...deletedAccountKeys(signingOutUserId), ...moreDeletedAccountKeys(signingOutUserId)] : []),
         // A "no" to Roman and AI that waits still goes out if a scheduled deletion is taken back (lib/consultation/aiConsent).
         ...(opts.accountDeleted ? [`consultation_ai_withdraw_pending:${signingOutUserId}`] : []),
       ]

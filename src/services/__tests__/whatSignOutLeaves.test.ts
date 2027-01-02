@@ -88,6 +88,7 @@ const KEPT: Keys = {
   'lib/profileOnboarding.ts AsyncStorage onboardingDoneKey(id)': ['onboarding_done:ann'],
   'macros/macroDisplayStore.ts AsyncStorage macroDisplayStorageKey(s.userId)': ['tgp.macroDisplay.v1:ann'],
   'screens/client/WorkoutScreen.tsx AsyncStorage key': ['roman.p3.completion-consumed:ann:workout-1'],
+  'screens/coach/brief/briefOpened.ts AsyncStorage briefOpenedKey(coachId)': [], // BRIEF-OPENS 2 brings it, and its own test
   'screens/coach/ed/firstPaymentGate.ts AsyncStorage firstPaymentSeenKey(coachId)': ['roman.ed3.first-payment-seen.ann'],
   'tour/tourStore.ts AsyncStorage tourCopyKey(userId)': ['tgp.tour.v1:ann'],
   'tutorial/tutorialStorage.ts AsyncStorage tutorialStorageKey(userId)': ['tgp.clientTutorial.v1:ann'],
