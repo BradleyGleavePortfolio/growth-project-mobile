@@ -1,0 +1,11 @@
+src/components/progress/__tests__/noAnimationsCharts.test.tsx
+src/components/progress/__tests__/WeightTrendChartDark.test.tsx
+src/components/progress/__tests__/WeightTrendChartDark.refine972.test.tsx
+src/__tests__/fix974r2SummaryRecordShare.test.tsx
+src/__tests__/liveWorkoutRedo133.test.tsx
+src/__tests__/memberContentAccess.test.tsx
+src/__tests__/restAlertQuietFinish127.test.tsx
+src/components/share/__tests__/shareSheet155.test.tsx
+src/components/community/coach/__tests__/CoachHomeSheets.phone.test.tsx
+src/screens/client/__tests__/exerciseDetailBack.test.tsx
+src/screens/join/__tests__/JoinPackageScreen.test.tsx
