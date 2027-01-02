@@ -144,7 +144,7 @@ async function open(who, want) {
   await look(who, want, t0);
 }
 // Every button of every page, as far as the minutes reach: finds the pages the list forgot, and the questions and sheets over them.
-const NOT = /sign out|log out|delete|remove|block|report|end (coaching|with)|leave|cancel (plan|coaching|member)|photo|picture|camera|scan|apple|health|google|facebook|open settings|turn on notif|allow|call |^\+?\d[\d ()-]{8,}$|start over|reset/i;
+const NOT = /share|export|csv|upload|sign out|log out|delete|remove|block|report|end (coaching|with)|leave|cancel (plan|coaching|member)|photo|picture|camera|scan|apple|health|google|facebook|open settings|turn on notif|allow|call |^\+?\d[\d ()-]{8,}$|start over|reset/i;
 async function crawl(who, minutes) {
   const until = Date.now() + minutes * 60000; const queue = [[]]; const done = new Set(); const sheets = new Set(); let taps = 0;
   const walkTo = async (p) => { const r0 = await read(); if (!r0 || r0.boundary || !r0.route.length) await restart(); await cmd('fresh'); await quiet(8000, 400); for (const s of p) { const a = await step(['tap', s]); if (!a.ok) return null; await quiet(8000, 400); } return read(); };

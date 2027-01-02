@@ -2,7 +2,7 @@
 /* Throwaway, never merged. A hand inside the app for the walk through every page: it asks the control server beside the phone
  * (localhost:8769) what to do next, does it through the app's own onPress / onChangeText / navigation, and tells what stands
  * on the page, every call with its answer, and every error the store build would keep silent. Made-up people only. */
-import { Alert, Linking, Platform, Share } from 'react-native';
+import { ActionSheetIOS, Alert, Linking, Platform, Share } from 'react-native';
 
 const CTRLS = [process.env.EXPO_PUBLIC_WALK_CTRL || 'http://localhost:8769', 'https://localhost:8443/__walk']; // the second way goes through the stand-in's own https door
 let CTRL = CTRLS[0];
@@ -64,6 +64,7 @@ if (WS) { const W: any = function (url: string, ...r: any[]) { say('net', 'socke
 
 // What leaves the app is written down and not opened; a question of the phone is answered by the walk.
 try { Alert.alert = (title: any, msg?: any, buttons?: any) => { alertNow = { title, msg, buttons: buttons?.length ? buttons : [{ text: 'OK' }] }; say('alert', `${title} / ${msg ?? ''} / ${(buttons ?? []).map((b: any) => b.text).join(', ')}`); }; } catch (x) { say('driver', x); }
+try { if (Platform.OS === 'ios' && ActionSheetIOS) ActionSheetIOS.showActionSheetWithOptions = (o: any, cb: any) => { alertNow = { title: o.title ?? '', msg: o.message, buttons: (o.options ?? []).map((text: string, i: number) => ({ text, onPress: () => cb(i) })) }; say('alert', `sheet ${o.title ?? ''} / ${(o.options ?? []).join(', ')}`); }; } catch (x) { say('driver', x); }
 try { Linking.openURL = async (url: string) => { say('leaves', url); return true; }; } catch (x) { say('driver', x); }
 try { Share.share = async (c: any) => { say('leaves', 'share', c); return { action: 'dismissedAction' }; }; } catch (x) { say('driver', x); }
 
