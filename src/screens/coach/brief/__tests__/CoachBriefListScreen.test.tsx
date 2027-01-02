@@ -49,7 +49,7 @@ describe('CoachBriefListScreen', () => {
       await fireEvent.press(press);
       expect(mockNavigate).toHaveBeenLastCalledWith('ClientsStack', {
         screen: 'ClientDetail',
-        params: { clientId: `w-${n}`, clientName: client.client_name },
+        params: { clientId: `w-${n}`, clientName: client.client_name, initialTab: 'progress' },
         initial: false,
       });
     }
