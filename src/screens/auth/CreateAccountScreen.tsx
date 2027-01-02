@@ -263,6 +263,8 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
   }, [codeOpened]);
   const pairsLater = !arrivedWithCode && !requireInviteCode;
   const roleStep = stepAt(0, pairsLater && roleDraft !== 'coach');
+  // COACH-MENDS-M: a coach's path is then one page shorter than a client's, so the role page has no count before the choice.
+  const noCountYet = pairsLater && !roleDraft;
   const registerStep = stepAt(1, pairsLater && !isCoachSignup);
   // Owner #C7-JOIN op 2 (MOCKUP3 C7 index-b-join section 9): with firstRunV2 on,
   // Create account keeps today's optional code field; the role step drops "I have
@@ -1283,7 +1285,7 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
     return (
       <Screen
         testID="create-account-role"
-        header={v2 ? <RoundBack onBack={leaveCreateAccount} testID="role-choice-back" step={roleStep} /> : <ScreenTopBar onBack={leaveCreateAccount} testID="role-choice-back" />}
+        header={v2 ? <RoundBack onBack={leaveCreateAccount} testID="role-choice-back" step={noCountYet ? undefined : roleStep} /> : <ScreenTopBar onBack={leaveCreateAccount} testID="role-choice-back" />}
         footer={
           <>
             <PrimaryButton
@@ -1312,7 +1314,11 @@ export default function CreateAccountScreen({ navigation, route }: Props) {
         }
       >
           <View style={styles.header}>
-            {roleStep ? <StepPill step={roleStep} /> : null}
+            {roleStep ? ( // without a count its place stays, so nothing moves when it comes
+              <View style={noCountYet && styles.noCountYet} accessibilityElementsHidden={noCountYet} importantForAccessibility={noCountYet ? 'no-hide-descendants' : 'auto'}>
+                <StepPill step={roleStep} />
+              </View>
+            ) : null}
             <Overline style={styles.eyebrow}>Welcome</Overline>
             <Headline style={styles.title}>How will you use TGP Fitness?</Headline>
           </View>
@@ -1763,6 +1769,7 @@ const makeStyles = (colors: SemanticTokens) =>
   header: { marginTop: Spacing.lg, marginBottom: Spacing.xl },
   eyebrow: { ...typography.eyebrow, color: colors.textMuted, marginBottom: Spacing.sm },
   title: { marginBottom: Spacing.sm },
+  noCountYet: { opacity: 0 },
   roleNote: { ...typography.bodySmall, color: colors.textMuted, marginTop: Spacing.md },
   subtitle: { ...typography.bodySmall, color: colors.textMuted },
   formHeader: { marginTop: Spacing.md, marginBottom: Spacing.md },

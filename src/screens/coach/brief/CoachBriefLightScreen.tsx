@@ -29,6 +29,7 @@ import { coachBriefApi, CoachBriefApiError, type CoachBrief, type CoachBriefActi
 import RomanAvatar from '../../../components/roman/RomanAvatar';
 import { useStatusBarBandWhile } from '../../../components/StatusBarBand';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
+import { getGreeting } from '../../../utils/date';
 import { firstNameFor, firstNameOrNull } from '../../../utils/userName';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { coachLandingTab } from '../../../navigation/coachLanding';
@@ -288,7 +289,8 @@ export default function CoachBriefLightScreen() {
   };
 
   const first = firstNameFor(user);
-  let greeting = first ? `Good morning, ${first}.` : 'Good morning.';
+  const hello = getGreeting(); // by the hour on this phone; the server says "Good morning" at any hour
+  let greeting = first ? `${hello}, ${first}.` : `${hello}.`;
   let words: string;
   let rows: Row[];
   const way = (label: string): Row => ({ key: 'out', label, hint: CLOSES, onPress: leave });
@@ -300,7 +302,7 @@ export default function CoachBriefLightScreen() {
       const told = state.brief.summary?.narrative ?? '';
       const named = /^\s*Good morning,?\s*(\S+?)[.?](?:\s|$)/.exec(told);
       const [said, rest] = splitGreeting(named && !firstNameOrNull(named[1], user?.email) ? told.slice(named[0].length) : told);
-      greeting = said ?? greeting;
+      greeting = said?.replace('Good morning', hello) ?? greeting;
       words = rest;
       actions = selectBriefActions(state.brief.summary?.action_items, { extras: briefHasExtras(state.brief.summary) });
       rows = [

@@ -46,7 +46,13 @@ const noAddress = (view: Awaited<ReturnType<typeof render>>) => {
   expect(view.queryByText(/coach\.sam|^org\./)).toBeNull();
 };
 
-beforeEach(() => jest.clearAllMocks());
+let hour = 8; // the clock of this phone
+beforeEach(() => {
+  jest.clearAllMocks();
+  hour = 8;
+  jest.spyOn(Date.prototype, 'getHours').mockImplementation(() => hour);
+});
+afterAll(() => jest.restoreAllMocks());
 
 describe('the brief greeting for a coach whose saved name is the address (t3)', () => {
   it.each([
@@ -89,5 +95,31 @@ describe('the brief greeting for a coach with a real name (t6)', () => {
     const view = await render(<CoachBriefLightScreen />);
     await waitFor(() => expect(view.getByText(LOAD_FAILED)).toBeTruthy());
     expect(view.getByText('Good morning, Sam.')).toBeTruthy();
+  });
+});
+
+describe('the greeting follows the hour on the phone (COACH-MENDS-M 10)', () => {
+  beforeEach(() => { mockUser = { id: 'c1', role: 'coach', email: ADDRESS, name: 'Sam Carter' }; });
+  it.each([
+    [11, 'Good morning'],
+    [12, 'Good afternoon'],
+    [17, 'Good evening'],
+  ])('at %i the server\'s "Good morning, Sam." reads "%s, Sam."', async (at, hello) => {
+    hour = at;
+    mockToday.mockResolvedValue(brief(`Good morning, Sam. ${BODY}`));
+    const view = await render(<CoachBriefLightScreen />);
+    await waitFor(() => expect(view.getByText(BODY)).toBeTruthy()); // the brief's own words stay as they came
+    expect(view.getByText(`${hello}, Sam.`)).toBeTruthy();
+  });
+
+  it("the phone's own greeting too, with a name and without", async () => {
+    hour = 17;
+    mockToday.mockRejectedValue(new Error('offline'));
+    const named = await render(<CoachBriefLightScreen />);
+    await waitFor(() => expect(named.getByText('Good evening, Sam.')).toBeTruthy());
+    await named.unmount();
+    mockUser = { id: 'c1', role: 'coach', email: ADDRESS, name: ADDRESS };
+    const bare = await render(<CoachBriefLightScreen />);
+    await waitFor(() => expect(bare.getByText('Good evening.')).toBeTruthy());
   });
 });

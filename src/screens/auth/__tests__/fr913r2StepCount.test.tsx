@@ -53,7 +53,7 @@ beforeEach(async () => {
 
 type Row = [string, { linked: boolean; roleChoice: boolean; role: 'client' | 'coach' | null; v2: boolean }, string | null, number];
 const rows: Row[] = [
-  ['role step', { linked: false, roleChoice: true, role: null, v2: true }, 'Step 1 of 4', 4],
+  ['role step, nothing chosen: no count yet, the two paths differ', { linked: false, roleChoice: true, role: null, v2: true }, null, 0],
   ['client after role', { linked: false, roleChoice: true, role: 'client', v2: true }, 'Step 2 of 4', 4],
   ['coach after role', { linked: false, roleChoice: true, role: 'coach', v2: true }, 'Step 2 of 3', 3],
   ['invite link', { linked: true, roleChoice: true, role: null, v2: true }, 'Step 1 of 2', 2],
@@ -79,4 +79,19 @@ it.each(rows)('%s: shows the true step count', async (_name, c, pill, bars) => {
   if (pill) expect(r.getByTestId('signup-step-pill')).toHaveTextContent(pill);
   else expect(r.queryByTestId('signup-step-pill')).toBeNull();
   expect(r.queryByTestId('signup-step-bars', { includeHiddenElements: true })?.children.length ?? 0).toBe(bars);
+});
+
+// COACH-MENDS-M 11: the total the role page says is the one the next page says.
+it.each([['coach', 3], ['client', 4]] as const)('%s: the same total on both pages', async (role, of) => {
+  (featureFlags as { firstRunV2: boolean }).firstRunV2 = true;
+  const nav = { navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn(), canGoBack: () => true };
+  const r = await render(<CreateAccountScreen navigation={nav as never} />);
+  await waitFor(() => expect(r.getByTestId('create-account-role')).toBeTruthy());
+  const said = [r.queryByTestId('signup-step-pill') && 'a count before the choice'];
+  await fireEvent.press(r.getByTestId(`role-choice-${role}`));
+  const pill = () => r.getByTestId('signup-step-pill');
+  expect(pill()).toHaveTextContent(`Step 1 of ${of}`);
+  await fireEvent.press(r.getByTestId('role-choice-continue'));
+  expect(pill()).toHaveTextContent(`Step 2 of ${of}`);
+  expect(said).toEqual([null]);
 });
