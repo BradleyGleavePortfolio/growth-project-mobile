@@ -1,0 +1,5 @@
+src/screens/coach/settings/__tests__/twoStep.test.tsx
+src/screens/auth/__tests__/secondStep.realRequest.test.tsx
+src/services/__tests__/api.secondStep.test.ts
+src/screens/coach/__tests__/coachSettingsStyleC.test.tsx
+src/navigation/__tests__/coachSettingsMoneyRow.test.tsx
