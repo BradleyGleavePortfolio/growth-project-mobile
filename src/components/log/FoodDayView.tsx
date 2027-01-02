@@ -673,5 +673,7 @@ const makeStyles = (sc: SemanticTokens, gutter: number, wideCard = false) => Sty
   // FOOD-DAYS: the places of a usual day on its way: its title, its lines, its next meal's card.
   waitTitle: { height: 30, width: '60%', marginTop: 11, marginBottom: 5 },
   waitLines: { height: 42, width: '85%', marginTop: 24 },
-  waitCard: { height: 166, marginTop: 6, borderRadius: 16 },
+  waitName: { height: 44, width: '90%', marginTop: 10 },
+  waitMeta: { width: '70%', marginTop: 10 },
+  waitCard: { height: 188, marginTop: 6, borderRadius: 16, marginLeft: wideCard ? -(gutter + RAIL + 8) : 0 },
 });

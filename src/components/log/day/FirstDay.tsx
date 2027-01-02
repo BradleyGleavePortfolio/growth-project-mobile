@@ -83,8 +83,8 @@ export default function FirstDay({ s, masthead, leftLine, isToday, waiting: unkn
       <View style={s.rail}><View style={s.line} /><View style={s.mark} /></View>
       <View style={s.body}>
         <View style={[s.paperBone, s.paperBoneShort]} />
-        <View style={[s.paperBone, s.paperBoneLong]} />
-        {it === upNext ? <View style={[s.paperBone, s.waitCard]} /> : null}
+        <View style={[s.paperBone, s.waitName]} />
+        <View style={[s.paperBone, it === upNext ? s.waitCard : s.waitMeta]} />
       </View>
     </View>
   );
@@ -94,6 +94,7 @@ export default function FirstDay({ s, masthead, leftLine, isToday, waiting: unkn
     // opens to one row per food, as a done plan meal does.
     const several = mine.length > 1;
     const expanded = several && open === type;
+    const status = builtWords(mine) ?? (unknown && several ? `${mine.length} foods` : null); // the usual day's own line, so it stays put
     // A day that was not read has no total to say.
     const kcal = mine.length && !failed ? mine.reduce((t, l) => t + l.calories, 0) : null;
     return (
@@ -113,7 +114,7 @@ export default function FirstDay({ s, masthead, leftLine, isToday, waiting: unkn
             {head(s, label, kcal)}
             {mine.length ? <Text style={s.serifName}>{joinNames(mine.map((l) => l.foodName))}</Text>
               : <Text style={s.nothing}>Nothing yet</Text>}
-            {waiting.length || builtWords(mine) ? <Text style={s.meta}>{waiting.length ? offlineLine(waiting) : builtWords(mine)}</Text> : null}
+            {waiting.length || status ? <Text style={s.meta}>{waiting.length ? offlineLine(waiting) : status}</Text> : null}
           </View>
           {mine.length && drawn ? <MealTile logs={mine} /> : null}
         </HapticPressable>
