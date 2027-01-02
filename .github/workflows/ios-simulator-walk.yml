@@ -6,6 +6,8 @@
 name: iPhone simulator walk
 
 on:
+  push: # throwaway: this one branch only, never merged
+    branches: [ci/alm-DEVICE-TRY-ios]
   workflow_dispatch:
     inputs:
       phone:
@@ -48,7 +50,7 @@ jobs:
       MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: 'true'
       MAESTRO_DISABLE_UPDATE_CHECK: 'true'
       MAESTRO_DRIVER_STARTUP_TIMEOUT: '600000'
-      WALK_PHONE: ${{ inputs.phone || 'both' }}
+      WALK_PHONE: ${{ inputs.phone || 'large' }}
       WALK_WHO: ${{ inputs.walk || 'all' }}
       WALK_TEXT: ${{ inputs.text || 'normal' }}
     steps:
@@ -133,3 +135,6 @@ jobs:
           name: iphone-simulator-walk
           path: walk
           retention-days: 14
+      - name: The pictures, small, in this log
+        if: always()
+        run: bash .github/pictures-to-log.sh walk
