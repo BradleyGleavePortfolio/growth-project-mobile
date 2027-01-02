@@ -1,0 +1,16 @@
+src/screens/client/wearables/guide/__tests__/watchGuide.test.tsx
+src/screens/client/__tests__/RingsHomeScreen.test.tsx
+src/__tests__/copyVoice.guard.test.ts
+src/screens/client/wearables/__tests__/ConnectProviderSheet.accountSwitch.test.tsx
+src/screens/client/wearables/__tests__/ConnectProviderSheet.attemptFence.test.tsx
+src/screens/client/wearables/__tests__/ConnectProviderSheet.buildSwitch.test.tsx
+src/screens/client/wearables/__tests__/ConnectProviderSheet.ephemeral.test.tsx
+src/screens/client/wearables/__tests__/ConnectProviderSheet.importEpoch.test.tsx
+src/screens/client/wearables/__tests__/ConnectProviderSheet.test.tsx
+src/screens/client/wearables/__tests__/ConnectionsScreen.emptyImport.test.tsx
+src/screens/client/wearables/__tests__/ConnectionsScreen.test.tsx
+src/screens/client/wearables/__tests__/connectSheetLongAnswer.test.tsx
+src/screens/client/wearables/__tests__/connectSheetOnPhone.test.tsx
+src/screens/client/wearables/__tests__/connectionsBackChevron134.test.tsx
+src/screens/client/wearables/__tests__/connectionsRedesign133.test.tsx
+src/screens/client/wearables/__tests__/healthStyleC.test.tsx
