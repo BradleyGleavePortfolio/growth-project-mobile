@@ -178,7 +178,7 @@ describe('one thing a day', () => {
   it.each([
     ['weight', 'Today, one weigh-in.', 'Log weight', 'weight', ['Progress', { logWeightAt: expect.any(Number) }]],
     ['checkin', 'Today, a short check-in.', 'Check in', 'checkin', ['Habits', { initialTab: 'checkin' }]],
-    ['connect', 'Today, sleep and steps.', 'Connect sleep and steps', 'connect', ['Connections']],
+    ['connect', 'Today, one connection.', 'Connect sleep and steps', 'connect', ['Connections']],
     ['habits', 'Today, one small habit.', 'Choose a habit', 'habits', ['Habits']],
   ])('%s: the one green button asks for it and opens its page; the tile with the same words is away', async (thing, words, button, tile, to) => {
     on(5);

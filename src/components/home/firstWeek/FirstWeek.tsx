@@ -16,14 +16,14 @@ import type { FirstWeek as Week } from './useFirstWeek';
 
 const SAYS = {
   workout: 'Today, your workout.', meal: 'Today, one meal.', weight: 'Today, one weigh-in.', checkin: 'Today, a short check-in.',
-  connect: 'Today, sleep and steps.', habits: 'Today, one small habit.', done: "Today's step is done.",
+  connect: 'Today, one connection.', habits: 'Today, one small habit.', done: "Today's step is done.",
 } as const;
 
 /** The button's words and the page it opens: the page of the tile it stands for (HomeTiles). */
-const ASKS: Record<WeekAsk, { label: string; spoken?: string; open: (to: NavigationProp<ParamListBase>) => void }> = {
+const ASKS: Record<WeekAsk, { label: string; open: (to: NavigationProp<ParamListBase>) => void }> = {
   weight: { label: TILE_PROMPT.weight, open: (to) => to.navigate('Progress', { logWeightAt: Date.now() }) },
   checkin: { label: TILE_PROMPT.checkIn, open: (to) => to.navigate('Habits', { initialTab: 'checkin' }) },
-  connect: { label: 'Connect', spoken: 'Connect sleep and steps', open: (to) => to.navigate('Connections') },
+  connect: { label: 'Connect sleep and steps', open: (to) => to.navigate('Connections') },
   habits: { label: 'Choose a habit', open: (to) => to.navigate('Habits') },
 };
 
@@ -56,7 +56,7 @@ export default function FirstWeek({ week: { day, step, tile, notNow }, quiet, ou
       <View style={styles.button}>
         {step === 'reading' ? <QuietLoading label="Loading" rows={1} testID="home-week-reading" /> : ask ? (
           <>
-            <PrimaryButton label={ask.label} accessibilityLabel={ask.spoken} onPress={() => ask.open(navigation)} tone={outline ? 'outline' : 'forest'} testID="home-week-cta" />
+            <PrimaryButton label={ask.label} wrap onPress={() => ask.open(navigation)} tone={outline ? 'outline' : 'forest'} testID="home-week-cta" />
             <TextLink label="Not now" onPress={notNow} hitSlop={REACH} style={styles.off} testID="home-week-off" />
           </>
         ) : children}
