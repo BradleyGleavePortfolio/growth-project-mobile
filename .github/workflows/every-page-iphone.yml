@@ -1,6 +1,6 @@
 # Throwaway, never merged. A store-shaped build of the app on a drawn iPhone opens every page a client and a coach can reach,
 # against a stand-in server on the same machine with made-up people. No secret, no Apple account, no signing key, nothing sent anywhere.
-name: Real library on the iPhone
+name: Picture on the iPhone, mended
 
 on:
   push:
@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: iphone-picker-${{ github.sha }}
+  group: iphone-mend-${{ github.sha }}
   cancel-in-progress: true
 
 env:
@@ -20,10 +20,10 @@ env:
   SENTRY_DISABLE_AUTO_UPLOAD: 'true'
 
 jobs:
-  picker_old:
-    name: Library as it is
+  walk_new:
+    name: Walk with the mend
     runs-on: macos-15
-    timeout-minutes: 140
+    timeout-minutes: 170
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -44,7 +44,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: native-app
-          key: ${{ steps.key.outputs.native }}
+          key: every-page-ios-xcode26.3-a60c5312e093bb2ffb8c0418-prio
       - name: Build the native half
         if: steps.built.outputs.cache-hit != 'true'
         run: |
@@ -54,7 +54,84 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: native-app
-          key: ${{ steps.key.outputs.native }}
+          key: every-page-ios-xcode26.3-a60c5312e093bb2ffb8c0418-prio
+      - name: The real pages for the walk
+        run: |
+          bash .github/iphone-photo/embed.sh index.ts walk-app
+      - name: The server of version 13, for the stand-in on this machine
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          repository: BradleyGleavePortfolio/growth-project-backend
+          ref: cd75361eaadd39ed622f41e85038e384064bbb92
+          path: be
+      - name: The stand-in server, with made-up people
+        run: |
+          set -uo pipefail
+          sudo systemsetup -settimezone Asia/Tashkent || true
+          date
+          mkdir -p walk
+          if [ -f scripts/every-page/standin/up.sh ]; then bash scripts/every-page/iphone-server.sh; else echo 'no stand-in yet'; fi
+      - name: 'The fence: every live host ends on this machine, and whoever knocks is written down'
+        run: |
+          node scripts/ios-walk/setup.js hosts | sudo tee -a /etc/hosts
+          sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder
+          touch walk/fence.log; (sudo "$(which node)" scripts/every-page/fence.js "$PWD/walk/fence.log" > /dev/null 2>&1 &)
+      - name: Walk, only the pictures
+        timeout-minutes: 45
+        env:
+          WALK_NAME: pictures
+          WALK_LISTS: life-client.jsonl life-coach.jsonl
+          WALK_SET: sam
+          WALK_ONLY: '520,528,529,530,531,532,533,534,535,536,537,620,621,622,623,624,625,626,627,628,629,630'
+          WALK_WHO: client,coach
+          WALK_MINUTES: '30'
+        run: |
+          mkdir -p out walk; touch walk/events.log
+          (WATCH_ALL=1 bash .github/iphone-photo/watch.sh "$PWD/walk/events.log" "$PWD/out" > out/watch.txt 2>&1 &)
+          bash scripts/every-page/iphone-walk.sh || true
+          cp walk/events.log walk/life.md walk/walk.json walk/server-tail.log out/ 2> /dev/null || true
+          for f in walk/pics/*.png; do [ -f "$f" ] && sips -Z 1100 -s format jpeg -s formatOptions 50 "$f" --out "out/$(basename "$f" .png).jpg" > /dev/null; done
+          cut -c1-300 walk/life.md; cat out/watch.txt
+      - name: All of it, in this log
+        if: always()
+        run: bash .github/iphone-photo/tolog.sh out
+
+  picker_new:
+    name: Library with the mend
+    runs-on: macos-15
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22.13
+      - name: Xcode 26.3
+        run: sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer && xcodebuild -version
+      - run: npm ci
+      - name: The switches of the store file
+        id: key
+        run: |
+          node scripts/every-page/env.js env >> "$GITHUB_ENV"
+          echo "native=every-page-ios-xcode26.3-$(node scripts/every-page/env.js native-key)" >> "$GITHUB_OUTPUT"
+      - name: The native half, when it was built before
+        id: built
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: native-app
+          key: every-page-ios-xcode26.3-a60c5312e093bb2ffb8c0418-prio
+      - name: Build the native half
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          bash .github/iphone-photo/native.sh
+      - name: Keep the native half
+        if: steps.built.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: native-app
+          key: every-page-ios-xcode26.3-a60c5312e093bb2ffb8c0418-prio
       - name: The real library, tapped
         timeout-minutes: 60
         run: |
