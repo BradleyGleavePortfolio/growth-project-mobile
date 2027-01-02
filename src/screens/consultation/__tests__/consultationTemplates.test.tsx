@@ -140,7 +140,7 @@ describe('consultationApi', () => {
   });
 
   it('no longer calls the combined onboarding grant (D2: box 1 is the intake P0)', () => {
-    expect(Object.keys(consultationApi).sort()).toEqual(['complete', 'getState', 'save']);
+    expect(Object.keys(consultationApi).sort()).toEqual(['complete', 'getState', 'save', 'sayPhysicianOk']);
     expect(conflictCodeOf({ response: { data: { code: 'CONSENT_VERSION_MISMATCH' } } })).toBe('consent_version_mismatch');
     expect(conflictCodeOf({ response: { data: { code: 'completion_in_progress' } } })).toBe('completion_in_progress');
     expect(conflictCodeOf({ response: { data: { code: 'clinic_not_configured' } } })).toBe('clinic_not_configured');

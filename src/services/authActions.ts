@@ -33,7 +33,7 @@ import { activeWorkoutSessionKey } from '../storage/activeWorkoutSession';
 import { AUTOSAVE_MIRROR_KEY_PREFIX } from '../storage/autosaveMirror';
 import { IMPORT_PAIRING_MIRROR_KEY_PREFIX } from '../storage/importPairingMirror';
 import { IMPORT_OFFER_DECISION_KEY_PREFIX } from '../storage/importOfferDecision';
-import { PHYSICIAN_LAST_KEY, PHYSICIAN_OK_KEY, stopKeepingPhysicianAnswer } from '../storage/physicianOk';
+import { PHYSICIAN_LAST_KEY, PHYSICIAN_OK_KEY, PHYSICIAN_SENT_KEY, stopKeepingPhysicianAnswer } from '../storage/physicianOk';
 import { OWN_DRAFT_PREFIX, loadOwnDraft } from '../storage/ownDraft';
 import { hasWork } from '../utils/own/ownSteps';
 import { retireOnDeviceStateAtSignOut } from './health/onDeviceState';
@@ -76,6 +76,8 @@ const SECURE_SIGN_OUT_KEYS = [
   PHYSICIAN_OK_KEY,
   // PHYSICIAN-OFFLINE: whether that client still waits for it.
   PHYSICIAN_LAST_KEY,
+  // OK-SEND: whose OK the server has.
+  PHYSICIAN_SENT_KEY,
 ];
 const ASYNC_SIGN_OUT_KEYS = [
   'user_data',
