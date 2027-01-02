@@ -103,6 +103,16 @@ it('a tap on a meal opens its foods, each with its own numbers, and a second one
   expect(screen.queryByRole('button', { name: /^Lunch/ })).toBeNull();
 });
 
+it('a number that is not known is never a 0: the meal says of how many foods, the food says which', async () => {
+  const typed = ate(D2, 'breakfast', '2027-01-02T17:12:02.000Z', 'Coffee', '1 cup (240g)', 40);
+  typed.food_item = { ...typed.food_item, carbs_g: null };
+  answer({ meals: [...breakfast(), typed], fasts: [night] });
+  await settled();
+  const row = screen.getByRole('button', { name: /^Breakfast, 219 kcal\. 2 large eggs, 1 slice turkey bacon, 1 cup coffee\. .*Carbs of 1 food are not known\.$/ });
+  await fireEvent.press(row);
+  expect(screen.getByText('6.3 g protein, carbs not known, 4.8 g fat')).toBeTruthy();
+});
+
 it('a pull reads the fasts again: one the client removed is gone', async () => {
   answer({ meals: breakfast(), fasts: [night] });
   await settled();

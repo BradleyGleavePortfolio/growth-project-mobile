@@ -1,6 +1,6 @@
 /**
  * Coach sharing (Settings > Privacy > Coach sharing, Trust & Privacy).
- * Workouts, food logs, weigh-ins and check-ins always reach the client's
+ * Workouts, food logs, fasts, weigh-ins and check-ins always reach the client's
  * current coach (owner #SHARE-SIMPLE / #SHARE-JOIN, backend #1061), so there
  * is no switch and nothing is written from here. POST /consent/revoke returns
  * 410 for the four removed sharing scopes; POST /consent/grant remains
