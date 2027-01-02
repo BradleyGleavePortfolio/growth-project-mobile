@@ -32,7 +32,7 @@ const WireRowSchema = z
     thread_message_id: z.string().nullish(),
     space: z.object({ id: z.string(), name: z.string() }).passthrough(),
     message: z.object({ excerpt: z.string().nullish() }).passthrough(),
-    actor: z.object({ id: z.string(), name: z.string(), is_coach: z.boolean().optional() }).passthrough(),
+    actor: z.object({ id: z.string(), name: z.string(), is_coach: z.boolean().optional(), avatar_url: z.string().nullish() }).passthrough(),
   })
   .passthrough();
 
@@ -46,7 +46,7 @@ export type ActivityRow = {
   cohort_name: string;
   message_id: string;
   thread_message_id: string | null;
-  actor: { id: string; name: string; is_coach?: boolean };
+  actor: { id: string; name: string; is_coach?: boolean; avatar_url?: string | null };
   excerpt: string | null;
 };
 

@@ -12,6 +12,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, Text, TouchableOpacity, View, type DimensionValue } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import MonogramBadge from '../community/coach/MonogramBadge';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { brand, colors as palette, forestPop as fp, gold, layout, motion, neutral, radius, typography, withAlpha } from '../../theme/tokens';
 import { ForestStatusBar } from '../StatusBarBand';
@@ -87,7 +88,8 @@ const initialOf = (name: string) => name.trim().charAt(0).toUpperCase();
 /** One element that never changes: the strip behind the clock is asked for once, not at every draw of the bar. */
 const CLOCK = <ForestStatusBar />;
 
-export function StyleBHeader({ name, known, contactLabel, canOpenContact, onBack, onContact, right, topStyle }: {
+export function StyleBHeader({ coachId, name, known, contactLabel, canOpenContact, onBack, onContact, right, topStyle }: {
+  coachId?: string;
   name: string;
   known: boolean;
   contactLabel: string;
@@ -111,10 +113,12 @@ export function StyleBHeader({ name, known, contactLabel, canOpenContact, onBack
         accessibilityLabel={contactLabel}
         style={s.who}
       >
-        <View style={s.avatar}>
-          {known ? <Text style={s.avatarText} maxFontSizeMultiplier={1.3}>{initialOf(name)}</Text>
-            : <Ionicons name="person-outline" size={20} color={fp.gold} />}
-        </View>
+        <MonogramBadge personId={coachId} name={name} tile={s.avatar}>
+          <View style={s.avatar}>
+            {known ? <Text style={s.avatarText} maxFontSizeMultiplier={1.3}>{initialOf(name)}</Text>
+              : <Ionicons name="person-outline" size={20} color={fp.gold} />}
+          </View>
+        </MonogramBadge>
         <View style={s.whoText}>
           <Text style={s.name} numberOfLines={1}>{name}</Text>
           {known ? <Text style={s.sub} numberOfLines={1}>Your coach</Text> : null}
@@ -279,7 +283,7 @@ export function StyleBQueued({ count }: { count: number }): React.ReactElement |
 }
 
 /** First message: one deep-forest hero card, then main's prompt. */
-export function StyleBFirstCard({ coachName }: { coachName: string }): React.ReactElement {
+export function StyleBFirstCard({ coachId, coachName }: { coachId?: string; coachName: string }): React.ReactElement {
   const fade = useRef(new Animated.Value(0)).current; // index section 5: the first card fades in (no movement)
   useEffect(() => {
     Animated.timing(fade, { toValue: 1, duration: 250, easing: Easing.bezier(...motion.easing.decel), useNativeDriver: true }).start();
@@ -288,9 +292,11 @@ export function StyleBFirstCard({ coachName }: { coachName: string }): React.Rea
     <Animated.View style={[s.first, { opacity: fade }]} testID="c3b-first">
       <View style={[s.hero, { backgroundColor: c.mine }]}>
         <View style={s.heroTop}>
-          <View style={[s.heroAvatar, { backgroundColor: c.onMine }]}>
-            <Text style={[s.heroInitial, { color: c.mine }]}>{initialOf(coachName)}</Text>
-          </View>
+          <MonogramBadge personId={coachId} name={coachName} tile={[s.heroAvatar, { backgroundColor: c.onMine }]}>
+            <View style={[s.heroAvatar, { backgroundColor: c.onMine }]}>
+              <Text style={[s.heroInitial, { color: c.mine }]}>{initialOf(coachName)}</Text>
+            </View>
+          </MonogramBadge>
           <Text style={[s.overline, { color: c.onMineMuted }]}>Your coach</Text>
         </View>
         <Text accessibilityRole="header" style={[s.heroTitle, { color: c.onMine }]}>{`Say hello to ${coachName}`}</Text>

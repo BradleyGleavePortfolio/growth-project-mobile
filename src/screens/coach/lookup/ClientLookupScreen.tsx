@@ -12,6 +12,7 @@ import { AccessibilityInfo, AppState, RefreshControl, ScrollView, StyleSheet, Te
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
+import MonogramBadge from '../../../components/community/coach/MonogramBadge';
 import HapticPressable from '../../../components/HapticPressable';
 import FinishGetPaid from '../../../components/coach/setup/FinishGetPaid';
 import { ForestStatusBar } from '../../../components/StatusBarBand';
@@ -308,9 +309,11 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   };
 
   const avatar = (c: RosterClient, size: number) => (
-    <View style={[s.avatar, { width: size, height: size }]}>
-      <Text style={[s.avatarText, { fontSize: Math.round(size * 0.35) }]} maxFontSizeMultiplier={1.3}>{initialsOf(c)}</Text>
-    </View>
+    <MonogramBadge personId={c.id} name={rosterDisplayName(c)} tile={[s.avatar, { width: size, height: size }]}>
+      <View style={[s.avatar, { width: size, height: size }]}>
+        <Text style={[s.avatarText, { fontSize: Math.round(size * 0.35) }]} maxFontSizeMultiplier={1.3}>{initialsOf(c)}</Text>
+      </View>
+    </MonogramBadge>
   );
   const iconButton = (icon: 'chatbubble-ellipses-outline' | 'notifications-outline', label: string, onPress: () => void, id: string) => (
     <HapticPressable intent="light" style={s.iconBtn} onPress={onPress} accessibilityRole="button" accessibilityLabel={label} testID={id}>

@@ -1,25 +1,29 @@
 /**
- * MonogramBadge — a compact client avatar for dense coach rows (inbox, member
- * lists). Renders the client's photo when `avatarUrl` is present, otherwise a
- * deterministic monogram tile built from the client's name. This is the
- * "client avatar + monogram badge fallback" the v1-6 inbox brief calls for.
+ * MonogramBadge: the one mark of a PERSON, client or coach (never Roman: RomanAvatar). Their profile picture when there
+ * is one (PROFILE-PICTURE-M), otherwise what stands for them without one: the page's own initials, handed in as
+ * `children`, or a tile built from the name here, with a stable hue so two people are told apart in a long list.
  *
- * Distinct from RomanAvatar: this represents a CLIENT, not Roman. Roman's
- * monogram crop is reserved for Roman; a client monogram derives its initials
- * and a stable hue from the client's own name so two clients are visually
- * distinguishable in a long list.
+ * `tile` is the style of the page's initials: the picture takes its size, corners, border and margins. A picture that is
+ * not on the phone yet, or does not open, leaves the initials standing (services/profilePictures).
  *
- * Colours come from semanticColors / a small hue ramp — no raw ad-hoc hex.
+ * Colours come from semanticColors, no raw ad-hoc hex.
  */
 import React from 'react';
-import { View, Text, Image, StyleSheet } from 'react-native';
+import { View, Text, Image, StyleSheet, type ImageStyle, type StyleProp, type ViewStyle } from 'react-native';
+import { usePicture } from '../../../services/profilePictures';
 import { useTheme } from '../../../theme/useTheme';
 
 export interface MonogramBadgeProps {
   /** Display name used to derive initials + a stable tile hue. */
   name: string;
-  /** Optional remote avatar. When present, the photo replaces the monogram. */
+  /** Whose mark it is, where the page knows: their picture comes by itself, if this viewer may see it. */
+  personId?: string | null;
+  /** For a row that brings its own answer, as a community's do: the link, or null (no picture, or none for this viewer). */
   avatarUrl?: string | null;
+  /** The style of the initials in `children`: the picture stands in their place, in their shape. */
+  tile?: StyleProp<ViewStyle>;
+  /** The page's own initials. Beside a name that is read out, so the picture is silent there as they are. */
+  children?: React.ReactNode;
   /** Square size in px. Default 40 (dense row). */
   size?: number;
   testID?: string;
@@ -46,12 +50,37 @@ function hueIndex(name: string, modulo: number): number {
 
 export default function MonogramBadge({
   name,
+  personId,
   avatarUrl,
   size = 40,
+  tile,
+  children,
   testID,
 }: MonogramBadgeProps): React.ReactElement {
-  const { semanticColors } = useTheme();
+  const picture = usePicture(personId, avatarUrl);
+  if (picture) {
+    const silent = children !== undefined;
+    return (
+      <Image
+        testID={testID}
+        source={{ uri: picture.uri }}
+        onError={picture.lost}
+        resizeMode="cover"
+        accessibilityIgnoresInvertColors
+        accessible={!silent}
+        accessibilityLabel={silent ? undefined : name}
+        accessibilityElementsHidden={silent}
+        importantForAccessibility={silent ? 'no-hide-descendants' : 'yes'}
+        // The initials' own style: an image takes each of these as a view does.
+        style={(tile as StyleProp<ImageStyle>) ?? [styles.tile, { width: size, height: size, borderRadius: size / 2 }]}
+      />
+    );
+  }
+  return children !== undefined ? <>{children}</> : <Monogram name={name} size={size} testID={testID} />;
+}
 
+function Monogram({ name, size, testID }: { name: string; size: number; testID?: string }): React.ReactElement {
+  const { semanticColors } = useTheme();
   // A small, theme-anchored tint ramp. These are derived tints layered over the
   // surface so the monogram reads on both light and dark backgrounds; the text
   // always uses the high-contrast primary ink.
@@ -60,27 +89,11 @@ export default function MonogramBadge({
     semanticColors.border,
     semanticColors.bgSurface,
   ];
-
-  if (avatarUrl) {
-    return (
-      <Image
-        testID={testID}
-        source={{ uri: avatarUrl }}
-        accessibilityRole="image"
-        accessibilityLabel={name}
-        style={[
-          styles.tile,
-          { width: size, height: size, borderRadius: size / 2 },
-        ]}
-      />
-    );
-  }
-
   const bg = tints[hueIndex(name, tints.length)];
   return (
     <View
       testID={testID}
-      accessibilityRole="image"
+      accessible
       accessibilityLabel={name}
       style={[
         styles.tile,

@@ -29,6 +29,7 @@
 import React from 'react';
 import { ActivityIndicator, Alert, Image, Pressable, StyleSheet, Text, TouchableOpacity, View, type AccessibilityActionEvent } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import MonogramBadge from '../coach/MonogramBadge';
 import VoiceReportedFold, { markVoiceNoteReported, useReportedVoiceNotes } from '../VoiceReportedFold';
 import type { SafetyHoldBinding } from '../SafetyHold';
 import { formatDuration } from '../voiceFormat';
@@ -255,13 +256,11 @@ export default function SpaceChatRow(p: SpaceChatRowProps): React.ReactElement {
   const Root = hold ? Pressable : View;
   return (
     <Root style={[s.row, p.held ? s.held : null]} testID={`space-chat-row-${p.id}`} {...(hold ? { ...hold, accessible: false } : {})}>
-      {p.avatarUrl ? (
-        <Image source={{ uri: p.avatarUrl }} style={s.avatar} accessibilityIgnoresInvertColors />
-      ) : (
+      <MonogramBadge avatarUrl={p.avatarUrl} name={p.name} tile={s.avatar}>
         <View style={[s.avatar, { backgroundColor: tile.bg }, tile.edge ? { borderWidth: 1, borderColor: tile.edge } : null]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden testID="space-chat-tile">
           <Text style={[p.isCoach ? s.coachInitial : s.initial, { color: tile.fg }]}>{initial}</Text>
         </View>
-      )}
+      </MonogramBadge>
       <View style={s.main}>
         <View style={[s.who, p.menu && !local && !p.removed ? s.whoMenu : null]} accessible accessibilityLabel={label}
           accessibilityActions={actions.length ? actions : undefined} onAccessibilityAction={act}>

@@ -12,6 +12,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
+import MonogramBadge from '../community/coach/MonogramBadge';
 import { radius, typography } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeProvider';
 import { featureFlags } from '../../config/featureFlags';
@@ -43,11 +44,13 @@ export default function TutorialHomeSlot(): React.ReactElement | null {
           testID="home-message-coach"
           style={[styles.row, { borderColor: sc.border }]}
         >
-          <View style={[styles.mono, { borderColor: sc.border }]}>
-            <Text style={[styles.monoText, { color: sc.textPrimary }]}>
-              {(coachName ?? 'C').trim().charAt(0).toUpperCase()}
-            </Text>
-          </View>
+          <MonogramBadge personId={coachId} name={coachName ?? ''} tile={[styles.mono, { borderColor: sc.border }]}>
+            <View style={[styles.mono, { borderColor: sc.border }]}>
+              <Text style={[styles.monoText, { color: sc.textPrimary }]}>
+                {(coachName ?? 'C').trim().charAt(0).toUpperCase()}
+              </Text>
+            </View>
+          </MonogramBadge>
           <View style={styles.grow}>
             <Text style={[styles.rowTitle, { color: sc.textPrimary }]}>Message your coach</Text>
             {coachName ? (
