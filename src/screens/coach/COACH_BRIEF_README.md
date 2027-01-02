@@ -50,7 +50,7 @@ and sorts every list A to Z, so the same items in any order give exactly the sam
 (`selectBriefActions(items, { teamMode })`, default `featureFlags.teamMode`).
 
 Screen (`brief/CoachBriefLightScreen.tsx`, `BriefField.tsx`): with the gate on, `CoachBrief` shows Concept A, "Roman in the
-light": Roman's face and the date, the greeting, his words, up to two rows, then "Thank you, Roman" (closes onto the coach's
+light": Roman's face and the date, the greeting (by the hour on the phone, `getGreeting`), his words, up to two rows, then "Thank you, Roman" (closes onto the coach's
 landing tab, `coachLandingTab`). The tab bar steps aside while it is open (`EntryTabBar` passes the open route's `tabBarStyle`).
 States: preparing (checks every 5 s for 60 s), could not load, could not be prepared, prepared too often; each has "Continue".
 Marked read once. Motion: 1.3 s reveal (a tap completes it), 6 s glow; Reduce Motion and screen readers get everything at once.

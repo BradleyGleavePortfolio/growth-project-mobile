@@ -61,7 +61,12 @@ Failed reads say which tab could not load, without showing raw server text or
 claiming that no activity exists. Try again reloads that tab's selected 7/30/90-day
 period. The shared QuietLoading skeleton and QuietError forest text action leave
 check-in review and weekly disclosure unchanged. Regression and action parity:
-`src/__tests__/coachTimelineStates132.test.tsx` (agent 132).
+`src/__tests__/coachTimelineStates132.test.tsx` (agent 132). Timeline counts meals, not
+foods (one `meal_type` a day is one meal), and today never joins a food average (Logs,
+This week and the client's Food week ask `src/utils/log/finishedDays.ts`; COACH-MENDS-M).
+Who needs the coach is counted in clients, once each, by `needsYouAreas` for the Home's card
+and the sentence over a short Clients list: a client with an open alert alone counts in both,
+and the row in Clients says the alert.
 
 - Show the coach the state of every client they own: streaks, last log, last check-in, alerts.
 - Let the coach issue invite codes that bind new signups to their account, and revoke codes they no longer want to honour.
