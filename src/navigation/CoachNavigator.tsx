@@ -140,6 +140,8 @@ import NotificationCenterScreen from '../screens/notifications/NotificationCente
 import NotificationPreferencesScreen from '../screens/notifications/NotificationPreferencesScreen';
 import NotificationBadge from '../components/NotificationBadge';
 import { fetchUnreadCount } from '../services/notificationsApi';
+import { onNoticesRead } from '../services/noticesRead';
+import { answersInOrder } from '../utils/answersInOrder';
 // Phase 8 — Coach Command Center: the coach's landing. The old coach Home left with HIDDEN-OUT-M.
 import CommandCenterScreen from '../screens/coach/command-center/CommandCenterScreen';
 import { chatOpensSpaces, CoachUnread, onMessagesTap, onUnreadWanted } from './coachInbox';
@@ -389,10 +391,12 @@ function useCoachNotificationUnreadCount(): number {
   const blocked = useBlockedUsersStore((st) => st.blocked); // FR-880: a block or unblock reads the bell count again
   useEffect(() => {
     let mounted = true;
+    const reads = answersInOrder(); // a number asked for before the notices were read does not come back after it
     const refresh = async () => {
+      const turn = reads.ask();
       try {
         const n = await fetchUnreadCount();
-        if (mounted) setCount(n);
+        if (mounted && reads.take(turn)) setCount(n);
       } catch (err) {
         // Non-fatal: the badge keeps its prior count until the next poll. Never
         // swallow silently (Law #36) — log so the failure is observable.
@@ -404,8 +408,10 @@ function useCoachNotificationUnreadCount(): number {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') refresh();
     });
+    onNoticesRead.add(refresh);
     return () => {
       mounted = false;
+      onNoticesRead.delete(refresh);
       clearInterval(interval);
       sub.remove();
     };

@@ -11,6 +11,7 @@ import { THREAD_PAGE } from '../../components/messaging/threadPage';
 
 type Scrolled = NativeSyntheticEvent<NativeScrollEvent>;
 const NEAR = 40; // a reader this close to the newest message is reading it
+const STANDS_MS = 100; // a few frames after the last change of the list's size
 const ABOVE = 12; // the room left over a search that goes to the top
 
 /**
@@ -25,6 +26,9 @@ const ABOVE = 12; // the room left over a search that goes to the top
  * under its own top, where a new message at the bottom moves every row up. `onNewest` hears when the reader leaves the
  * newest message and is back.
  *
+ * PHONE-FINDS-3-M: Android carries out a scroll before the layout of the same frame, so one that is asked for as the writing line
+ * takes its room, or as rows grow, stops at the old end. There it is asked once more when the page stands.
+ *
  * SPEED-13: the whole first page is drawn in one go. Ten rows at a time, a full chat opened on its oldest message and ran down
  * to the newest in ten steps.
  */
@@ -33,6 +37,7 @@ export function useNewestInView<Item>(list: RefObject<FlatList<Item> | null>, ho
   const atNewest = useRef(true);
   const last = useRef({ y: 0, height: 0, content: 0 });
   const size = useRef({ height: 0, content: 0 }); // as laid out: the page may not have scrolled since
+  const again = useRef<ReturnType<typeof setTimeout>>(undefined);
   const isAtNewest = useCallback((now: boolean) => {
     if (atNewest.current === now) return;
     atNewest.current = now;
@@ -46,8 +51,14 @@ export function useNewestInView<Item>(list: RefObject<FlatList<Item> | null>, ho
   const follow = useCallback(() => {
     const { height, content } = size.current;
     if (content > 0 && content <= height) isAtNewest(true); // all of it is on the screen
-    if (atNewest.current) toEnd(false);
+    if (!atNewest.current) return;
+    toEnd(false);
+    if (Platform.OS !== 'android') return;
+    clearTimeout(again.current);
+    again.current = setTimeout(() => { if (atNewest.current) toEnd(false); }, STANDS_MS);
   }, [isAtNewest, toEnd]);
+  const onScrollBeginDrag = useCallback(() => clearTimeout(again.current), []); // the reader's own finger goes first
+  useEffect(() => () => clearTimeout(again.current), []);
   useEffect(() => {
     if (Platform.OS !== 'ios') return undefined;
     const shown = Keyboard.addListener('keyboardDidShow', follow);
@@ -72,7 +83,7 @@ export function useNewestInView<Item>(list: RefObject<FlatList<Item> | null>, ho
   }, [isAtNewest, toEnd]);
   const onLayout = useCallback((e: LayoutChangeEvent) => { size.current.height = e.nativeEvent.layout.height; follow(); }, [follow]);
   const onContentSizeChange = useCallback((_width: number, content: number) => { size.current.content = content; follow(); }, [follow]);
-  return { toNewest, showNewest, keepPlace: { initialNumToRender: THREAD_PAGE, onLayout, onContentSizeChange, onScroll, scrollEventThrottle: 16, maintainVisibleContentPosition: holds ? KEEP_FIRST : undefined } };
+  return { toNewest, showNewest, keepPlace: { initialNumToRender: THREAD_PAGE, onLayout, onContentSizeChange, onScroll, onScrollBeginDrag, scrollEventThrottle: 16, maintainVisibleContentPosition: holds ? KEEP_FIRST : undefined } };
 }
 const KEEP_FIRST = { minIndexForVisible: 0 }; // the first message in view stays where it is when rows are added over it
 

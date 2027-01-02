@@ -19,6 +19,7 @@
 
 import { NOTIFICATIONS_MOCK_ENABLED } from '../config/featureFlags';
 import api from './api';
+import { noticesWereRead } from './noticesRead';
 import { askedTogether } from './requestTurns';
 import { logger } from '../utils/logger';
 
@@ -574,6 +575,7 @@ export async function fetchUnreadCount(): Promise<number> {
 export async function markNotificationRead(notificationId: string): Promise<void> {
   if (!NOTIFICATIONS_MOCK_ENABLED) {
     await api.post(`/notifications/${encodeURIComponent(notificationId)}/read`);
+    noticesWereRead();
     return;
   }
   await simulateLatency();
@@ -589,6 +591,7 @@ export async function markNotificationRead(notificationId: string): Promise<void
 export async function markAllNotificationsRead(): Promise<void> {
   if (!NOTIFICATIONS_MOCK_ENABLED) {
     await api.post('/notifications/mark-all-read');
+    noticesWereRead();
     return;
   }
   await simulateLatency();

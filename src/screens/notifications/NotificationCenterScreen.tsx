@@ -45,6 +45,7 @@ import {
   markNotificationRead,
   markAllNotificationsRead,
 } from '../../services/notificationsApi';
+import { noticesWereRead } from '../../services/noticesRead';
 import { routeInAppNotification, routePushTap } from '../../services/pushTapRouter';
 import { incomingLinkPath, isPublicLinkPath } from '../../navigation/incomingLinks';
 import { featureFlags } from '../../config/featureFlags';
@@ -271,6 +272,7 @@ export default function NotificationCenterScreen() {
   useEffect(() => {
     loadFirst();
   }, [loadFirst]);
+  useEffect(() => noticesWereRead, []); // the page is left: the bells ask for their number again
 
   // B-LSNOTIFY4-B1171-1: this screen stays mounted under Messages -> ContactView. A block or unblock
   // anywhere clears the loaded rows and reads the list again, so a blocked person's words never linger.
