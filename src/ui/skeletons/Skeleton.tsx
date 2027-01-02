@@ -4,6 +4,7 @@
  * Pulses opacity between a lighter and slightly darker variant of the
  * theme `bone` token over 1 500 ms using `react-native-reanimated` directly.
  * No third-party skeleton library is required.
+ * On Android the block stands still at the opacity of Reduce Motion (see ui/motion/holdStill).
  *
  * Props:
  *   width        — numeric px or DimensionValue (e.g. '100%')
@@ -31,6 +32,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useTheme } from '../../theme/ThemeProvider';
 import { logger } from '../../utils/logger';
+import { holdStill } from '../motion/holdStill';
 
 export interface SkeletonProps {
   width: DimensionValue;
@@ -39,10 +41,30 @@ export interface SkeletonProps {
   testID?: string;
 }
 
+/** The steady opacity of a bar that does not pulse: under Reduce Motion, and always on Android. */
+const STILL_OPACITY = 0.7;
+
 /**
- * Skeleton primitive — renders one animated placeholder rectangle.
+ * Skeleton primitive — renders one placeholder rectangle: a pulse, or a plain View where it holds still.
  */
-export function Skeleton({ width, height, borderRadius = 2, testID }: SkeletonProps) {
+export function Skeleton(props: SkeletonProps) {
+  return holdStill() ? <StillBar {...props} /> : <PulsingBar {...props} />;
+}
+
+/** No shared value and no animated style: Reanimated never hears of this view, so it has nothing to move when the view goes. */
+function StillBar({ width, height, borderRadius = 2, testID }: SkeletonProps) {
+  const { tokens } = useTheme();
+  return (
+    <View
+      testID={testID}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[styles.base, styles.still, { width, height, borderRadius, backgroundColor: tokens.colors.cream }]}
+    />
+  );
+}
+
+function PulsingBar({ width, height, borderRadius = 2, testID }: SkeletonProps) {
   const { tokens } = useTheme();
 
   // OS "Reduce Motion" preference. When ON, the placeholder holds a static
@@ -82,7 +104,7 @@ export function Skeleton({ width, height, borderRadius = 2, testID }: SkeletonPr
   useEffect(() => {
     if (reduceMotion) {
       // Hold a steady, legible opacity — no looping animation under Reduce Motion.
-      opacity.value = 0.7;
+      opacity.value = STILL_OPACITY;
       return;
     }
     opacity.value = withRepeat(
@@ -192,6 +214,9 @@ export function SkeletonScreen({ count = 7, testID }: SkeletonScreenProps) {
 const styles = StyleSheet.create({
   base: {
     overflow: 'hidden',
+  },
+  still: {
+    opacity: STILL_OPACITY,
   },
 });
 

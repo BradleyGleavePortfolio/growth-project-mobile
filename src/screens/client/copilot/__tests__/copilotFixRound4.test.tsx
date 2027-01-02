@@ -3,7 +3,7 @@
  * the ledger's own loading and error states, and Roman's lock drawn as frame 12.
  */
 import React from 'react';
-import { AccessibilityInfo, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet } from 'react-native';
 import { withRepeat } from 'react-native-reanimated';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -15,6 +15,7 @@ import { ChangeTiles } from '../ChangeTiles';
 import { lightTokens } from '../../../../theme/tokens';
 
 let mockNeedsCoach = false;
+const mockHeard: string[] = []; // the Reanimated hooks the page asked for (STILL-BARS-M)
 const mockBack = jest.fn();
 const mockJoin = jest.fn();
 const mockSupport = jest.fn();
@@ -22,7 +23,9 @@ const mockSupport = jest.fn();
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => ({ width: 390, height: 844, scale: 3, fontScale: 1 }) }));
 jest.mock('react-native-reanimated', () => {
   const actual = jest.requireActual('react-native-reanimated');
-  return { ...actual, __esModule: true, default: actual.default, withRepeat: jest.fn(actual.withRepeat) };
+  return { ...actual, __esModule: true, default: actual.default, withRepeat: jest.fn(actual.withRepeat),
+    useSharedValue: (v: unknown) => { mockHeard.push('useSharedValue'); return actual.useSharedValue(v); },
+    useAnimatedStyle: (...a: unknown[]) => { mockHeard.push('useAnimatedStyle'); return actual.useAnimatedStyle(...a); } };
 });
 jest.mock('../../../../services/api', () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn() } }));
 jest.mock('../../../../api/romanApi', () => ({
@@ -175,4 +178,16 @@ test('B-878R2-G3: a client with no coach gets frame 12: Back to You, Roman 72, t
   expect(mockSupport).toHaveBeenCalledTimes(1);
   await act(async () => fireEvent.press(s.getByTestId('copilot-coach-lock-back')));
   expect(mockBack).toHaveBeenCalledTimes(1);
+});
+
+test('STILL-BARS-M: on Android the loading rows are plain Views at the steady 0.7, and Reanimated never hears of them', async () => {
+  const os = jest.replaceProperty(Platform, 'OS', 'android');
+  mockHeard.length = 0;
+  jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);
+  get.mockReturnValue(new Promise(() => undefined) as never);
+  const s = await render(wrap(<ClientPathCopilotScreen />));
+  await act(async () => undefined);
+  expect(s.getAllByTestId('copilot-loading-row').map((v) => flat(v).opacity)).toEqual([0.7, 0.7]);
+  expect([...mockHeard, ...jest.mocked(withRepeat).mock.calls]).toEqual([]);
+  os.restore();
 });

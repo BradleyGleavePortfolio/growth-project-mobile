@@ -1,10 +1,14 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Animated, StyleSheet, ViewStyle, DimensionValue } from 'react-native';
 import { Colors } from '../constants/colors';
+import { holdStill } from '../ui/motion/holdStill';
 
+/** The shimmer between 0.3 and 0.7; on Android a plain 0.7, a number that no animation ever touches (see holdStill). */
 function useShimmer() {
   const opacity = useRef(new Animated.Value(0.3)).current;
+  const still = holdStill();
   useEffect(() => {
+    if (still) return undefined;
     const anim = Animated.loop(
       Animated.sequence([
         Animated.timing(opacity, { toValue: 0.7, duration: 800, useNativeDriver: true }),
@@ -13,8 +17,8 @@ function useShimmer() {
     );
     anim.start();
     return () => anim.stop();
-  }, []);
-  return opacity;
+  }, [opacity, still]);
+  return still ? 0.7 : opacity;
 }
 
 export function SkeletonLine({ width = '100%', height = 14, style }: { width?: DimensionValue; height?: number; style?: ViewStyle }) {
