@@ -21,10 +21,12 @@ import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { useSettings } from '../../../hooks/useSettings';
 import { useHabitLogs, useHabits } from '../../../hooks/useApi';
 import { useWearableSamples } from '../../../hooks/useWearableSamples';
+import { usePhysicianOk } from '../../../hooks/usePhysicianOk';
 import { useRefreshOnOpen } from '../../../hooks/useRefreshOnOpen';
 import { useClientStore } from '../../../store/clientStore';
 import { getTodayString } from '../../../utils/date';
 import type { NotKnown } from '../../../utils/log/notKnown';
+import type { Missing, WeekAsk } from '../firstWeek/firstWeek';
 import { PROVIDER_CONFIG } from '../../../api/wearablesConnectionsApi';
 import { STARTER_GOALS } from '../../../screens/client/wearables/starterGoals';
 import { seriesPoints } from '../../../screens/client/wearables/seriesSummary';
@@ -32,6 +34,7 @@ import { settleWeighInsHeld, useSentWeighInKeys } from '../../../screens/client/
 import { unitOf } from '../../../screens/client/progress/progressV2';
 import { useOneWeightAtHome } from '../../../screens/client/progress/weightReads';
 import { isEffectivelyOnline, useNetworkStatus } from '../../../hooks/useNetworkStatus';
+import { PHYSICIAN_LINE } from '../../workout/PhysicianStart';
 import HomeTile from './HomeTile';
 import { carbsTile, checkInTile, fastingTile, habitsTile, sleepTile, stepsTile, TILE_PROMPT, waterTile, weightTile } from './homeTiles';
 import { useLatestFast } from './useLatestFast';
@@ -47,11 +50,14 @@ export interface HomeTilesProps {
   noSource: boolean;
   /** REFINE-3-4: whether a fast runs whose hours are not over yet, told on every change. */
   onFasting?: (runs: boolean) => void;
+  /** FIRST-WEEK-HOME: what the client has nothing of yet, told on every change, and the tile Home's button stands for now. */
+  onMissing?: (missing: Missing) => void;
+  without?: WeekAsk;
 }
 
 const WATER_NOT_SAVED = ' oz of water was not saved. Check the connection, then add it again.';
 
-export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource, onFasting }: HomeTilesProps) {
+export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource, onFasting, onMissing, without }: HomeTilesProps) {
   const { semanticColors: sc } = useTheme();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const currentUser = useCurrentUser();
@@ -140,9 +146,17 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource, o
     else void HapticService.success();
   };
 
+  // FAST-OK (#CABO-E86): Home's own answer (all pages share one). While the physician's OK is missing its line stands where the
+  // "Start fast" pill was; the tile opens Fast as ever.
+  const fastWaits = usePhysicianOk().waits && fasting.prompt;
   // LEFT-CLIENT (#CABO-E70): with neither of the two there, one tile asks for both, as both open the same page. With a number
   // for one of them the other asks alone.
   const askBoth = sleep.source === 'none' && steps.value === 'Connect';
+  const noWeight = body.value === TILE_PROMPT.weight || (line?.length ? false : undefined);
+  const noHabits = habits.data && habits.data.length === 0;
+  const noCheckIn = checkIn === undefined ? undefined : checkIn === null;
+  const noHealth = askBoth || (todaySteps || sleep.source === 'health' ? false : undefined);
+  useEffect(() => { onMissing?.({ weight: noWeight, checkin: noCheckIn, connect: noHealth, habits: noHabits }); }, [onMissing, noWeight, noCheckIn, noHealth, noHabits]);
   const tiles = [
     // The lighter start (simple macro mode) shows calories and protein only, in their rings.
     ...(day.simple ? [] : [<HomeTile key="carbs" label="Carbs" view={carbs} testID="home-tile-carbs" onPress={() => openFood(navigation)} />]),
@@ -167,9 +181,9 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource, o
     </HomeTile>,
     // OR-1211-1 R1: a "Start fast" pill, built like the water chip, opens Fast; no write. With no fast (W1) and, by
     // #ALM-E107, after the last fast once no eating window is open (W5); W5 keeps its value's own look (prompt restyles a value).
-    <HomeTile key="fasting" label="Fasting" view={fasting} testID="home-tile-fasting" prompt={fasting.prompt && !fasting.value}
+    <HomeTile key="fasting" label="Fasting" view={fastWaits ? { ...fasting, sub: [fasting.sub, PHYSICIAN_LINE].filter(Boolean).join(' ') } : fasting} testID="home-tile-fasting" prompt={fasting.prompt && !fasting.value}
       onPress={() => navigation.navigate('Fast')}
-      accessory={fasting.prompt ? (
+      accessory={fasting.prompt && !fastWaits ? (
         <Pressable testID="home-tile-fasting-start"
           onPress={() => { void HapticService.selection(); navigation.navigate('Fast'); }}
           accessibilityRole="button" accessibilityLabel="Start a fast"
@@ -184,7 +198,7 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource, o
     ...(askBoth ? [] : [<HomeTile key="steps" label="Steps" view={steps} testID="home-tile-steps" prompt={steps.value === 'Connect'}
       onPress={() => (noSource && !todaySteps ? navigation.navigate('Connections') : navigation.navigate('Health', { bucket: 'fitness' }))} />]),
     <HomeTile key="checkin" label="Check-in" view={checkedIn} testID="home-tile-checkin" prompt={checkedIn.value === TILE_PROMPT.checkIn} onPress={() => navigation.navigate('Habits', { initialTab: 'checkin' })} />,
-  ];
+  ].filter((tile) => tile.key !== without);
   const pairs: React.ReactNode[][] = [];
   for (let i = 0; i < tiles.length; i += 2) pairs.push(tiles.slice(i, i + 2));
   return (

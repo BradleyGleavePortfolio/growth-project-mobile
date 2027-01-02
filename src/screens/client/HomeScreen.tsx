@@ -406,6 +406,7 @@ export default function HomeScreen() {
           protein: dailyTotals?.protein, carbs: dailyTotals?.carbs, fat: dailyTotals?.fat, proteinTarget, carbsTarget, fatTarget,
           notKnown: notKnownIn(foodLogs), simple: macroMode === 'simple', waterOz, waterUnread }}
         workout={{ ...trained, exists, hasCoachPlan: offer.hasCoachPlan, starts: !offer.active && !!offer.next, wraps: !!ahead, label: workoutLabel, hint: workoutHint, onContinue }}
+        week={{ workout: offer.active || offer.next ? 'left' : offer.done ? 'done' : undefined, meal: mealsLogged ? 'eaten' : meal ? 'next' : undefined }}
         refreshing={refreshing}
         onRefresh={onRefresh}
         onTryAgain={onTryAgain}

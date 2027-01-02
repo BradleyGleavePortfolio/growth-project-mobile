@@ -19,7 +19,7 @@ const mockRows: Record<string, unknown>[] = [];
 const mockList = jest.fn();
 jest.mock('../services/api', () => ({
   __esModule: true,
-  default: { get: jest.fn(async () => ({ data: { items: [], next_cursor: null, total_unread: 0 } })), post: jest.fn(), delete: jest.fn() },
+  default: { get: jest.fn(async (url: string) => ({ data: url === '/v1/clients/me/coach' ? { id: 'coach-9', name: 'Coach Nine' } : { items: [], next_cursor: null, total_unread: 0 } })), post: jest.fn(), delete: jest.fn() },
   messagesApi: { list: () => mockList(), coachReview: jest.fn(async () => ({ data: { coachReviewedAt: null } })), send: jest.fn(), markRead: jest.fn(async () => ({ data: {} })) },
   profileApi: { get: jest.fn(async () => ({ data: {} })) },
 }));
