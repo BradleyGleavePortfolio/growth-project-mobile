@@ -25,7 +25,7 @@ const LINK = `otpauth://totp/TGP%20Fitness:alex@example.com?secret=${KEY}&issuer
 type Factor = { id: string; factor_type: string; status: string };
 type Fate = 'ok' | 'lost' | 'wrong' | 'late';
 /** The provider and the server, as they stand. `late`: done there, and the answer lost on the way. */
-let there: { factors: Factor[]; on: boolean; route: boolean; passed: boolean };
+let there: { factors: Factor[]; on: boolean; route: boolean; passed: boolean; switchedOn: boolean };
 let fate: { user: Fate[]; verify: Fate[]; settle: Fate[]; remove: Fate[] };
 let sent: string[];
 const network: AxiosAdapter = async (config) => {
@@ -38,7 +38,7 @@ const network: AxiosAdapter = async (config) => {
     return response;
   };
   const lost = () => { throw new AxiosError('Network Error', 'ERR_NETWORK', config); };
-  if (path === 'GET /auth/second-step') return there.route ? say(200, { available: true, on: there.on }) : say(404, { message: 'Cannot GET /auth/second-step' });
+  if (path === 'GET /auth/second-step') return there.route ? say(200, { available: there.switchedOn, on: there.on }) : say(404, { message: 'Cannot GET /auth/second-step' });
   if (path === 'POST /auth/second-step') {
     if (fate.settle.shift() === 'lost') return lost();
     const verified = there.factors.some((f) => f.status === 'verified');
@@ -82,7 +82,7 @@ beforeEach(() => {
   keychain.set('supabase_token', 'made-up-first');
   keychain.set('supabase_refresh_token', 'made-up-first-r');
   sent = [];
-  there = { factors: [], on: false, route: true, passed: false };
+  there = { factors: [], on: false, route: true, passed: false, switchedOn: true };
   fate = { user: [], verify: [], settle: [], remove: [] };
   openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true as never);
 });
@@ -125,6 +125,16 @@ it('the live server of today has no such route: no row', async () => {
   const { ui } = await settings();
   await waitFor(() => expect(sent).toEqual(['GET /auth/second-step']));
   expect(ui.queryByTestId('settings-two-step')).toBeNull();
+});
+
+it.each([false, true])('a server that has it switched off (on: %s): no row, and nothing else is asked', async (on) => {
+  Object.assign(there, { switchedOn: false, on });
+  const { ui } = await settings();
+  await waitFor(() => expect(sent).toEqual(['GET /auth/second-step']));
+  await act(async () => undefined);
+  expect(ui.queryByTestId('settings-two-step')).toBeNull();
+  expect(ui.getByText('no row')).toBeTruthy();
+  expect(sent).toHaveLength(1);
 });
 
 it('on: the button waits for the tick, the key goes to the app, the right code turns it on and this phone stays signed in', async () => {
