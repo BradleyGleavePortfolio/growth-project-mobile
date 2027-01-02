@@ -55,8 +55,10 @@ const Page = ({ who = 'client' as 'client' | 'coach' }) => (
     {who === 'client' ? <OwnPictureSwitch /> : null}
   </>
 );
+/** What the server answers about people: this one's picture, unless the test says otherwise. */
+const mockPeople = jest.fn<Promise<Record<string, string>>, [string[]]>();
 const open = async (who?: 'client' | 'coach') => {
-  openPictures('me', async () => ({ me: LINK }));
+  openPictures('me', mockPeople);
   const view = await render(<Page who={who} />);
   await settle();
   return view;
@@ -70,13 +72,14 @@ beforeEach(async () => {
   Object.assign(mockPhone, { files: new Set(['file:///picked.heic']), uploaded: [] });
   Object.values(mockServer).forEach((m) => m.mockReset());
   mockPick.mockReset().mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///picked.heic' }] });
+  mockPeople.mockReset().mockResolvedValue({ me: LINK });
   mockServer.get.mockResolvedValue({ data: own(null) });
   mockServer.post.mockResolvedValue({ data: { upload_url: 'https://store.example.org/up', key: 'k1', expires_at: '' } });
   mockServer.put.mockResolvedValue({ data: own({ url: LINK }) });
 });
 
 it.each([
-  ['an older server', () => mockServer.get.mockRejectedValue(fails(404))],
+  ['an older server', () => { mockServer.get.mockRejectedValue(fails(404)); mockPeople.mockRejectedValue(Object.assign(new Error('none'), { status: 404 })); }],
   ['a server that cannot check pictures', () => mockServer.get.mockResolvedValue({ data: { ...own(null), can_add: false } })],
   ['no answer', () => mockServer.get.mockRejectedValue(fails(0))],
 ])('%s: the initials as they were, and no door', async (_what, answers) => {
@@ -169,6 +172,30 @@ it('the switch goes back when it was not saved', async () => {
   await fireEvent(screen.getByRole('switch'), 'valueChange', false);
   await settle();
   expect(screen.getByText('Your coaches and your community see it.')).toBeTruthy();
+});
+
+it('a lost answer to the switch: the own picture is read again, and the page says what the server holds', async () => {
+  mockServer.get.mockResolvedValueOnce({ data: own({ url: LINK }) }).mockResolvedValue({ data: own({ url: LINK }, true) });
+  mockServer.patch.mockRejectedValue(fails(0));
+  await open();
+  await fireEvent(screen.getByRole('switch'), 'valueChange', true);
+  await settle();
+  expect(screen.getByText('Your coaches and your community see it.')).toBeTruthy();
+  expect(screen.queryByTestId('own-picture-trouble')).toBeNull();
+  // Not heard by the server either: back to what it holds, and the page says that it did not work.
+  mockServer.get.mockResolvedValue({ data: own({ url: LINK }, true) });
+  await fireEvent(screen.getByRole('switch'), 'valueChange', false);
+  await settle();
+  expect(screen.getByText('Your coaches and your community see it.')).toBeTruthy();
+  expect(screen.getByTestId('own-picture-trouble')).toBeTruthy();
+});
+
+it('one opening of the page reads the own picture once, the next opening once more', async () => {
+  const view = await open();
+  expect(mockServer.get).toHaveBeenCalledTimes(1);
+  await view.unmount();
+  await open();
+  expect(mockServer.get).toHaveBeenCalledTimes(2);
 });
 
 it('removes it after one question', async () => {

@@ -25,7 +25,10 @@ jest.mock('expo-file-system/legacy', () => ({
 }));
 
 import MonogramBadge from '../../components/community/coach/MonogramBadge';
+import DmCoachCard from '../../components/community/DmCoachCard';
+import DmRow from '../../components/community/DmRow';
 import { askAgain, clearPictures, openPictures, pictureName } from '../profilePictures';
+import { authEvents } from '../../utils/authEvents';
 
 const link = (key: string, sign: string) => `https://store.example.org/object/sign/pictures/${key}.jpg?token=${sign}`;
 const settle = () => act(async () => { for (let i = 0; i < 10; i += 1) await new Promise((r) => { setTimeout(r, 0); }); });
@@ -114,6 +117,22 @@ it('sign-out erases every picture, one still on its way too', async () => {
   expect([...mockPhone.files]).toEqual([]);
 });
 
+it.each([['a community row, with its link only', undefined], ["the coach's row on You, with person and link", 'coach-9']])(
+  'sign-out with the page still up leaves no picture, and loads none again: %s', async (_what, id) => {
+    openPictures('client-1', async () => ({ 'coach-9': link('a1', 'one') }));
+    const view = await render(<MonogramBadge personId={id} avatarUrl={link('a1', 'one')} name="Ana"><Text>A</Text></MonogramBadge>);
+    await settle();
+    expect(mockPhone.asked).toHaveLength(1);
+    await act(async () => { authEvents.emit('logout'); });
+    await settle();
+    expect([...mockPhone.files]).toEqual([]);
+    expect(mockPhone.asked).toHaveLength(1);
+    await act(async () => openPictures('client-2', async () => ({}))); // the next one signs in
+    await settle();
+    expect(mockPhone.asked).toHaveLength(2);
+    await view.unmount();
+  });
+
 it('two people never share a file', () => {
   expect(pictureName(link('x/a1', 's'))).not.toBe(pictureName(link('y/a1', 's')));
 });
@@ -198,5 +217,17 @@ describe('by person', () => {
     await render(<Page ids={['ana']} />);
     await settle();
     expect(screen.getByText('initials ana')).toBeTruthy();
+  });
+
+  it('"Active now" keeps its ring beside a picture, on the coach\'s card and on a row', async () => {
+    openPictures('client-1', ask);
+    const now = new Date().toISOString();
+    const thread = { thread_id: 't', workspace_id: 'w', other_user_id: 'ana', created_at: now, last_message_at: now };
+    await render(<><DmCoachCard coachId="ana" name="Ana" letter="A" lastMessageAt={now} onPress={() => undefined} /><DmRow thread={thread} participantLabel="Ana" initials="A" coachFirst onPress={() => undefined} testID="row" /></>);
+    await act(async () => { await new Promise((r) => { setTimeout(r, 80); }); });
+    await settle();
+    expect(screen.queryByText('A')).toBeNull();
+    expect(screen.getByTestId('dm-coach-card-ring')).toBeTruthy();
+    expect(screen.getByTestId('ring-row')).toBeTruthy();
   });
 });
