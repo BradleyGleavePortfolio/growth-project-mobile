@@ -8,6 +8,7 @@ import React from 'react';
 import { Alert, StyleSheet } from 'react-native';
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { allAnswered } from '../../../../testSupport/answers';
 
 jest.mock('../../../../theme/ThemeProvider', () => ({
   useTheme: () => ({ colors: new Proxy({}, { get: () => '#000000' }), semanticColors: jest.requireActual('../../../../theme/tokens').lightTokens }),
@@ -261,9 +262,9 @@ describe('CoachBroadcastsScreen', () => {
       tick = cb;
       return undefined;
     }) as never);
-    const look = async () => { await act(async () => { tick(); await new Promise((done) => setTimeout(done, 20)); }); };
+    const look = async () => { await act(async () => { tick(); }); await allAnswered(...clients); };
     const r = await renderQ(<CoachBroadcastsScreen />);
-    await act(async () => { await new Promise((done) => setTimeout(done, 20)); });
+    await allAnswered(...clients);
     expect(r.getByTestId('broadcast-row-now')).toBeTruthy();
 
     http.get.mockRejectedValue({ isAxiosError: true, code: 'ERR_NETWORK' });
