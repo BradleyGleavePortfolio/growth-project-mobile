@@ -217,6 +217,29 @@ describe('CoachBriefLightScreen: quiet, preparing, failures', () => {
   });
 });
 
+// BRIEF-OPENS: a real phone clears an event when its handler returns, and draws the page after that.
+describe('CoachBriefLightScreen: measured by a phone', () => {
+  it('opens when a size arrives while another one waits to be drawn', async () => {
+    mockToday.mockResolvedValue(brief([]));
+    const s = await render(<CoachBriefLightScreen />);
+    await waitFor(() => expect(s.getByText(BODY)).toBeTruthy());
+    const measure = (id: string, height: number) => {
+      const e: { nativeEvent: object | null } = { nativeEvent: { layout: { x: 0, y: 0, width: 360, height } } };
+      s.getByTestId(id).props.onLayout(e);
+      e.nativeEvent = null;
+    };
+    await act(async () => {
+      s.getByTestId('brief-words').props.onContentSizeChange(360, 700);
+      measure('brief-words', 300);
+      measure('brief-page', 640);
+      s.getByTestId('brief-rows').props.onContentSizeChange(360, 100);
+    });
+    expect(s.getByTestId('brief-more')).toBeTruthy();
+    expect(s.getByTestId('brief-page').props.scrollEnabled).toBe(true);
+    expect(rowLabels(s)).toEqual(['Thank you, Roman']);
+  });
+});
+
 describe('CoachBriefLightScreen: reveal', () => {
   it('rows take no tap while hidden; a tap anywhere completes the reveal', async () => {
     hold(16);
