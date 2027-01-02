@@ -4,7 +4,8 @@
  * on the page, every call with its answer, and every error the store build would keep silent. Made-up people only. */
 import { Alert, Linking, Platform, Share } from 'react-native';
 
-const CTRL = process.env.EXPO_PUBLIC_WALK_CTRL || 'http://localhost:8769';
+const CTRLS = [process.env.EXPO_PUBLIC_WALK_CTRL || 'http://localhost:8769', 'https://localhost:8443/__walk']; // the second way goes through the stand-in's own https door
+let CTRL = CTRLS[0];
 const g: any = globalThis;
 let events: any[] = [];
 let pending = 0;
@@ -40,7 +41,7 @@ const open = P.open, send = P.send;
 P.open = function (m: string, url: any, ...r: any[]) { this.__e = { m, url: String(url) }; return open.call(this, m, url, ...r); };
 P.send = function (...a: any[]) {
   const e = this.__e;
-  if (e && !e.url.startsWith(CTRL)) {
+  if (e && !CTRLS.some((c) => e.url.startsWith(c))) {
     const t0 = Date.now(); pending++;
     this.addEventListener('loadend', () => { pending = Math.max(0, pending - 1); let b = ''; try { b = this.responseText; } catch { /* a picture */ } told(e.m, e.url, this.status, t0, b); });
   }
@@ -150,7 +151,7 @@ const call = (path: string, body?: any) => new Promise<any>((ok, no) => { const 
       let r: any;
       try { if (!DO[c.do]) throw new Error('unknown: ' + c.do); r = { ok: true, is: (await DO[c.do](c)) ?? null }; } catch (e) { r = { ok: false, error: str(e).split(' | ')[0] }; }
       await call('/done?n=' + c.n, r);
-    } catch { await new Promise((w) => setTimeout(w, 700)); }
+    } catch { CTRL = CTRLS[(CTRLS.indexOf(CTRL) + 1) % CTRLS.length]; await new Promise((w) => setTimeout(w, 700)); }
   }
 })();
 say('driver', 'awake');
