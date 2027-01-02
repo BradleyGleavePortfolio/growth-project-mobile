@@ -22,6 +22,7 @@ import { aiApi, AIStructuredContext, usersApi } from '../../services/api';
 import { clientPaymentsApi, type ClientPaymentStatus, type PaymentsResult } from '../../api/clientPaymentsApi';
 import { useEntitlement } from '../../entitlements/EntitlementProvider';
 import { nonP2PPurchasesHidden } from '../../config/purchaseSurfaces';
+import { BILLING_PAUSED } from '../../lib/planTerms';
 import { HELP_CONTACT_URL } from '../../config/env';
 
 import { layout, radius, typography } from '../../theme/tokens';
@@ -60,6 +61,7 @@ function planLine(d: ClientPaymentStatus): string | null {
       ? `Ends ${ends}. Nothing more is charged.`
       : 'Ends at the close of this period. Nothing more is charged.';
   }
+  if (d.billing_paused) return BILLING_PAUSED;
   const trialEnds = d.state === 'trialing' ? formatDate(d.trial_ends_at) : null;
   if (trialEnds) return `Trial ends ${trialEnds}`;
   const renews = formatDate(d.current_period_end);

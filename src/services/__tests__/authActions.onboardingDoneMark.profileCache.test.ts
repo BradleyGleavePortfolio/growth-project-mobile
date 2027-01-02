@@ -9,6 +9,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { signOut } from '../authActions';
 import { tutorialStorageKey } from '../../tutorial/tutorialStorage';
 import { hydrateTour, skipTour, tourCopyKey, useTourStore } from '../../tour/tourStore';
+import { briefOpenedKey } from '../../screens/coach/brief/briefOpened';
 
 const mockTour = { held: null as Promise<void> | null };
 jest.mock('../api', () => ({
@@ -108,6 +109,16 @@ describe('the saved app tour and sign-out', () => {
     expect(await AsyncStorage.getItem(TOUR_A)).toBeNull();
     expect(await AsyncStorage.getItem(TOUR_B)).toBe(saved);
   });
+});
+
+// BRIEF-OPENS: a coach who signs out and in again the same day does not get the brief a second time.
+it('the day the brief last opened stays at a sign-out and goes with a deleted account', async () => {
+  await AsyncStorage.clear();
+  await AsyncStorage.setItem(briefOpenedKey('person-A'), '2026-11-05');
+  await signOut('person-A');
+  expect(await AsyncStorage.getItem(briefOpenedKey('person-A'))).toBe('2026-11-05');
+  await signOut('person-A', { accountDeleted: true });
+  expect(await AsyncStorage.getItem(briefOpenedKey('person-A'))).toBeNull();
 });
 
 // TOUR-KEEP-M: what the account remembers of the tour (skipped, seen, what is not sent yet) is kept the same way.

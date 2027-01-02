@@ -71,6 +71,21 @@ it.each(['timeline', 'weekly'] as const)('%s stays loading during a read and als
   expect(tab === 'timeline' ? result.current.timelineLoading : result.current.weeklyLoading).toBe(false);
 });
 
+// COACH-MENDS-M 2: each row of the read is one food. A breakfast of three foods is one meal, as the client's Home counts.
+it('the Timeline counts meals, not foods', async () => {
+  const food = (id: string, date: string, meal_type: string) => ({ id, date, meal_type, quantity_multiplier: 1, food_item: { calories: 100 } });
+  read.mockResolvedValue({ data: { ...emptyData, meals: [
+    food('a', '2026-10-08', 'breakfast'), food('b', '2026-10-08', 'breakfast'), food('c', '2026-10-08', 'breakfast'), food('d', '2026-10-08', 'lunch'),
+    food('e', '2026-10-07', 'dinner'), food('f', '2026-10-07', 'dinner'),
+  ] } });
+  const { result } = await renderHook(() => useClientDetailData('client-test', testColors));
+  await act(async () => { await result.current.loadTimeline(7); });
+  expect(result.current.timeline.map((e) => [e.title, e.subtitle])).toEqual([
+    ['2 meals logged', '400 kcal total'],
+    ['1 meal logged', '200 kcal total'],
+  ]);
+});
+
 it('Timeline renders loading, failed, verified empty and populated states without losing review or retry', async () => {
   const reload = jest.fn();
   const review = jest.fn(async () => undefined);

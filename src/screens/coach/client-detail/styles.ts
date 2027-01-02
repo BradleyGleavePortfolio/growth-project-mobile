@@ -214,13 +214,8 @@ export const makeStyles = (colors: ThemeColors) =>
     fontWeight: '500',
     color: colors.textOnPrimary,
   },
-  // Logs
-  // A meal stands in the card of its day, under a line.
-  logItem: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingVertical: 12 },
-  logHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
-  logMeal: { fontFamily: 'Inter_400Regular', fontSize: 13, color: colors.textMuted },
+  // Progress: the weigh-ins
   logCalories: { fontFamily: 'Inter_500Medium', fontSize: 14, fontWeight: '500', color: colors.textPrimary },
-  logFood: { fontFamily: 'Inter_500Medium', fontSize: 16, fontWeight: '500', color: colors.textPrimary, marginBottom: 4 },
   logMacros: { fontFamily: 'Inter_400Regular', fontSize: 13, color: colors.textSecondary },
   // Workouts
   sessionCard: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 16, marginBottom: 10 },
@@ -278,41 +273,6 @@ export const makeStyles = (colors: ThemeColors) =>
   // Empty
   emptyCard: { ...cardOf(colors), padding: 32, alignItems: 'center', gap: 8 },
   emptyText: { color: colors.textMuted, fontSize: 14, textAlign: 'center' },
-  foodReviewHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 12,
-    marginBottom: 8,
-  },
-  foodReviewChips: { flexDirection: 'row', gap: 6 },
-  foodReviewChip: {
-    minWidth: layout.touchMin,
-    minHeight: layout.touchMin,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: radius.chip,
-    backgroundColor: colors.background,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  foodReviewChipActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  foodReviewChipText: { fontSize: 12, fontWeight: '600', color: colors.textSecondary },
-  foodReviewChipTextActive: { color: colors.textOnPrimary },
-  foodReviewDayCard: { ...cardOf(colors), padding: 16, marginBottom: 12 },
-  foodReviewDayHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  foodReviewDayDate: { fontSize: 13, fontWeight: '600', color: colors.textPrimary },
-  foodReviewDayTotal: { fontSize: 12, fontWeight: '600', color: colors.primary },
   });
 
 export type ClientDetailStyles = ReturnType<typeof makeStyles>;

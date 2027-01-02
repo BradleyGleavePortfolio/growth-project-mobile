@@ -239,7 +239,7 @@ export default function JoinPackageScreen({ join: given, onClose, resumed = fals
   );
 
   return (
-    <Screen inModal edges={MODAL_EDGES} footer={footer} scrollRef={area} testID="join-package">
+    <Screen inModal edges={MODAL_EDGES} contentStyle={Platform.OS === 'ios' && styles.sheetTop} footer={footer} scrollRef={area} testID="join-package">
       <QuietOverline>{oneToOneCoachingLabel(join.coach.first_name)}</QuietOverline>
       {paid ? (
         <>
@@ -310,7 +310,8 @@ export default function JoinPackageScreen({ join: given, onClose, resumed = fals
   );
 }
 
-const styles = StyleSheet.create({ gap: { marginTop: spacing.md } });
+// sheetTop: clear of the sheet's round corner on an iPhone (PHONE-FINDS-M).
+const styles = StyleSheet.create({ gap: { marginTop: spacing.md }, sheetTop: { paddingTop: spacing.lg } });
 
 // The package row of PackageSelectionSheet.tsx (packageCard, packageCardSelected, packageName, packagePrice).
 const makeRowStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>

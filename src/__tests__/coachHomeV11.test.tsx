@@ -6,7 +6,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import React from 'react';
-import { StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
+import { AppState, StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import {
   parseHomeDay, ringSpecs, ringsCaption, winLine, winsHeadline, type HomeWin,
@@ -19,11 +19,19 @@ import { prefsStorage } from '../storage/mmkv';
 
 const [mockNavigate, mockGet, mockPost, mockUnreadCounts, mockApprove, mockReject, mockUnread, mockDrafts] = Array.from({ length: 8 }, () => jest.fn());
 const mockFocus = { current: true };
+const mockHomeTab = { onTap: new Set<() => void>(), inFront: true };
 const mockWindow = { width: 390, height: 844, scale: 3, fontScale: 1 };
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockWindow }));
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
-  useNavigation: () => ({ navigate: mockNavigate }),
+  useNavigation: () => ({
+    navigate: mockNavigate,
+    isFocused: () => mockHomeTab.inFront,
+    addListener: (event: string, on: () => void) => {
+      if (event === 'tabPress') mockHomeTab.onTap.add(on);
+      return () => mockHomeTab.onTap.delete(on);
+    },
+  }),
   useIsFocused: () => mockFocus.current,
 }));
 jest.mock('react-native-safe-area-context', () => {
@@ -66,7 +74,7 @@ jest.mock('../store/coachStore', () => {
 jest.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'coach-1', role: 'coach' }) }));
 jest.mock('../services/notificationsApi', () => ({ fetchUnreadCount: () => mockUnread() }));
 jest.mock('../hooks/usePendingAiDrafts', () => ({ usePendingAiDrafts: () => mockDrafts() }));
-const mockFlags = { coachHomeV11: true, romanChat: true, coachBrief: false, coachTabsV2: true, clientPathCopilot: false };
+const mockFlags = { coachHomeV11: true, romanChat: true, coachBrief: false, coachBriefGate: false, coachTabsV2: true, clientPathCopilot: false };
 jest.mock('../config/featureFlags', () => ({ featureFlags: mockFlags }));
 jest.mock('../screens/coach/command-center/CoachHomeCards', () => {
   const R = jest.requireActual<typeof import('react')>('react');
@@ -154,7 +162,34 @@ type View = Awaited<ReturnType<typeof renderHome>>;
 const label = (v: View, id: string) => v.getByTestId(id).props.accessibilityLabel as string;
 const press = (v: View, ...ids: string[]) => ids.reduce((p, id) => p.then(() => fireEvent.press(v.getByTestId(id))), Promise.resolve());
 
+it('BRIEF-OPENS: the day\u2019s brief comes up over this Home, only with Concept A on', async () => {
+  const hours = jest.spyOn(Date.prototype, 'getHours').mockReturnValue(7);
+  AppState.currentState = 'active';
+  const base = mockGet.getMockImplementation()!;
+  const brief = { id: 'b-1', brief_date: day(0), status: 'generated', summary: { date: day(0), brief_mode: 'solo_coach', generated_by: 'ai', narrative: 'Good morning.', action_items: [] } };
+  mockGet.mockImplementation((url: string, ...rest: unknown[]) => (url === '/coach/brief/today' ? Promise.resolve({ data: brief }) : base(url, ...rest)));
+  const opened = () => mockNavigate.mock.calls.filter(([tab, to]) => tab === 'SettingsStack' && to?.screen === 'CoachBrief').length;
+  try {
+    Object.assign(mockFlags, { coachBrief: true, coachBriefGate: false });
+    await (await renderHome()).unmount();
+    expect(opened()).toBe(0);
+    Object.assign(mockFlags, { coachBriefGate: true });
+    await renderHome();
+    await waitFor(() => expect(opened()).toBe(1));
+  } finally {
+    Object.assign(mockFlags, { coachBrief: false, coachBriefGate: false });
+    hours.mockRestore();
+  }
+});
+
 describe('coach Home, flag on, with home (b#1123) and on an older server without it', () => {
+  it('the row over Streaks, Inbox and Actions has no "At risk" (#CABO-E75); its first tab comes back to the Home', async () => {
+    const v = await renderHome();
+    await press(v, 'home-row-streaks');
+    expect(v.getAllByTestId(/^command-center-tab-/).map((t) => t.props.accessibilityLabel)).toEqual(['Home tab', 'Streaks tab', 'Inbox tab', 'Actions tab']);
+    await press(v, 'command-center-tab-overview');
+    expect(v.getByTestId('home-row-streaks')).toBeTruthy();
+  });
   it('asks for include=home and draws the wins hero with one win, tiles and rings, and no Open alerts row', async () => {
     const v = await renderHome();
     expect(mockGet).toHaveBeenCalledWith('/coach/command-center/overview', { params: { include: 'home' } });
@@ -324,7 +359,7 @@ describe('coach Home, flag on, with home (b#1123) and on an older server without
     mockPost.mockResolvedValue({ data: { enabled: false, provider: 'stub', reply: '', approval: { required: false, draft_id: null } } });
     const v = await renderHome();
     await press(v, 'home-wins-all', 'home-list-w1', 'home-draft-ask');
-    expect(v.getByText("Roman can't write this right now. Nothing was sent.")).toBeTruthy();
+    expect(v.getByText('Roman cannot write this now. Nothing was sent.')).toBeTruthy();
     expect([v.queryByTestId('home-draft-send'), label(v, 'home-draft-ask')]).toEqual([null, 'Try again']); // says what it shows (LO C1)
   });
   it("opens the wins list from the headline, and a win's ask-first draft in that same sheet, back to the list (B3, LO B1)", async () => {
@@ -687,6 +722,22 @@ describe('NEW-CLIENTS: who is stuck in the first seven days', () => {
     await press(v, 'new-quiet');
     expect(label(v, 'new-row-n4')).toBe('Omar New, Day 6. Done: Signed up, Program, First meal. Not yet: First workout');
     expect(v.queryByTestId('new-message-n4')).toBeNull();
+  });
+  it('a tap on the Home tab leads back to the Home: from the list itself, and from another tab', async () => {
+    mockStore.clients = [fresh('n1', 'Jordan', week({ stuck: 'meal', meal: false }))];
+    const v = await renderHome();
+    const before = mockHomeTab.onTap.size;
+    for (const inFront of [true, false]) {
+      await press(v, 'home-new');
+      expect(v.getByTestId('new-list')).toBeTruthy();
+      mockHomeTab.inFront = inFront;
+      await act(async () => mockHomeTab.onTap.forEach((tap) => tap()));
+      if (inFront) await waitFor(() => expect(v.queryByTestId('new-list')).toBeNull()); // it slides out
+      else expect(v.queryByTestId('new-list')).toBeNull(); // the Home stands there at once
+      mockHomeTab.inFront = true;
+    }
+    expect(mockHomeTab.onTap.size).toBe(before);
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
   it('nobody stuck: one calm sentence, and the others stand there without a tap', async () => {
     mockStore.clients = [fresh('n4', 'Omar', week({ day: 6, workout: false }))];

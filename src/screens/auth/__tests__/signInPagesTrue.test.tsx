@@ -162,7 +162,9 @@ describe('the step count on Check your inbox says what comes after it', () => {
     const view = await render(<CreateAccountScreen navigation={nav as never} route={path.link ? { params: { invite_code: 'GP-TEST1' } } : undefined} />);
     if (path.pick) {
       await view.findByTestId('role-choice-continue');
-      expect(count(view)).toBe(path.asksCode ? '1 of 3' : '1 of 4'); // nobody has picked yet
+      // Nobody has picked yet: a count only when both paths are as long (COACH-MENDS-M).
+      if (path.asksCode) expect(count(view)).toBe('1 of 3');
+      else expect(view.queryByTestId('signup-step-pill')).toBeNull();
       await fireEvent.press(view.getByTestId(`role-choice-${path.pick}`));
       expect(count(view)).toBe(role);
       await fireEvent.press(view.getByTestId('role-choice-continue'));

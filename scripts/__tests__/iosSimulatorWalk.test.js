@@ -146,7 +146,7 @@ describe('the roads', () => {
     // The foot of a page is named after the page: `${testID}-footer`.
     const foot = [...code.matchAll(/`\$\{testID\}(-[a-z-]+)`/g)].some((m) => id.endsWith(m[1]) && said(id.slice(0, -m[1].length)));
     // A button of a list has its number at the end, set-done-0-1 is `set-done-${...}` in the code, or its name: those are named here.
-    const begins = { 'file-card-food': 'file-card-', 'line-weight': 'line-', 'line-weight-field': 'line-' }[id] ?? id.match(/^(.*?-)\d+(-\d+)*$/)?.[1];
+    const begins = { 'file-card-food': 'file-card-', 'you-row-Settings': 'you-row-', 'line-weight': 'line-', 'line-weight-field': 'line-' }[id] ?? id.match(/^(.*?-)\d+(-\d+)*$/)?.[1];
     return said(id) || foot || (begins !== undefined && code.includes(`\`${begins}\${`));
   };
 
@@ -175,6 +175,22 @@ describe('the roads', () => {
     const { do: commands } = all.find(({ page }) => page === 'client-food');
     const press = commands.findIndex(({ tapOn }) => tapOn?.id === 'file-card-food');
     expect(commands.slice(0, press)).toContainEqual({ extendedWaitUntil: { visible: { id: 'file-card-food', above: { id: 'file-footer' } }, timeout: 60000 } });
+  });
+
+  it('find the water row of Food by its spoken name too, open Settings by its own row, and end the workout on a Train that is done', () => {
+    const ends = all.find(({ page }) => page === '04-food-end').do.flatMap(({ scrollUntilVisible: s }) => (s ? [s.element.text] : []));
+    expect(ends.some((words) => new RegExp(`^${words}$`).test("Water, 67 of 100 ounces. Show today's water"))).toBe(true);
+    const settings = all.find(({ page }) => page === 'tour-settings').do;
+    expect(settings.filter(({ tapOn }) => tapOn).at(-1)).toEqual({ tapOn: { id: 'you-row-Settings' } });
+    expect(all.find(({ page }) => page === 'workout-sent').do.at(-1).extendedWaitUntil.visible).toEqual({ id: 'train-see' });
+  });
+
+  it('answer the ask for notifications on Home before they look for its tip, which waits for that', () => {
+    const home = all.find(({ page }) => page === 'tour-home').do;
+    const asked = home.findIndex(({ tapOn }) => tapOn?.optional && new RegExp(`^${tapOn.text}$`).test('Not now'));
+    const tip = home.findIndex(({ extendedWaitUntil: w }) => w?.visible.includes('Ask me about your plan any time'));
+    expect(asked).toBeGreaterThan(0);
+    expect(tip).toBe(asked + 1);
   });
 
   it('end the tour on Home, by its name and by the button that only Home has', () => {

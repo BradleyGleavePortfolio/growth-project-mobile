@@ -10,7 +10,7 @@ import { spacing } from '../../../../theme/tokens';
 import type { CoachStepProps } from '../types';
 
 export const K0_ROMAN =
-  "I'm Roman. Let's set up your practice so your first client has somewhere good to land. About two minutes.";
+  'I am Roman. Allow me to help you set up your practice for your first client. About two minutes.';
 
 export default function K0Welcome({ firstName, eyebrow, onNext }: CoachStepProps) {
   return (

@@ -11,6 +11,7 @@ import { fastingApi } from '../../../services/api';
 
 const mockUser = { id: 'client-1' };
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
+jest.mock('../../../hooks/usePhysicianOk', () => ({ usePhysicianOk: () => ({ known: true, waits: false, haveIt: jest.fn(), ask: jest.fn(async () => undefined) }) }));
 jest.mock('../../../services/api', () => ({ fastingApi: { getHistory: jest.fn(), start: jest.fn(), end: jest.fn(), deleteFast: jest.fn() } }));
 jest.mock('../../../utils/logger', () => ({ logger: { error: jest.fn() } }));
 jest.mock('../../../utils/notifications', () => ({ scheduleFastingAlert: jest.fn(async () => null) }));

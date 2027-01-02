@@ -23,6 +23,7 @@ import { useFonts } from '@expo-google-fonts/cormorant-garamond/useFonts';
 import api, { logApi } from '../../services/api';
 import { mealTemplatesApi } from '../../api/mealTemplatesApi';
 import { useMyWorkoutAssignments } from '../../hooks/useWorkoutBuilder';
+import { useMealPlanInFront } from '../../hooks/useMealPlanInFront';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import HapticPressable from '../HapticPressable';
 import PlanFoods from '../mealplan/PlanFoods';
@@ -44,7 +45,7 @@ import { addDays, formatDate, getTodayString } from '../../utils/date';
 import { assignmentDay } from '../../utils/workout/workoutDay';
 import { drawnPlanName } from '../../utils/workout/planDisplayName';
 import { buildPlanDay, buildUsualDay, dayWord, joinNames, loggedOn, newestReads, nextSlot, weekBefore, type DaySlot, type PastDay } from '../../utils/log/foodDay';
-import { buildTimeline, clockOf, dayLeft, mealOfClock, minutesOf, type TimelineItem } from '../../utils/log/foodTimeline';
+import { buildTimeline, clockOf, clockOn, dayLeft, mealOfClock, minutesOf, type TimelineItem } from '../../utils/log/foodTimeline';
 import { useMealPhotos } from '../../utils/log/mealPhotoLinks';
 import type { PlanLink } from '../../utils/log/planLink';
 import { hasParts } from '../../utils/log/mealFoods';
@@ -166,6 +167,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
     staleTime: 5 * 60 * 1000,
     enabled: p.coached,
   });
+  useMealPlanInFront();
   const coach = useQuery({
     queryKey: ['clients', 'me', 'coach'],
     queryFn: () => api.get<{ name?: string }>('/v1/clients/me/coach').then((r) => r.data),
@@ -237,7 +239,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
   const workout = useMemo(() => {
     const row = (workouts.data ?? []).find((w) => assignmentDay(w) === p.selectedDate && !(w as { skipped_at?: string | null }).skipped_at);
     const name = row ? drawnPlanName((row.snapshot?.plan_name ?? row.workout_plan?.name ?? '').trim(), 'card') : '';
-    return row && name ? { name, time: row.scheduled_time ?? null } : null;
+    return row && name ? { name, time: row.scheduled_time ?? null, done: row.completed_at ? { min: clockOn(row.completed_at, p.selectedDate) } : null } : null;
   }, [workouts.data, p.selectedDate]);
   // A refused food sits with the extras at its time, marked (main's OFFLINE-FOOD-M rule).
   const items = useMemo(() => (day ? buildTimeline({ day: refused.length ? { ...day, extras: [...day.extras, ...refused] } : day, nowMin, workout }) : []),
@@ -438,7 +440,7 @@ export default function FoodDayView(p: FoodDayViewProps) {
   const row = (it: TimelineItem) => {
     if (it.kind === 'now') return nowRow(s, it.min, () => p.onSomethingElse(mealOfClock(it.min)));
     if (it.kind === 'extra') return extraRow(s, it.log, reduced, p.onEditFood, isPlan, photoOf([it.log]), drawn);
-    if (it.kind === 'workout') return workoutRow(s, it.name, it.min);
+    if (it.kind === 'workout') return workoutRow(s, it, reduced);
     return it.slot === next ? nextRow(it.slot, it.min) : slotRow(it.slot, it.min);
   };
 
@@ -579,8 +581,8 @@ const makeStyles = (sc: SemanticTokens, gutter: number, wideCard = false) => Sty
   dateText: { ...typography.eyebrow, fontFamily: 'Inter_600SemiBold', fontWeight: '600', lineHeight: 13, letterSpacing: 1.98, color: sc.textOnMastheadMuted, textAlign: 'center' },
   frameLine: { textAlign: 'left', marginTop: 8, marginBottom: 4 },
   title: { ...typography.h1, fontFamily: 'CormorantGaramond_500Medium', fontWeight: '500', letterSpacing: -0.2, color: sc.textOnAccent, marginTop: 6 },
-  note: { ...typography.h3, fontFamily: typography.h2.fontFamily, fontWeight: '400', fontSize: 19, lineHeight: 25, letterSpacing: 0, fontStyle: 'italic', color: sc.textOnMastheadMuted, marginTop: 6 },
-  italic: { fontFamily: 'CormorantGaramond_400Regular_Italic', fontStyle: 'normal' },
+  note: { ...typography.h3, fontFamily: typography.h2.fontFamily, fontWeight: '400', fontSize: 19, lineHeight: 25, letterSpacing: 0, color: sc.textOnMastheadMuted, marginTop: 6 },
+  italic: { fontFamily: 'CormorantGaramond_400Regular_Italic' },
   mastMuted: { ...typography.bodySmall, color: sc.textOnMastheadMuted },
   mastLine: { ...typography.bodyMd, fontSize: 15, lineHeight: 21, letterSpacing: 0, color: sc.textOnAccent, flexShrink: 1, minWidth: 0 },
   mastGap: { marginTop: 10 },

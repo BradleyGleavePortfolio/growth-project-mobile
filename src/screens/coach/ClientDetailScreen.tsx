@@ -13,7 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import MonogramBadge from '../../components/community/coach/MonogramBadge';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { coachApi } from '../../services/api';
-import { useBackToHome } from '../../navigation/backToHome';
+import { FROM_FILE, useBackToHome } from '../../navigation/backToHome';
 
 import type { IoniconName } from '../../types/common';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -25,7 +25,6 @@ import { type Props, type TabKey } from './client-detail/types';
 import { DateRangeSelector } from './client-detail/DateRangeSelector';
 import { TimelineTab } from './client-detail/TimelineTab';
 import { WeeklySummaryTab } from './client-detail/WeeklySummaryTab';
-import { FoodLogReviewSection } from './client-detail/FoodLogReviewSection';
 import { SummaryTab } from './client-detail/SummaryTab';
 import { WorkoutsTab } from './client-detail/WorkoutsTab';
 import { ProgressTab } from './client-detail/ProgressTab';
@@ -128,12 +127,15 @@ function ClientFile({ navigation, route }: Props) {
   const week = thisWeek.read.kind === 'ok' ? thisWeek.read.week : null;
   // PLAN-DAY-DOORS-M: the client's own days, for a coach the server lets change them. One page, however fast the taps come:
   // only the file in front opens it. Pushed, so an open page with an unsent change never turns into another one.
-  const daysOpen = useRef(false);
   const openDays = (at: PlanDoor) => {
     if (!navigation.isFocused()) return;
     HapticService.selection();
-    daysOpen.current = true;
     navigation.push('ClientPlan', { clientId, clientName, ...at });
+  };
+  // FAST-FOOD-M: Logs is a page of its own over this file, so Back leads to the file and the tab it was opened from.
+  const openTab = (tab: TabKey) => {
+    if (tab !== 'logs') setActiveTab(tab);
+    else if (navigation.isFocused()) navigation.push('ClientFood', { clientId, clientName, today: thisWeek.read.kind === 'ok' ? thisWeek.read.today : undefined });
   };
   const mayEditDays = thisWeek.read.kind === 'ok' && thisWeek.read.mayEditDays;
   // AIB-6: Workouts tab "Build a program with AI" opens the Coach AI program generator (Summary tab) once.
@@ -161,7 +163,7 @@ function ClientFile({ navigation, route }: Props) {
   // successful submit (the sheet calls onClose then onAfterSubmit so
   // the screen can route to the pending-drafts inbox).
   const [askAiVisible, setAskAiVisible] = useState(false);
-  // R-DISPUTE-PAUSE: pull-to-refresh also re-reads the dispute-paused plans, and the food log of Logs.
+  // R-DISPUTE-PAUSE: pull-to-refresh also re-reads the dispute-paused plans.
   const [planReloadKey, setPlanReloadKey] = useState(0);
   // COACH-REMOVES-ANY-M: what is on the client's plan (Workouts) is read again with the file, and brings its answers into sight.
   const [planReads, setPlanReads] = useState(0);
@@ -186,16 +188,15 @@ function ClientFile({ navigation, route }: Props) {
     loadData();
   }, [clientId, loadData]);
 
-  // Back on the file, from the chat over it, another tab or another app: read it again, so a food limit named meanwhile is
-  // there. The first focus is the opening, which reads already. From the client's own days the week is read again too.
+  // Back on the file, from the chat, the client's own days, another tab or another app: read it again behind what stands
+  // there, This week too (PAIR-MENDS-M), so what the client did meanwhile shows. The first focus is the opening, which reads already.
   const { readBehind } = thisWeek;
   useEffect(() => {
     let away = false;
     const again = () => {
       void readAgain();
       setPlanReads((n) => n + 1);
-      if (daysOpen.current) void readBehind();
-      daysOpen.current = false;
+      if (styleC) void readBehind();
     };
     const offs = [
       navigation.addListener?.('blur', () => { away = true; }),
@@ -203,7 +204,7 @@ function ClientFile({ navigation, route }: Props) {
     ];
     const app = AppState.addEventListener('change', (state) => { if (state === 'active' && !away) again(); });
     return () => { offs.forEach((off) => off?.()); app?.remove(); };
-  }, [navigation, readAgain, readBehind]);
+  }, [navigation, readAgain, readBehind, styleC]);
 
   useEffect(() => {
     if (activeTab === 'timeline') {
@@ -314,8 +315,9 @@ function ClientFile({ navigation, route }: Props) {
       { text: 'Cancel', style: 'cancel' },
     ]);
   // #CARD-MESSAGE-DEST op 1: both Message {first} buttons (pinned, six tabs only; the safety card) open the chat in Messages.
-  const openChat = () => openInboxChat(navigation, clientId, clientName);
-  // #CARD-MESSAGE-ALL op 1: Summary's Messages and Logs' Send feedback go the same way with the six tabs; off, over the file.
+  // Its Back shows this file again (PAIR-MENDS-M).
+  const openChat = () => openInboxChat(navigation, clientId, clientName, undefined, styleC ? FROM_FILE : undefined);
+  // #CARD-MESSAGE-ALL op 1: Summary's Messages goes the same way with the six tabs; off, over the file.
   const openThread = styleC ? openChat : () => navigation.navigate('ClientMessages', { clientId, clientName });
   const fileHead = (rounded?: boolean) => (
     <FileHead
@@ -476,7 +478,7 @@ function ClientFile({ navigation, route }: Props) {
             accessibilityLabel={tab.label}
             accessibilityState={{ selected: activeTab === tab.key }}
             style={{ minHeight: 48, minWidth: 44, alignItems: 'center', paddingVertical: 12, borderRadius: 0, backgroundColor: sc.bgPrimary, borderBottomWidth: activeTab === tab.key ? 2 : 0, borderBottomColor: sc.accent }}
-            onPress={() => setActiveTab(tab.key)}
+            onPress={() => openTab(tab.key)}
           >
             <Text style={[typography.bodySmall, { color: activeTab === tab.key ? sc.accentText : sc.textMuted }]}>
               {tab.label}
@@ -496,7 +498,7 @@ function ClientFile({ navigation, route }: Props) {
         }
       >
         {styleC ? fileHead() : null}
-        {styleC ? <FileTabs tabs={tabs} active={activeTab} onTab={setActiveTab} /> : null}
+        {styleC ? <FileTabs tabs={tabs} active={activeTab} onTab={openTab} /> : null}
         <View style={styleC ? { paddingHorizontal: layout.gutter } : undefined}>
         {/* SAFETY-CARD: Message opens the chat through Messages (coachInbox.ts; off, over this file), as the pinned one. */}
         {safetyAlert ? (
@@ -516,7 +518,7 @@ function ClientFile({ navigation, route }: Props) {
         />
         {/* Every other tab starts with a card, a ring or buttons that have no space of their own over them. */}
         {styleC && activeTab !== 'week' ? <View style={{ height: 16 }} testID="file-tab-space" /> : null}
-        {activeTab === 'week' && <ThisWeekBody first={first} read={thisWeek.read} profile={profile} onOpen={setActiveTab} onCall={() => navigation.navigate('CallPage', { clientId, clientName })} onRetry={thisWeek.retry} />}
+        {activeTab === 'week' && <ThisWeekBody first={first} read={thisWeek.read} profile={profile} onOpen={openTab} onCall={() => navigation.navigate('CallPage', { clientId, clientName })} onRetry={thisWeek.retry} />}
         {activeTab === 'summary' && (
           <SummaryTab
             profile={profile}
@@ -553,18 +555,6 @@ function ClientFile({ navigation, route }: Props) {
             onBook={nudgeGate.open && isArchived === false ? () => navigation.navigate('CoachBook', { clientId }) : undefined}
             openWorkoutRequest={aiProgramRequest}
             onWorkoutRequestHandled={clearAiProgramRequest}
-            colors={colors}
-            styles={styles}
-          />
-        )}
-
-        {activeTab === 'logs' && (
-          <FoodLogReviewSection
-            clientId={clientId}
-            profile={profile}
-            today={thisWeek.read.kind === 'ok' ? thisWeek.read.today : undefined}
-            reloadKey={planReloadKey}
-            onOpenMessages={openThread}
             colors={colors}
             styles={styles}
           />

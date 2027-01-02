@@ -222,6 +222,17 @@ describe('SleepRecoveryScreen', () => {
     });
   });
 
+  it('with a night in the ring the card under it does not wait for a first night', async () => {
+    mockUseWearableSamples.mockReturnValue(answered([
+      { metric: 'SLEEP_TOTAL_MIN', unit: 'min', provider_used: 'HEALTH_CONNECT', sample_count: 2,
+        samples: [nightAgo(1, 450, 'HEALTH_CONNECT'), nightAgo(0, 420, 'HEALTH_CONNECT')] },
+    ]));
+    const { getByTestId, queryByText } = await render(<SleepRecoveryScreen />);
+    expect(getByTestId('sleep-ring-time')).toHaveTextContent('7 h');
+    expect(queryByText('Sleep times appear once your tracker syncs a night')).toBeNull();
+    expect(getByTestId('consistency-copy')).toHaveTextContent('Bedtimes span 30 min');
+  });
+
   it('the line under the ring speaks of the night in the ring, not of an older one with stages', async () => {
     mockUseWearableSamples.mockReturnValue(answered([
       { metric: 'SLEEP_LIGHT_MIN', unit: 'min', provider_used: 'HEALTH_CONNECT', sample_count: 1, samples: [nightAgo(2, 300, 'HEALTH_CONNECT')] },
@@ -231,6 +242,25 @@ describe('SleepRecoveryScreen', () => {
     const { getByTestId } = await render(<SleepRecoveryScreen />);
     expect(getByTestId('sleep-ring-time')).toHaveTextContent('7 h');
     expect(getByTestId('phantom-calm-reassurance').props.children).toBe('7h asleep');
+  });
+
+  it('after a nap the ring, the stages and the line of the sleep debt still speak of the night (NAP-NIGHT)', async () => {
+    const wake = new Date(nightAgo(0, 440).end_at).getTime();
+    const nap = (value: number): SampleDatum => ({ start_at: new Date(wake + 8 * 3_600_000).toISOString(), end_at: new Date(wake + 9 * 3_600_000).toISOString(), value, provider: 'HEALTH_CONNECT' });
+    const part = (value: number) => ({ ...nightAgo(0, 440, 'HEALTH_CONNECT'), value });
+    const series = (['SLEEP_TOTAL_MIN', 'SLEEP_LIGHT_MIN'] as const).map((metric) => (
+      { metric, unit: 'min', provider_used: 'HEALTH_CONNECT' as const, sample_count: 2, samples: [part(440), nap(60)] }));
+    mockUseWearableSamples.mockReturnValue(answered(series));
+    const page = await render(<SleepRecoveryScreen />);
+    expect(page.getByTestId('sleep-ring-time')).toHaveTextContent('7 h 20 m');
+    expect(page.getByTestId('sleep-stages-headline')).toHaveTextContent('7h 20m asleep');
+    expect(page.getByTestId('phantom-calm-reassurance')).toHaveTextContent('7h 20m asleep');
+    await page.unmount();
+    mockUseWearableSamples.mockReturnValue(answered([...series,
+      { metric: 'RECOVERY_SCORE', unit: 'score', provider_used: 'HEALTH_CONNECT', sample_count: 1, samples: [part(81)] }]));
+    const scored = await render(<SleepRecoveryScreen />);
+    expect(scored.getByTestId('recovery-state-label').props.children).toBe('Recovered');
+    expect(scored.getByTestId('phantom-calm-reassurance')).toHaveTextContent('7h 20m asleep');
   });
 
   it('without last night says so and names the last night there is', async () => {

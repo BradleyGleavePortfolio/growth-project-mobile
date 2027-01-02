@@ -5,10 +5,12 @@
  */
 import React from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform, StyleSheet } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import type { JoinOutcome } from '../../../lib/joinPackage';
 import { joinOutcomeOf, readPendingJoin, presentJoinFrom, takePresentedJoin } from '../../../lib/joinPackage';
 import { reached, type Drawn } from '../../../testSupport/voiceOver';
+import { spacing } from '../../../theme/tokens';
 import JoinPackageScreen from '../JoinPackageScreen';
 
 const mockStart = jest.fn();
@@ -99,6 +101,16 @@ it.each([
   expect(mockRefresh).toHaveBeenCalled();
   expect(mockStart).not.toHaveBeenCalled();
   for (const t of texts(ui)) expect(t).not.toMatch(/!|\bI\b|\bwe\b|\bmy\b/);
+});
+
+// PHONE-FINDS-M: on an iPhone the page is a sheet, and its round corner cut the first line, which began at the very edge.
+// On Android it has the whole window and stands under the phone's own top line, as before.
+it.each([['ios', spacing.lg], ['android', undefined]] as const)('on %s the first line starts under the edge of its page', async (os, paddingTop) => {
+  const realOS = Platform.OS;
+  Object.defineProperty(Platform, 'OS', { configurable: true, get: () => os });
+  const ui = await render(<JoinPackageScreen join={granted('free')} onClose={onClose} />);
+  Object.defineProperty(Platform, 'OS', { configurable: true, get: () => realOS });
+  expect(StyleSheet.flatten(ui.getByTestId('join-package-scroll').props.contentContainerStyle).paddingTop).toBe(paddingTop);
 });
 
 // CLIENT-NAME-2-M: an address saved as the coach's name is no name; the page has its own words for none.

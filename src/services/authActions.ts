@@ -25,7 +25,7 @@ import {
 } from '../offline/sync/sync-engine';
 import { countWaterWeight, flush as flushFoodLogQueue, getQueueLength as foodQueueLength } from './foodLogQueue';
 import { BROWSE_COPY_KEY_PREFIX } from '../utils/log/browseCache';
-import { OUTBOX_KEY_PREFIX, outboxLength, releaseOutbox, sendOutboxBeforeSignOut } from './messageOutbox';
+import { COACH_KEY_PREFIX, OUTBOX_KEY_PREFIX, outboxLength, releaseOutbox, sendOutboxBeforeSignOut } from './messageOutbox';
 import { wipe as wipeChatPhotos } from './chatPhotos';
 import './pickedPhotos'; // hears the 'logout' at the end and erases what the photo library left
 import { signOutQueues } from './signOutQueues';
@@ -33,7 +33,7 @@ import { activeWorkoutSessionKey } from '../storage/activeWorkoutSession';
 import { AUTOSAVE_MIRROR_KEY_PREFIX } from '../storage/autosaveMirror';
 import { IMPORT_PAIRING_MIRROR_KEY_PREFIX } from '../storage/importPairingMirror';
 import { IMPORT_OFFER_DECISION_KEY_PREFIX } from '../storage/importOfferDecision';
-import { PHYSICIAN_LAST_KEY, PHYSICIAN_OK_KEY, stopKeepingPhysicianAnswer } from '../storage/physicianOk';
+import { PHYSICIAN_LAST_KEY, PHYSICIAN_OK_KEY, PHYSICIAN_SENT_KEY, stopKeepingPhysicianAnswer } from '../storage/physicianOk';
 import { OWN_DRAFT_PREFIX, loadOwnDraft } from '../storage/ownDraft';
 import { hasWork } from '../utils/own/ownSteps';
 import { retireOnDeviceStateAtSignOut } from './health/onDeviceState';
@@ -56,9 +56,12 @@ import { ROMAN_JOIN_OFFER_KEY_PREFIX } from '../lib/romanJoinOffer';
 import { onboardingDoneKey } from '../lib/profileOnboarding';
 import { tutorialStorageKey } from '../tutorial/tutorialStorage';
 import { useTutorialStore } from '../tutorial/tutorialStore';
+import { communityTermsKey } from '../components/community/communityTerms';
 import { tourCopyKey, useTourStore } from '../tour/tourStore';
+import { briefOpenedKey } from '../screens/coach/brief/briefOpened';
 import { deletionScheduledThisSession } from './deletionSchedule';
 import { releaseAgeHolds } from '../lib/ageGate';
+import { clearDisclaimerAcknowledgement } from '../lib/bloodworkDisclaimerHelper';
 import { withStartupTimeout } from '../lib/startupTimebox';
 import { NOTIF_CATEGORY_PREFS_KEY } from '../storage/notificationCategoryPrefs';
 import { resetSettingsAtSignOut, SETTINGS_KEY as CLIENT_SETTINGS_KEY } from '../hooks/useSettings';
@@ -76,6 +79,8 @@ const SECURE_SIGN_OUT_KEYS = [
   PHYSICIAN_OK_KEY,
   // PHYSICIAN-OFFLINE: whether that client still waits for it.
   PHYSICIAN_LAST_KEY,
+  // OK-SEND: whose OK the server has.
+  PHYSICIAN_SENT_KEY,
 ];
 const ASYNC_SIGN_OUT_KEYS = [
   'user_data',
@@ -187,12 +192,17 @@ const PER_USER_KEY_PREFIXES = [
   IMPORT_OFFER_DECISION_KEY_PREFIX,
   // Style B coach messages still waiting to send (services/messageOutbox), handled like the foods above.
   OUTBOX_KEY_PREFIX,
+  COACH_KEY_PREFIX,
   // GROCERY-PAGE-M: ticks and removals on the grocery list that wait for a signal.
   'grocery_changes_', // = screens/client/grocery/changes GROCERY_CHANGES_KEY_PREFIX
   // CALL-PAGE: a coach's private notes that wait for a signal.
   'client_notes_unsent_', // = screens/coach/call-page/notes CLIENT_NOTES_KEY_PREFIX
   // BOWL-PHONE: the restaurants' menus kept for the builder.
   'chain_menus_', // = lib/builtMeal/keptMenus KEPT_MENUS_KEY_PREFIX
+  // CUPBOARD-KEY-M: the voice notes this person reported; the store itself removes them only when the feed was read since the start.
+  'tgp.voiceReported.v1:', // = components/community/voiceReportedStore KEY_PREFIX
+  // CUPBOARD-KEY-M: the words typed on the page "AI guide", which older versions had (db/chatDb).
+  'gp_chat_',
 ];
 
 // Belt-and-braces wipe for the cacheStorage MMKV namespace. clearAllStorage()
@@ -298,11 +308,11 @@ export async function clearUserScopedKeys(): Promise<void> {
   await Promise.all(sweeps);
 }
 
-async function collectPrefixedKeys(): Promise<string[]> {
+async function collectPrefixedKeys(more: readonly string[] = []): Promise<string[]> {
   try {
     const allKeys = await AsyncStorage.getAllKeys();
     return allKeys.filter((k) => {
-      if (ASYNC_SIGN_OUT_PREFIXES.some((prefix) => k.startsWith(prefix))) {
+      if ([...ASYNC_SIGN_OUT_PREFIXES, ...more].some((prefix) => k.startsWith(prefix))) {
         return true;
       }
       // Also pick up cache-namespaced keys the shim writes; on MMKV native
@@ -534,17 +544,30 @@ export interface SignOutOptions {
 
 /**
  * The signing-out account's keys that an ordinary sign-out keeps on purpose
- * (the first-payment shown mark, firstPaymentGate; the Roman join-offer mark,
+ * (community/communityTerms; the first-payment shown mark, firstPaymentGate; the Roman join-offer mark,
  * lib/romanJoinOffer; PROFILE-CACHE-M: the setup done mark, lib/profileOnboarding;
- * NAME-LEFTOVERS-M: the saved app tour, tutorial/tutorialStorage; TOUR-KEEP-M: what the account remembers of it, tour/tourStore)
+ * NAME-LEFTOVERS-M: the saved app tour, tutorial/tutorialStorage; TOUR-KEEP-M: what the account remembers of it, tour/tourStore;
+ * BRIEF-OPENS: the day the brief last opened, coach/brief/briefOpened)
  * and that only a confirmed or scheduled account deletion removes. Only that
  * account's keys: another account on this phone keeps its own.
  */
 function deletedAccountKeys(userId: string): string[] {
   return [
+    communityTermsKey(userId),
     firstPaymentSeenKey(userId), `${ROMAN_JOIN_OFFER_KEY_PREFIX}${userId}`, onboardingDoneKey(userId), tutorialStorageKey(userId), tourCopyKey(userId),
+    briefOpenedKey(userId),
   ];
 }
+
+/**
+ * CUPBOARD-KEY-M: the same for the rest of them: a coach's setup answers that were not sent, the coach's settings, the macro view, the
+ * mark of an older setup, the zone that was sent, and by their start the finishes and credit notes already shown.
+ * services/__tests__/whatSignOutLeaves.test.ts holds the whole list of what is kept, and why.
+ */
+const moreDeletedAccountKeys = (userId: string): string[] => [
+  `coach_consult_v1:${userId}`, `gp_coach_settings_${userId}`, `tgp.macroDisplay.v1:${userId}`, `onboarding_standard_path:${userId}`, 'gp_synced_timezone',
+];
+const deletedAccountPrefixes = (userId: string): string[] => [`roman.p3.completion-consumed:${userId}:`, `tgp.coachCredits.moment.v1:${userId}:`];
 
 export async function signOut(userId?: string | null, opts: SignOutOptions = {}): Promise<void> {
   // S-WEAR-3 (Sol B-317-7): the first statement, before any await. Every
@@ -648,11 +671,14 @@ async function signOutWhileHealthRetires(
     useTutorialStore.setState(useTutorialStore.getInitialState(), true);
     useTourStore.setState(useTourStore.getInitialState(), true);
   }
-  const prefixedKeys = await collectPrefixedKeys();
+  const prefixedKeys = await collectPrefixedKeys(accountLeaving && signingOutUserId ? deletedAccountPrefixes(signingOutUserId) : []);
   const perUserKeys = signingOutUserId
     ? [
         ...PER_USER_KEY_PREFIXES.map((p) => `${p}${signingOutUserId}`),
-        ...(accountLeaving ? deletedAccountKeys(signingOutUserId) : []),
+        `grocery_changes_${signingOutUserId}_needed`, // CUPBOARD-KEY-M: the foods of the cupboard to buy (screens/client/grocery/changes)
+        ...(accountLeaving ? [...deletedAccountKeys(signingOutUserId), ...moreDeletedAccountKeys(signingOutUserId)] : []),
+        // A "no" to Roman and AI that waits still goes out if a scheduled deletion is taken back (lib/consultation/aiConsent).
+        ...(opts.accountDeleted ? [`consultation_ai_withdraw_pending:${signingOutUserId}`] : []),
       ]
     : [];
 
@@ -700,6 +726,7 @@ async function signOutWhileHealthRetires(
       AsyncStorage.removeMany([...ASYNC_SIGN_OUT_KEYS, ...prefixedKeys, ...perUserKeys]),
       // CHAT-PHOTO-LINE-M: the photos of the messages removed here, and those still in a tray.
       signingOutUserId ? wipeChatPhotos(signingOutUserId) : undefined,
+      accountLeaving && signingOutUserId ? clearDisclaimerAcknowledgement(signingOutUserId) : undefined,
       // R15 (PR #161): route new user-scoped MMKV keys through proper storage
       // wrappers so native MMKV is actually cleared and the AsyncStorage-shim's
       // `prefs:` / `cache:` namespaces are honored.

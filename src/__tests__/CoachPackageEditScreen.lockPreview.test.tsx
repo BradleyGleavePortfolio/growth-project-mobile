@@ -266,6 +266,20 @@ describe('CoachPackageEditScreen — S-FEE price rule ($19.99 minimum or free)',
     ).toBe(2);
   });
 
+  // COACH-MENDS-M 8: the red line at the button is about what stood in the form, so a new price or billing takes it away.
+  it.each([
+    ['billing', (v: Awaited<ReturnType<typeof render>>) => fireEvent.press(v.getByLabelText('One-time'))],
+    ['price', (v: Awaited<ReturnType<typeof render>>) => fireEvent.changeText(v.getByDisplayValue('0'), '49.00')],
+  ])('the red line goes away when the %s changes', async (_what, change) => {
+    const props = makeProps(pkg());
+    const view = await render(<CoachPackageEditScreen navigation={props.navigation} route={props.route} />);
+    await fireEvent.changeText(view.getByDisplayValue('99.00'), '0');
+    await fireEvent.press(view.getByLabelText('Save changes'));
+    expect(view.getAllByText(/^Free packages are one-time\./).length).toBe(2);
+    await change(view);
+    expect(view.queryAllByText(/^Free packages are one-time\./).length).toBe(0);
+  });
+
   it('keeps a package saved under $19.99 editable while its price is unchanged', async () => {
     mockUpdate.mockResolvedValue({ data: pkg({ priceCents: 1000 }) });
     const props = makeProps(pkg({ priceCents: 1000 }));

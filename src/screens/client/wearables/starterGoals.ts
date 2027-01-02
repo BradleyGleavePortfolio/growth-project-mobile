@@ -1,4 +1,4 @@
-/** Owner-approved fallback targets, not personalised or persisted goals. */
+/** Owner-approved fallback targets, not personalized or persisted goals. */
 export const STARTER_GOALS = {
   ACTIVE_ENERGY_KCAL: 250,
   WORKOUT_DURATION_MIN: 20,

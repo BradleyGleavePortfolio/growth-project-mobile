@@ -79,9 +79,10 @@ export function cardSentence(name: string | null | undefined, business: string |
   return /[.?!]$/.test(body) ? body : `${body}.`;
 }
 
-/** K2 labels (SPECIALTY_OPTIONS) in the order the coach chose them; unknown keys are dropped. */
+/** K2 labels (SPECIALTY_OPTIONS) in the order the coach chose them; unknown keys are dropped, and so is "Something else". */
 export function specialtyLabels(keys: readonly string[] | null | undefined): string[] {
   return (keys ?? [])
+    .filter((k) => k !== 'other')
     .map((k) => SPECIALTY_OPTIONS.find((o) => o.value === k)?.label)
     .filter((l): l is string => !!l);
 }

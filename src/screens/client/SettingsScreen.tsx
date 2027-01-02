@@ -383,7 +383,7 @@ export default function SettingsScreen({ navigation }: { navigation: NavigationP
           {notificationError ? <StyleCProblem live="polite">{notificationError}</StyleCProblem> : null}
           {/* Audit P1: the canonical NotificationPreferences screen (every channel). */}
           <StyleCGroup>
-            <StyleCRow icon="notifications-outline" label="Notification preferences" onPress={() => navigation.navigate('NotificationSettings')}
+            <StyleCRow icon="notifications-outline" label="Notification settings" onPress={() => navigation.navigate('NotificationSettings')}
               accessibilityHint="Opens detailed channel and quiet-hour controls" />
           </StyleCGroup>
         </SettingsSection>

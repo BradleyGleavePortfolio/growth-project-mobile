@@ -15,12 +15,10 @@ afterEach(async () => {
 });
 
 it.each([
-  [true, undefined, 'Have you coached on another platform before?'],
-  [true, 'neutral', 'Have you coached on another platform before?'],
-  [true, 'sir', 'Have you coached on another platform before, sir?'],
-  [false, 'sir', 'Have you coached on another platform before?'],
-] as const)('uses explicit voice preference: Roman=%s address=%s', async (romanEnabled, addressForm, question) => {
-  const view = await render(<ImportOfferCard variant="question" romanEnabled={romanEnabled} addressForm={addressForm} onYes={jest.fn()} onStartingFresh={jest.fn()} onLater={jest.fn()} />);
+  [true, 'Have you coached on another platform before?'],
+  [false, 'Have you coached on another platform before?'],
+] as const)('asks the same question with and without Roman: Roman=%s', async (romanEnabled, question) => {
+  const view = await render(<ImportOfferCard variant="question" romanEnabled={romanEnabled} onYes={jest.fn()} onStartingFresh={jest.fn()} onLater={jest.fn()} />);
   expect(view.getByRole('header')).toHaveTextContent(question);
   expect(view.queryAllByRole('image', { name: 'Roman' })).toHaveLength(romanEnabled ? 1 : 0);
 });

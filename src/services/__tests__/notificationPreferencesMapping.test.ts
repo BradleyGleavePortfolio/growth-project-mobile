@@ -3,8 +3,8 @@
  *
  * GET/PATCH /notifications/preferences use flat columns and reject unknown
  * keys (forbidNonWhitelisted), so the nested screen model (channels,
- * muteAll, quietHours) must be mapped both ways. Quiet hours are a fixed
- * 21:00-08:00 window (OR-113-5) and are never sent.
+ * muteAll, quietHours) must be mapped both ways. QUIET-PICK: quiet hours are
+ * the person's own; a server from before that has one fixed window.
  */
 
 jest.mock('../../config/featureFlags', () => ({ NOTIFICATIONS_MOCK_ENABLED: false }));
@@ -18,7 +18,7 @@ import {
   fetchNotificationPreferences,
   preferencesFromBackend,
   preferencesToBackend,
-  QUIET_HOURS,
+  FIXED_QUIET_HOURS,
   saveNotificationPreferences,
 } from '../notificationsApi';
 
@@ -62,11 +62,21 @@ describe('reading the backend row', () => {
     expect(prefs.channels.message).toEqual({ push: false, in_app: true, email: true });
     expect(prefs.channels.milestone).toEqual({ push: true, in_app: false, email: true });
     expect(prefs.channels.check_in).toEqual({ push: true, in_app: true, email: false });
-    expect(prefs.quietHours).toEqual({ enabled: true, startTime: '21:00', endTime: '08:00' });
+    expect(prefs.quietHours).toEqual({ enabled: true, startTime: '21:00', endTime: '08:00', fixed: true });
   });
 
-  it('the stored quiet_hours_* columns are not shown: the enforced window is', () => {
-    expect(preferencesFromBackend(ROW).quietHours).toEqual({ ...QUIET_HOURS });
+  it('QUIET-PICK: a server without quiet_hours_enabled keeps one window for everybody, whatever its two columns hold', () => {
+    expect(preferencesFromBackend(ROW).quietHours).toEqual(FIXED_QUIET_HOURS);
+  });
+
+  it.each([
+    [{ quiet_hours_enabled: false }, { enabled: false, startTime: '22:00', endTime: '06:00' }],
+    [{ quiet_hours_enabled: true, quiet_hours_start: '23:15', quiet_hours_end: '07:00' }, { enabled: true, startTime: '23:15', endTime: '07:00' }],
+    // Times nobody can keep: the wheels start at the first ones, and switching on sends those.
+    [{ quiet_hours_enabled: false, quiet_hours_start: '22:00', quiet_hours_end: '22:00' }, { enabled: false, startTime: '22:00', endTime: '06:00' }],
+    [{ quiet_hours_enabled: false, quiet_hours_start: '9 PM', quiet_hours_end: null }, { enabled: false, startTime: '22:00', endTime: '06:00' }],
+  ])('QUIET-PICK: %j reads as the hours of this person', (columns, hours) => {
+    expect(preferencesFromBackend({ ...ROW, ...columns }).quietHours).toEqual(hours);
   });
 
   it('muted reads through; a missing column reads as on (the schema default)', () => {
@@ -91,11 +101,11 @@ describe('saving', () => {
     expect(saved.muteAll).toBe(true);
   });
 
-  it('a channel switch sends that column, and never quietHours, channels or muteAll keys', async () => {
+  it('a channel switch sends that column, and never quietHours, channels or muteAll keys, nor quiet hours to a server that cannot keep them', async () => {
     mockPatch.mockResolvedValue({ data: { ...ROW, message_push: true } });
     await saveNotificationPreferences({
       channels: { message: { push: true } } as never,
-      quietHours: { enabled: false, startTime: '22:00', endTime: '07:00' },
+      quietHours: { ...FIXED_QUIET_HOURS, enabled: false },
     });
     const body = mockPatch.mock.calls[0][1];
     expect(body).toEqual({ message_push: true });

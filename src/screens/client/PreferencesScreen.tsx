@@ -429,7 +429,6 @@ const makeStyles = (colors: ReturnType<typeof usePreferenceColors>) =>
     fontSize: 13,
     fontFamily: 'Inter_400Regular',
     color: colors.textSecondary,
-    fontStyle: 'italic',
     marginTop: 2,
   },
   radioLeft: {

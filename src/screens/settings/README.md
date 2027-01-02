@@ -137,7 +137,7 @@ deleted (owner 2026-10-07 11:46, backend #845); there is no control that deletes
 Look (PRIVACY-C-M, C9 Style C): the You page's green masthead (so the route has no header of its own), what the coach sees in the cream card, the device note and **Connected devices** on a white card. The page reads again when it comes back to the front (`useRefreshOnOpen`), so it never says "no coach" after one was joined in another tab.
 
 `CoachSharingScreen.tsx` (Settings > Privacy > Coach sharing): no switches (owner #SHARE-SIMPLE / #SHARE-JOIN, backend
-#1061: workouts, food logs, weigh-ins, check-ins and habits always reach the current coach; POST /consent/revoke returns 410
+#1061: workouts, food logs with the fasts beside them, weigh-ins, check-ins and habits always reach the current coach; POST /consent/revoke returns 410
 for the four removed sharing scopes, POST /consent/grant remains accepted, and the one sharing switch is Roman and AI). It
 says what the coach sees and, under it, how new device data stops: a disconnect in Connected devices, or the phone's Apple
 Health permissions (Android: Health Connect); data already shared stays (FW-BODY B2). The **Connected devices** row

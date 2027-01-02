@@ -19,6 +19,8 @@ import { sanitizeOtaEmergencyContext, sanitizeOtaUpdatesContext } from './otaUpd
  *   - HTTP breadcrumbs (xhr, fetch, native http) keep method, status code and
  *     a route-shaped URL: no query, fragment or credentials, and every path
  *     segment that is not a plain lowercase word becomes `:id`;
+ *   - a call whose route alone is health data (HEALTH_ROUTE) leaves nothing:
+ *     no breadcrumb and no span;
  *   - touch breadcrumbs keep component and file names only (no labels);
  *   - every other breadcrumb keeps type, category, level and timestamp, plus
  *     a few structural data keys with identifier-like values; no message;
@@ -39,6 +41,7 @@ const SCHEME_AND_AUTHORITY = /^([a-z][a-z0-9+.-]*:\/\/)([^/?#]*)(.*)$/i;
 const OTHER_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 const IDENTIFIER = /^[A-Za-z0-9_.:-]{1,80}$/;
 const HTTP_METHOD = /^[A-Za-z]{3,10}$/;
+const HEALTH_ROUTE = /\/physician-ok\/?$/;
 const HTTP_CATEGORIES = new Set(['xhr', 'fetch', 'http']);
 const STRUCTURAL_DATA_KEYS = ['state', 'action', 'from', 'to', 'screen'];
 const URL_ATTRIBUTE_KEYS = ['url', 'http.url', 'server.url'];
@@ -74,6 +77,10 @@ export function routeOnlyUrl(raw: unknown): string | undefined {
   return `${origin}${route}`;
 }
 
+function isHealthRoute(url: unknown): boolean {
+  return HEALTH_ROUTE.test(routeOnlyUrl(url) ?? '');
+}
+
 function identifier(value: unknown): string | undefined {
   return typeof value === 'string' && IDENTIFIER.test(value) ? value : undefined;
 }
@@ -93,8 +100,9 @@ function base(b: Breadcrumb): Breadcrumb {
   return out;
 }
 
-function httpBreadcrumb(b: Breadcrumb): Breadcrumb {
+function httpBreadcrumb(b: Breadcrumb): Breadcrumb | null {
   const d: Data = b.data && typeof b.data === 'object' ? b.data : {};
+  if (isHealthRoute(d.url)) return null;
   const method = typeof d.method === 'string' && HTTP_METHOD.test(d.method) ? d.method.toUpperCase() : undefined;
   const status = typeof d.status_code === 'number' && Number.isFinite(d.status_code) ? d.status_code : undefined;
   const out: Breadcrumb = { ...base(b), type: 'http' };
@@ -190,6 +198,7 @@ export function scrubEvent<T extends Event>(event: T): T {
     if (typeof r.url === 'string') r.url = routeOnlyUrl(r.url);
   }
   if (Array.isArray(event.spans)) {
+    event.spans = event.spans.filter((s) => ![s.description, ...URL_ATTRIBUTE_KEYS.map((k) => s.data?.[k])].some(isHealthRoute));
     for (const span of event.spans) {
       scrubAttributes(span.data);
       if (span.op === 'http.client') span.description = scrubSpanName(span.description);

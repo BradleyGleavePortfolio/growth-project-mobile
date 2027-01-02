@@ -24,9 +24,10 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import type { NavigationProp, ParamListBase } from '@react-navigation/native';
 
-import { coachPackagesApi, CoachPackage } from '../../../api/packagesApi';
+import { coachPackagesApi, CoachPackage, isWelcomePackage } from '../../../api/packagesApi';
 import { errorCode, errorMessage, errorStatus } from '../../../types/common';
 import { mediumTap } from '../../../utils/haptics';
+import { useBackToHome } from '../../../navigation/backToHome';
 import { track } from '../../../lib/analytics';
 import { useTheme } from '../../../theme/ThemeProvider';
 import type { SemanticTokens, Tokens } from '../../../theme/tokens';
@@ -42,10 +43,14 @@ import { isShareable, priceWords, ShareButtons, usePackageLink, usePayGate } fro
 
 interface Props {
   navigation: NavigationProp<ParamListBase>;
+  route?: { params?: object };
 }
 
 /** Seen by the owner in the picked drawing (#ALM-E209). On the page of one package it is FINISH_GET_PAID_TO_SHARE. */
 const FINISH_GET_PAID_TO_SHARE_ANY = 'Finish Get paid setup to share your packages.';
+
+/** On the one package the coach gives to everyone who joins (WelcomeLine turns it on). */
+const FOR_EVERYONE = 'For everyone who joins';
 
 interface EmptyConfig {
   // Code stays for telemetry/logs only — never rendered.
@@ -69,7 +74,8 @@ function packagesConfigCopy(code: string): { title: string; body: string } {
   }
 }
 
-export default function CoachPackagesListScreen({ navigation }: Props) {
+export default function CoachPackagesListScreen({ navigation, route }: Props) {
+  useBackToHome({ navigation, route: route ?? {} });
   const { semanticColors, tokens } = useTheme();
   const styles = useMemo(() => makeStyles(semanticColors, tokens), [semanticColors, tokens]);
   const clock = useScreenInsets().top;
@@ -307,12 +313,13 @@ function PackageRow({
   const { fontScale } = useWindowDimensions();
   const under = room - CARD_GAP - 20 < (123 + 66) * fontScale;
   const { price, per } = priceWords(pkg);
+  const welcome = isWelcomePackage(pkg);
   return (
     <TouchableOpacity
       style={[styles.card, overButtons && styles.cardOverButtons]}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`Edit ${pkg.title}`}
+      accessibilityLabel={`Edit ${pkg.title}${welcome ? `, ${FOR_EVERYONE}` : ''}`}
     >
       <View style={[styles.cardHeader, under && styles.under]}>
         <Text style={[styles.cardTitle, under && styles.whole]} numberOfLines={2}>
@@ -340,6 +347,7 @@ function PackageRow({
         {price}
         {per ? <Text style={styles.cardPriceMeta}>{per}</Text> : null}
       </Text>
+      {welcome ? <Text style={styles.welcome}>{FOR_EVERYONE}</Text> : null}
       <View style={styles.cardMetaRow}>
         <Text style={styles.cardMeta}>
           {pkg.statsAvailable === false
@@ -411,6 +419,7 @@ const makeStyles = (semanticColors: SemanticTokens, tokens: Tokens) =>
     cardPrice: { ...typography.h1, fontVariant: ['lining-nums'], color: semanticColors.textPrimary },
     // The line height of the price: Android gives a line the height its last part asks for.
     cardPriceMeta: { ...typography.bodySmall, lineHeight: typography.h1.lineHeight, color: colors.graphite },
+    welcome: { ...typography.bodySmall, color: semanticColors.accentText },
     cardMetaRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12 },
     cardMeta: { ...typography.bodySmall, color: colors.graphite },
   });

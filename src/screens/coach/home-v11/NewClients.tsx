@@ -6,7 +6,7 @@
  * quiet line, which opens to their days and marks, with no reason and no message. Look: Needs you (NeedsYouList.tsx).
  */
 import React, { useState } from 'react';
-import { Animated, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ViewProps } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 import MonogramBadge from '../../../components/community/coach/MonogramBadge';
@@ -30,7 +30,7 @@ import { useOverHome } from './useOverHome';
 const drawn = (w: FirstWeek) => stuckLine(w).replace(/ (\d)$/, '\u00a0$1');
 
 /** Nobody new: no card at all. */
-export function NewClientsCard({ data, onOpen }: { data: NewClients; onOpen: () => void }) {
+export function NewClientsCard({ data, onOpen, onLayout }: { data: NewClients; onOpen: () => void; onLayout?: ViewProps['onLayout'] }) {
   const cs = useCardStyles();
   const n = data.stuck.length;
   if (data.total === 0) return null;
@@ -39,7 +39,7 @@ export function NewClientsCard({ data, onOpen }: { data: NewClients; onOpen: () 
   return (
     <Pressable
       style={({ pressed }) => [cs.card, s.card, pressed && s.pressed]} onPress={() => { void HapticService.softImpact(); onOpen(); }}
-      accessibilityRole="button" testID="home-new"
+      onLayout={onLayout} accessibilityRole="button" testID="home-new"
       accessibilityLabel={lead ? `New clients, ${n} stuck. ${name}, ${stuckLine(lead.week)}${n > 1 ? `, and ${n - 1} more` : ''}` : `New clients. ${calmLine(data.total)}`}
     >
       <View style={s.box}>

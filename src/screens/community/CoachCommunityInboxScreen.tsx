@@ -81,7 +81,7 @@ import AiTriageCard from '../../components/community/AiTriageCard';
 import { useInboxTriage } from '../../hooks/useInboxTriage';
 import { aiRefusalOf } from '../../lib/ai/aiRefusal';
 import type { CoachInboxItem, RomanCopyPayload } from '../../api/coachCommunityApi';
-import { dateText } from '../../utils/date';
+import { calendarDaysBetween, dateText } from '../../utils/date';
 
 /** What the inbox uses from navigation; tests pass only `navigate`. */
 type InboxNav = Pick<CoachCommunityNav, 'navigate'> & {
@@ -424,7 +424,7 @@ export function inboxRowTime(
     const mm = String(then.getMinutes()).padStart(2, '0');
     return `${h % 12 === 0 ? 12 : h % 12}:${mm} ${h < 12 ? 'am' : 'pm'}`;
   }
-  const days = (now.getTime() - then.getTime()) / 86_400_000;
+  const days = calendarDaysBetween(then, now); // a week ago is this weekday again, so it has its date
   if (days >= 0 && days < 7) return DAYS[then.getDay()].slice(0, spoken ? undefined : 3);
   return dateText(then, spoken ? 'long' : 'short');
 }

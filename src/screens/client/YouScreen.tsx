@@ -107,12 +107,16 @@ export function weekSegments(
 const chargeAt = (p: ClientPlan) => Date.parse((p.state === 'trialing' ? p.trialEndsAt ?? p.nextChargeAt : p.nextChargeAt) ?? '');
 
 /** Your plans' own line for the soonest charge of the renewing plans (active, or a trial that converts),
- * not the newest purchase the server lists first. Only an active plan is tagged Active; none, no line. */
+ * not the newest purchase the server lists first. Only an active plan is tagged Active; none, no line, unless billing
+ * is paused on every plan that goes on (PAUSE-TRUE): then that, with no tag. */
 export function nextCharge(plans: ReadonlyArray<ClientPlan> | undefined): { line: string; tag: string | null } | null {
   const [plan] = (plans ?? [])
     .filter((p) => (p.state === 'active' || p.state === 'trialing') && !p.cancelAtPeriodEnd && !Number.isNaN(chargeAt(p)))
     .sort((a, b) => chargeAt(a) - chargeAt(b));
-  if (!plan) return null;
+  if (!plan) {
+    const goingOn = (plans ?? []).filter((p) => ['active', 'trialing', 'past_due'].includes(p.state) && !p.cancelAtPeriodEnd);
+    return goingOn.length > 0 && goingOn.every((p) => p.billingPaused) ? { line: YOUR_PLANS_COPY.paused, tag: null } : null;
+  }
   return plan.state === 'trialing'
     ? { line: YOUR_PLANS_COPY.trial(planPrice(plan), planDate(plan.trialEndsAt)), tag: null }
     : { line: YOUR_PLANS_COPY.renews(planPrice(plan), planDate(plan.nextChargeAt)), tag: YOU_COPY.active };

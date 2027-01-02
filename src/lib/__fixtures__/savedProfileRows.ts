@@ -38,7 +38,7 @@ export const SIGNED_UP = {
   updated_at: '2026-12-22T09:00:00.000Z',
 };
 
-/** "Anything you can't or won't eat?" answered "Nothing": the server stores an empty list. */
+/** 'Is there any food you avoid?' answered "Nothing": the server stores an empty list. */
 export const EATS_EVERYTHING = { dietary_restrictions: [] as string[] };
 /** "At home, with some equipment", and a pair of dumbbells. */
 export const HOME_SETUP = { has_gym_membership: false, equipment_access: ['home_gym', 'dumbbells'] };

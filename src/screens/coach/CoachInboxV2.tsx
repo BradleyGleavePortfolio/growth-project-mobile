@@ -124,12 +124,11 @@ export default function CoachInboxV2({ onFeatureDisabled, tap }: CoachInboxV2Pro
     void refetch();
   }, [refetch]);
 
-  // The query fetches on mount; later focuses refetch.
-  const focusedOnce = useRef(false);
+  // The query fetches on mount; every focus after that refetches, also the first one of a list that was put under a chat.
+  const mounted = useRef(false);
   useFocusEffect(
     useCallback(() => {
-      if (focusedOnce.current) reload();
-      focusedOnce.current = true;
+      if (mounted.current) reload();
       const unsubscribe = currentUser?.id ? subscribeToMessages(currentUser.id, reload, reload) : () => {};
       const poll = setInterval(reload, FALLBACK_POLL_MS);
       return () => {
@@ -138,6 +137,7 @@ export default function CoachInboxV2({ onFeatureDisabled, tap }: CoachInboxV2Pro
       };
     }, [reload, currentUser?.id]),
   );
+  useEffect(() => { mounted.current = true; }, []); // after the focus effect: a list that opens by itself reads once
 
   const searching = searchQuery.trim().length > 0;
   // LO-952 C2: the card's own count from the two caches only, no read (the card itself reads while focused); DRAFTS-COUNT-M
@@ -256,7 +256,6 @@ export default function CoachInboxV2({ onFeatureDisabled, tap }: CoachInboxV2Pro
         personId={t.client_id}
         name={name}
         preview={inboxPreview(t)}
-        italic={t.last_message?.kind === 'deleted'}
         time={inboxTimeLabel(t.last_activity_at)}
         unread={unread}
         pinned={t.pinned}

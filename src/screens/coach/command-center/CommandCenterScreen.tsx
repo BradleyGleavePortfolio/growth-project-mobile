@@ -36,6 +36,7 @@ import { coachHomeSources } from './coachHomeSources';
 import { isSafetyAlert, type ActionQueueItem } from '../../../services/commandCenterApi';
 import { featureFlags } from '../../../config/featureFlags';
 import CoachHomeV11 from '../home-v11/CoachHomeV11';
+import BriefOpensItself from '../brief/BriefOpensItself';
 import { openClientsList, openInboxChat } from '../../../navigation/coachInbox';
 import { openCommunityAlert } from '../../../navigation/communityAlert';
 import { HapticService } from '../../../ui/haptics/haptics.service';
@@ -89,6 +90,8 @@ export default function CommandCenterScreen({
   // stack (`initial: false` keeps the Clients list under it for Back); a thread
   // opens through openInboxChat (CHATS-MESSAGES).
   const navigation = useNavigation<BottomTabNavigationProp<CoachTabParamList>>();
+  // The views over the Home (Streaks, Inbox, Actions) are no pages of their own: the Home tab on the bar leads back.
+  React.useEffect(() => navigation.addListener?.('tabPress', () => setActiveTab('overview')), [navigation]);
   const { semanticColors: sc } = useTheme();
   const selectClient =
     onSelectClient ??
@@ -200,11 +203,12 @@ export default function CommandCenterScreen({
   };
 
   // Spec #688 6295886580 (Style A): the Home is the whole screen, its deep hero under the status bar and no tab
-  // row; the views it opens (alerts, streaks) keep the row, whose first tab comes back to the Home.
+  // row; the views it opens (alerts, streaks) keep the row, whose first tab comes back to the Home. "At risk" is not in it
+  // (#CABO-E75): Needs you and Reach-outs name these clients, each with the reason.
   if (homeV11 && activeTab === 'overview') {
     return (
       <Screen edges={[]} scroll={false} contentStyle={styles.content} testID="command-center-root">
-        {renderContent()}
+        {featureFlags.coachBrief && featureFlags.coachBriefGate ? <BriefOpensItself>{renderContent()}</BriefOpensItself> : renderContent()}
         {featureFlags.coachAiCredits ? <CreditMomentsHost /> : null}
       </Screen>
     );
@@ -221,7 +225,7 @@ export default function CommandCenterScreen({
           style={settingsGear && styles.tabScroll}
           contentContainerStyle={[styles.tabBar, settingsGear && styles.tabBarBeforeGear]}
         >
-          {TABS.map((t) => {
+          {TABS.filter((t) => !(homeV11 && t.key === 'at-risk')).map((t) => {
             // #161-11: with the new Home the first tab is "Home", as on the bottom bar.
             const tab = homeV11 && t.key === 'overview' ? { ...t, label: 'Home' } : t;
             const isActive = activeTab === tab.key;

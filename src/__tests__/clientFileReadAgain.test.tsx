@@ -52,8 +52,6 @@ jest.mock('../hooks/useMacros', () => ({ useCurrentMacrosForClient: () => ({ dat
 jest.mock('../hooks/useCoachRoleType', () => ({ useCoachTeamStatus: () => ({}) }));
 jest.mock('../lib/money/headCoachRole', () => ({ useHeadCoachHandlesMoney: () => false }));
 jest.mock('../screens/coach/client-detail/WorkoutsTab', () => ({ WorkoutsTab: mockMarker('workouts-body') }));
-jest.mock('../screens/coach/client-detail/FoodLogReviewSection', () => ({ FoodLogReviewSection: ({ onOpenMessages }: { onOpenMessages: () => void }) =>
-  jest.requireActual('react').createElement(jest.requireActual('react-native').Text, { onPress: onOpenMessages }, 'logs-body') }));
 jest.mock('../screens/coach/client-detail/TimelineTab', () => ({ TimelineTab: mockMarker('timeline-body') }));
 const mockProgress: { weightLogs: { date: string; weight: number }[] } = { weightLogs: [] };
 jest.mock('../screens/coach/client-detail/ProgressTab', () => ({ ProgressTab: ({ weightLogs }: typeof mockProgress) => { mockProgress.weightLogs = [...weightLogs]; return null; } }));

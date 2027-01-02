@@ -223,7 +223,7 @@ describe('RespirationCard — soft doctor-referral suffix', () => {
 describe('SleepConsistencyCard — facts without a score', () => {
   it.each([
     { spread: null, nights: 0, expected: 'Sleep times appear once your tracker syncs a night', window: '—' },
-    { spread: 0, nights: 1, expected: 'Bedtimes span 0 min', window: '±0 min' },
+    { spread: 0, nights: 2, expected: 'Bedtimes span 0 min', window: '±0 min' },
     { spread: 30, nights: 7, expected: 'Bedtimes span 30 min', window: '±15 min' },
     { spread: 60, nights: 7, expected: 'Bedtimes span 1h', window: '±30 min' },
     { spread: 150, nights: 7, expected: 'Bedtimes span 2h 30m', window: '±1h 15m' },
@@ -240,5 +240,16 @@ describe('SleepConsistencyCard — facts without a score', () => {
     expect(getByTestId('consistency-bedtime').props.children).toBe(window);
     expect(getByTestId('consistency-wake').props.children).toBe('±10 min');
     expect(queryByText(/Across the last/)?.props.children?.join('') ?? null).toBe(nights ? `Across the last ${nights} night${nights === 1 ? '' : 's'}` : null);
+  });
+
+  it('after one night it says that there is one, and no span', async () => {
+    const { getByTestId, queryByTestId, queryByText, getByText } = await render(
+      <SleepConsistencyCard consistency={{ bedtimeSpreadMin: null, wakeSpreadMin: null, nights: 1 }} colors={testColors} emptyText="No sleep times in the last 7 days" />,
+    );
+    expect(queryByTestId('consistency-copy')).toBeNull();
+    expect(queryByText(/span|No sleep times|appear|0 min/)).toBeNull();
+    expect(getByTestId('consistency-bedtime')).toHaveTextContent('—');
+    expect(getByTestId('consistency-wake')).toHaveTextContent('—');
+    expect(getByText('Across the last 1 night')).toBeTruthy();
   });
 });

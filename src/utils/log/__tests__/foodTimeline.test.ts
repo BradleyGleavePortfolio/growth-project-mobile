@@ -1,7 +1,7 @@
 // FOOD-DAY-STYLEC-M (C2 Style C slice C1): the day as a 24-hour timeline. Order with and without the coach's
 // times (DailyMealPlanSlot.time_of_day, "HH:MM"), the now line's place at a given time, the workout from Train,
 // and the masthead's left / over line. Every number comes from the plan, the day's log and the targets.
-import { buildTimeline, clockOf, dayLeft, minutesOf } from '../foodTimeline';
+import { buildTimeline, clockOf, clockOn, dayLeft, minutesOf } from '../foodTimeline';
 import type { DaySlot, FoodDay } from '../foodDay';
 import type { FoodLog } from '../../../types';
 
@@ -120,6 +120,17 @@ describe('buildTimeline', () => {
     // No pre-workout meal and no time: the workout closes the day, with no time.
     expect(order(buildTimeline({ day: day([slot('b', 'Breakfast')]), nowMin: null, workout: { name: 'Full body A', time: null } }))).toEqual(['b', 'workout']);
   });
+});
+
+/** WALK-MENDS-M: a finished workout stood after dinner, without a time. */
+it('a finished workout stands at the time it was finished, whatever time was planned; finished on another day it has no time', () => {
+  const meals = [slot('b', 'Breakfast', [log('1', 'breakfast', 'Oats', at('07:40'))]), slot('d', 'Dinner', [log('2', 'dinner', 'Salmon', at('19:10'))])];
+  const finished = (completedAt: string, time: string | null = null) =>
+    buildTimeline({ day: day(meals), nowMin: null, workout: { name: 'Full body A', time, done: { min: clockOn(completedAt, '2026-10-13') } } });
+  const noon = finished(at('12:20'), '18:00');
+  expect(order(noon)).toEqual(['b', 'workout', 'd']);
+  expect(noon[1]).toEqual({ kind: 'workout', name: 'Full body A', min: 740, done: true });
+  expect(finished('2026-10-14T00:30:00.000').at(-1)).toEqual({ kind: 'workout', name: 'Full body A', min: null, done: true });
 });
 
 describe('dayLeft', () => {

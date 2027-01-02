@@ -7,7 +7,6 @@ type Leaves<T, P extends string = ''> = {
 type QuantityKey = `progress.${'receipts' | 'native'}.${'zero' | 'one' | 'other'}` | `result.unconfirmed.${'zero' | 'one' | 'other'}`;
 // Variable-bearing P2 copy is accessed through the narrow formatters below.
 export type ImportJourneyCopyKey = Exclude<Leaves<typeof en>, QuantityKey | 'progress.lastUpdate' | 'result.scope'>;
-export type ImportAddressForm = 'neutral' | 'sir';
 type PlainKey = Exclude<ImportJourneyCopyKey, 'handoff.source'>;
 
 // Feature-local English only, matching day-one/i18n; not a new i18n runtime.
@@ -27,13 +26,6 @@ export function importJourneyCopy(
     // Isolate catalog names when the surrounding UI uses RTL layout.
     return `\u2068${vars.sourceName}\u2069`;
   });
-}
-
-export function importOfferQuestion(
-  romanEnabled: boolean,
-  addressForm: ImportAddressForm = 'neutral',
-): string {
-  return importJourneyCopy(romanEnabled && addressForm === 'sir' ? 'offer.questionSir' : 'offer.question');
 }
 
 /** Unknown never becomes zero. This checks display data, not server authority. */

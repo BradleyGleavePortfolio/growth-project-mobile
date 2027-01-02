@@ -112,6 +112,14 @@ describe('Membership status is the real plan (B-3)', () => {
     expect(s.queryByText(/Renews/)).toBeNull();
   });
 
+  it('PAUSE-TRUE: a plan whose billing is paused says so and names no renewal', async () => {
+    mockPlan = plan({ current_period_end: null, billing_paused: true });
+    const s = await renderScreen();
+    expect(s.getByText('Strength')).toBeTruthy();
+    expect(s.getByText('Billing is paused. Nothing is charged.')).toBeTruthy();
+    expect(s.queryByText(/Renews|Access until/)).toBeNull();
+  });
+
   it('a one-time plan says when its access runs out', async () => {
     mockPlan = plan({ current_period_end: null, access_expires_at: '2026-11-15T12:00:00Z' });
     const s = await renderScreen();

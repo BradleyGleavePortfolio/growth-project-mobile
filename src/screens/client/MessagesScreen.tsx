@@ -15,7 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { HomeStackParamList } from '../../navigation/ClientNavigator';
-import api, { messagesApi } from '../../services/api';
+import { messagesApi } from '../../services/api';
 import { useCurrentUser, type CurrentUser } from '../../hooks/useCurrentUser';
 import { usePersonOnPage } from '../../hooks/usePersonOnPage';
 import { useFeatureFlags } from '../../hooks/useFeatureFlags';
@@ -57,17 +57,18 @@ import { useNextWindow } from '../../hooks/useNextWindow';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { usePhotoGone } from '../../components/messaging/ChatPhotos';
 import { ChatPhotoPlus, ChatPhotoTray, useChatPhotoTray } from '../../components/messaging/ChatPhotoAdd';
-import { StyleBBubble, StyleBDayMark, StyleBFirstCard, StyleBHeader, StyleBLoading, StyleBQueued, arrowB, boxB, boxHeightB, boxHintB, dayB } from '../../components/messaging/StyleBThread';
+import { StyleBBubble, StyleBDayMark, StyleBFirstCard, StyleBHeader, StyleBLoading, StyleBQueued, arrowB, awayLine, awaySaid, boxB, boxHeightB, boxHintB, dayB } from '../../components/messaging/StyleBThread';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { useChatFoot } from '../../navigation/chatTabBar';
 import { useNewestInView } from '../../ui/layout/keepInView';
 import { useReadOnScreen } from '../../hooks/useReadOnScreen';
+import { sessionGeneration } from '../../services/sessionFence';
 import { useToday } from '../../hooks/useToday';
 import { THREAD_PAGE, forNextStart, mergeById, newestFrom, olderAfter, withAnswer, withNewestPage } from '../../components/messaging/threadPage';
 import { useMessageOutbox, useOwnPhotos } from '../../hooks/useMessageOutbox';
-import { drainOutbox, isTransient, outboxOn, readOutbox, refusal, removeFromOutbox, sendingKey, sendPhotosViaOutbox, sendViaOutbox, settleOutbox, takeBackRefused, type OutboxEvent } from '../../services/messageOutbox';
+import { coachIs, drainOutbox, isTransient, outboxOn, readMyCoach, readOutbox, refusal, removeFromOutbox, sendingKey, sendPhotosViaOutbox, sendViaOutbox, settleOutbox, takeBackRefused, type OutboxEvent } from '../../services/messageOutbox';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
-import { nameOrNull, YOUR_COACH } from '../../utils/userName';
+import { YOUR_COACH } from '../../utils/userName';
 
 interface Message {
   id: string;
@@ -81,7 +82,9 @@ interface Message {
   /** messaging v2 (flag ON); absent on legacy rows. */
   v2?: ThreadV2Fields;
   /** A row from the outbox (services/messageOutbox: Style B sends, or a SHARE-B card), not on the server yet. */
-  outbox?: 'sending' | 'waiting' | 'failed';
+  outbox?: 'sending' | 'waiting' | 'failed' | 'away';
+  /** Under one that is `away` (UNSENT-STAYS). */
+  away?: string;
 }
 
 const CLIENT_SCOPE: ThreadScope = { role: 'client' };
@@ -96,6 +99,8 @@ export function cacheKeyFor(userId: string): string {
   return `${CACHE_KEY_PREFIX}${userId}`;
 }
 const keepForNextStart = (uid: string, rows: Message[]) => void cacheStorage.set(cacheKeyFor(uid), JSON.stringify(forNextStart(rows)));
+/** Under the band "You are offline": in place of an empty page while the phone has no message to show. */
+const NO_SIGNAL = 'Your messages show when you reconnect.';
 
 /**
  * BACK-TO-ORIGIN-M: every tab can hold this chat, so it can be open more than once. The open ones, the one last on screen
@@ -138,9 +143,7 @@ function useCoachOnPage(noCoach: boolean): [Coach | null, (coach: Coach) => void
     void (async () => {
       let found = NOBODY;
       try {
-        const { id, name } = (await api.get<{ id: string; name: string }>('/v1/clients/me/coach')).data;
-        const real = nameOrNull(name);
-        if (id) found = { id, name: real && real.toLowerCase() !== YOUR_COACH ? real : '' }; // the server's own words for no name
+        found = { name: '', ...(await readMyCoach()) };
       } catch {
         /* the header stays off */
       }
@@ -209,6 +212,11 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   }, [route.params, navigation]); // the params, not the word in them: each "Join a coach" brings new ones
   const [coach, setCoach] = useCoachOnPage(noCoach);
   const { id: coachId, name: coachName } = coach ?? NOBODY;
+  // UNSENT-STAYS: what waits for an earlier coach is marked as soon as the chat knows the new one, not only at the next send.
+  const uidOnPage = currentUser?.id;
+  useEffect(() => {
+    if (outboxOn() && uidOnPage && coachId) void coachIs(uidOnPage, { id: coachId, ...(coachName ? { name: coachName } : {}) });
+  }, [uidOnPage, coachId, coachName]);
   // BLOCK-ALL-M: a block either way closes the chat; a refused send keeps its text in the draft (or the outbox).
   // FX-872: nothing to type until the server answered: the inbox row (v2, it carries `closed`) and the first read.
   // BLOCK-MY-COACH-M-2: `said` is what the newest read of the chat answered: closed (x-conversation-closed) and by whom
@@ -262,22 +270,29 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   // otherwise flash through. Fails open on API failure.
   const { serverHydrationComplete } = useBlockedUsersHydration(currentUser?.id);
 
+  // WALK-MENDS-M: the phone's store answers later, never at once (storage/mmkv: getString has no answer in any build), so the
+  // read of the chat waits for it. Only an open chat is kept: one that is closed or has no coach leaves nothing.
+  const kept = useRef<Promise<void>>(Promise.resolve());
+  const [keptOpen, setKeptOpen] = useState(false);
   useEffect(() => {
-    if (!currentUser?.id) return;
-    const cached = cacheStorage.getString(cacheKeyFor(currentUser.id));
-    if (cached) {
-      try {
-        const parsed = JSON.parse(cached) as Message[];
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          onPage.current = parsed; // on the page before the next read asks: a row the server no longer has goes
-          setMessages(parsed);
-          setLoading(false);
-        }
-      } catch {
-        // Corrupt cache — ignore.
-      }
-    }
+    const uid = currentUser?.id;
+    if (!uid) return undefined;
+    let here = true;
+    kept.current = Promise.resolve().then(() => cacheStorage.getStringAsync(cacheKeyFor(uid))).then((cached) => {
+      const rows = cached ? (JSON.parse(cached) as Message[]) : [];
+      if (!here || !Array.isArray(rows) || rows.length === 0 || onPage.current.length > 0) return;
+      onPage.current = rows; // on the page before the next read asks: a row the server no longer has goes
+      setMessages(rows);
+      setHasMoreOlder(rows.length >= THREAD_PAGE); // a short chat is all of it: no Load older that goes when the server answers
+      setKeptOpen(true);
+    }).catch(() => undefined); // nothing that can be read: the server brings the chat
+    return () => { here = false; };
   }, [currentUser?.id]);
+  // With no signal nobody can be asked: a chat that was open when it was last read stays open, and what is written waits in the
+  // outbox. With one the server answers first, as ever (FX-872).
+  useEffect(() => {
+    if (keptOpen && !online) setSaid((was) => was ?? { at: 0, closed: false, side: null });
+  }, [keptOpen, online]);
 
   // A block made or lifted on another phone: the read of the chat says so and this phone's own list does not yet, so the
   // page behind the name would offer the wrong one of Block and Unblock, and a lifted block would go on closing the chat.
@@ -308,6 +323,8 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   });
   /** Reads the newest page. The one way in for every read of it, so what it brings is marked by the one rule. */
   const load = useCallback(async (): Promise<void> => {
+    await kept.current;
+    const session = sessionGeneration();
     const asked = onPage.current;
     const at = closedRefusals.next();
     try {
@@ -324,7 +341,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
       setNoCoach(false);
       void loadCoachReview();
       const uid = currentUser?.id;
-      if (uid) {
+      if (uid && session === sessionGeneration()) { // the sign-out has wiped the phone and this page is still there: nothing is kept again
         setMessages((current) => {
           keepForNextStart(uid, current);
           return current;
@@ -336,6 +353,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
       if (errorStatus(err) === 409 || code === 'NO_COACH_ASSIGNED') {
         setNoCoach(true);
         setMessages([]);
+        if (currentUser?.id) keepForNextStart(currentUser.id, []);
       } else {
         console.error('client MessagesScreen: load failed', err);
         setError('Messages could not be loaded. Tap to try again.');
@@ -469,8 +487,9 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
       setReplyTarget(null);
       setSending(false);
       toNewest();
-      if (photos.length) void sendPhotosViaOutbox(currentUser.id, { body: text, photos, replyToId: reply?.id ?? null });
-      else void sendViaOutbox(currentUser.id, text, reply?.id ?? null);
+      const to = coachId ? { id: coachId, ...(coachName ? { name: coachName } : {}) } : undefined; // the coach this page names
+      if (photos.length) void sendPhotosViaOutbox(currentUser.id, { body: text, photos, replyToId: reply?.id ?? null, to });
+      else void sendViaOutbox(currentUser.id, text, reply?.id ?? null, to);
       return;
     }
     if (thread.enabled) {
@@ -632,15 +651,18 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
     const rows = outboxItems.map((i): Message => {
       const n = i.photos?.length ?? 0;
       const goes = n > 0 && sendingKey(currentUser?.id ?? '') === i.key; // also one that failed and goes again
-      const state = goes ? 'sending' : i.failed ? 'failed' : online && !held ? 'sending' : 'waiting';
+      const state = i.away ? 'away' : goes ? 'sending' : i.failed ? 'failed' : online && !held ? 'sending' : 'waiting';
       held ||= !!i.failed && !i.refused;
       const card = i.photos ? { card_type: 'photo', snapshot: { photos: i.photos.map(({ width, height }) => ({ url: null, width, height })), words: !!i.body } }
         : i.card && { card_type: 'share', snapshot: i.card }; // SHARE-B: a waiting Send to {coach}
       const body = i.body || (n > 1 ? `${n} photos` : n ? 'Photo' : ''); // as the server names photos without words
       const row = normalizeMessage({ id: `pending_${i.key}`, sender_id: currentUser?.id, body, client_message_id: i.key, created_at: i.createdAt, card }, currentUser?.id);
-      return { ...row, pending: true, parent_message_id: i.replyToId, outbox: state };
+      return { ...row, pending: true, parent_message_id: i.replyToId, outbox: state, away: i.away ? awayLine(i.to?.name, !!i.body) : undefined };
     });
-    return (rows.length ? [...messages, ...rows] : messages).map(withOwn);
+    // One for an earlier coach stands at its time; what still goes stands under all of them.
+    const apart = rows.filter((m) => m.outbox === 'away');
+    const there = apart.length ? mergeById(messages, apart) : messages;
+    return (rows.length ? [...there, ...rows.filter((m) => m.outbox !== 'away')] : messages).map(withOwn);
   }, [messages, outboxItems, online, withOwn, currentUser?.id]);
 
   // Offline is the calm state the mockup draws: no load error while offline, and one reload when the signal returns.
@@ -655,7 +677,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   const handleLongPress = useCallback((m: BubbleMessage) => {
     const found = shown.find((x) => x.id === m.id);
     // An own photo without words has nothing to copy or report: no empty menu.
-    const nothing = shortMenu && found?.sender_role === 'client' && found.v2?.photos?.words === false;
+    const nothing = shortMenu && found?.outbox !== 'away' && found?.sender_role === 'client' && found.v2?.photos?.words === false;
     setActionTarget(nothing ? null : found ?? null);
   }, [shown, shortMenu]);
 
@@ -845,9 +867,10 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
     );
   }
 
+  const apart = actionTarget?.outbox === 'away'; // its menu is Copy and Delete, whatever the chat allows
   const lastClientMsgIdx = (() => {
     for (let i = visibleMessages.length - 1; i >= 0; i--) {
-      if (visibleMessages[i].sender_role === 'client') return i;
+      if (visibleMessages[i].sender_role === 'client' && visibleMessages[i].outbox !== 'away') return i;
     }
     return -1;
   })();
@@ -898,6 +921,8 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
         <TouchableOpacity style={styles.errorBanner} onPress={load} accessibilityRole="button" accessibilityLabel="Retry loading messages">
           <Text style={styles.errorBannerText}>{error}</Text>
         </TouchableOpacity>
+      ) : error && !closed && visibleMessages.length === 0 ? (
+        <View style={styles.errorBanner}><Text style={styles.errorBannerText}>{NO_SIGNAL}</Text></View>
       ) : null}
 
       {/* ED.6 — coach-is-watching micro-signal at the top of the thread. Gated
@@ -926,7 +951,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
         }
         ListFooterComponent={styleB && !online ? <StyleBQueued count={visibleMessages.filter((m) => m.outbox === 'waiting').length} /> : undefined}
         ListHeaderComponent={
-          hasMoreOlder && visibleMessages.length > 0 ? (
+          hasMoreOlder && visibleMessages.length > 0 && (online || !styleB) ? (
             <TouchableOpacity
               onPress={loadOlder}
               disabled={loadingOlder}
@@ -970,6 +995,13 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
                   <Ionicons name="time-outline" size={10} color={textOnPrimaryFaint} />
                   <Text style={styles.receiptTextPending}>Waiting to send</Text>
                 </View>
+              );
+            } else if (item.outbox === 'away') {
+              receiptNode = (
+                <TouchableOpacity onPress={() => setActionTarget(item)} accessibilityRole="button" accessibilityLabel={awaySaid(item.away)} style={[styles.receiptRow, styles.receiptRetry]}>
+                  <Ionicons name="alert-circle-outline" size={11} color={textOnPrimaryDim} />
+                  <Text style={styles.receiptText}>{item.away}</Text>
+                </TouchableOpacity>
               );
             } else if (item.outbox === 'failed') {
               // SHARE-B, Style B off: a card that failed online. The tap replays its key through the outbox, with or
@@ -1050,6 +1082,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
                   reduceMotion={reduceMotion}
                   onLongPress={handleLongPress}
                   onRetry={() => retryOutbox(item.v2?.client_message_id)}
+                  away={item.away}
                   draftContext={draftContext}
                   onPhotoGone={photoGone}
                   onCheckIn={openCheckIn}
@@ -1118,10 +1151,10 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
       </View>
       </>}
 
-      {thread.enabled ? (
+      {thread.enabled || apart ? (
         <ThreadV2Menus
           thread={open ? thread : { ...thread, editing: null } /* FR-872 (Sol B5): no edit sheet once closed */}
-          target={open ? actionTarget : null}
+          target={open || apart ? actionTarget : null}
           isMine={actionTarget?.sender_role === 'client'}
           onClose={() => setActionTarget(null)}
           onReply={handleReply}
@@ -1132,7 +1165,8 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
             if (styleB || actionTarget?.outbox) retryOutbox(key); // SHARE-B: an outbox card replays through the outbox
             else if (key) void sendV2(m.body, key, actionTarget?.parent_message_id ?? null, m.id);
           }}
-          onRemove={actionTarget?.v2?.photos && (actionTarget.outbox === 'failed' || actionTarget.outbox === 'waiting') ? (m) => {
+          stays={apart}
+          onRemove={apart || (actionTarget?.v2?.photos && (actionTarget.outbox === 'failed' || actionTarget.outbox === 'waiting')) ? (m) => {
             const [uid, key] = [currentUser?.id, m.v2?.client_message_id];
             if (uid && key) removeFromOutbox(uid, key);
           } : undefined}
@@ -1140,7 +1174,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
           onMuteClose={() => setMuteMenu(false)}
         />
       ) : null}
-      {shortMenu ? (
+      {shortMenu && !apart ? (
         <MessageActionSheet
           visible={!!actionTarget}
           messagePreview={actionTarget?.body}

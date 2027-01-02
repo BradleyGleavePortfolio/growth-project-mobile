@@ -65,11 +65,21 @@ export function densityGramsFor(
   return null;
 }
 
+/**
+ * "4 oz (113g)": an ounce of this food is a fourth of its own 113 g, so a serving of it is 4 oz, not 3.99, with the same
+ * calories. Only where the label rounds 28 to 28.35 g an ounce to whole grams; any other food is weighed by the plain ounce.
+ */
+function ounceGrams(food: Weighed | null | undefined): number {
+  const ounces = Number(/(\d+(?:\.\d+)?)\s*(?:oz|ounces?)\b/i.exec(food?.serving_size ?? '')?.[1]);
+  const grams = servingGrams(food);
+  return ounces > 0 && grams != null && grams >= ounces * 28 - 0.5 && grams <= ounces * OZ_TO_GRAMS + 0.5 ? grams / ounces : OZ_TO_GRAMS;
+}
+
 // Returns the scalar to multiply the food's per-100g macros by. Falls back to
 // qty (legacy behaviour) for unrecognised units rather than throwing, so the
 // UI never wedges on a malformed input.
 export function quantityMultiplier(
-  food: Pick<SearchResult, 'serving_size_grams' | 'cup_grams' | 'tbsp_grams' | 'tsp_grams' | 'food_category' | 'nutrient_basis'> | null | undefined,
+  food: (Weighed & Pick<SearchResult, 'cup_grams' | 'tbsp_grams' | 'tsp_grams' | 'food_category'>) | null | undefined,
   qty: number,
   unit: string,
 ): number {
@@ -79,7 +89,7 @@ export function quantityMultiplier(
   // A per-serving food can be weighed only when the serving's weight is known.
   // The picker hides weight units otherwise.
   if (u === 'g') return basisGrams ? qty / basisGrams : qty;
-  if (u === 'oz') return basisGrams ? (qty * OZ_TO_GRAMS) / basisGrams : qty;
+  if (u === 'oz') return basisGrams ? (qty * ounceGrams(food)) / basisGrams : qty;
   if (u === 'serving') {
     if (perServing) return qty;
     const grams = food?.serving_size_grams ?? 100;

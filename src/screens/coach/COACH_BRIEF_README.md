@@ -7,6 +7,7 @@ The Coach Brief is the coach's once-a-day read: Roman turns the day's scattered 
 ## Entry points
 
 - Coach Home (Command Center Overview): `BriefHomeCard` in `CoachHomeCards`, behind `featureFlags.coachBrief`.
+- By itself, once a day (`brief/BriefOpensItself.tsx`, around coach Home; only with Concept A on): see below.
 - Daily push (backend `coach-brief.scheduler`, `actionScreen: 'CoachBrief'`) via `pushTapRouter` `CoachBrief`.
 - Route: `SettingsStack > CoachBrief`, always opened with `initial: false` so the Settings root stays underneath.
 
@@ -27,9 +28,20 @@ Action rows: unread message opens the client thread; a weight change opens Clien
 backend no longer sends one) opens Client Detail on Workouts and reads "Completed a workout", never an approval; dunning and revenue
 open Money; team items open Team.
 
+## It opens by itself (`brief/BriefOpensItself.tsx`, `brief/briefOpened.ts`)
+
+- When: the first time each day that Home is in front with the app open, from 4 am to noon on the phone's clock (it says
+  "Good morning" and counts from then; later it waits on its card). One mark for each
+  account on the phone (`tgp.coachBrief.opened.v1:{coachId}`); it stays at a sign-out and goes with a deleted account.
+- The mark is also set when the card or the push opened the brief, so the same day never shows it by itself after that.
+- Home stays, and nothing is said, when: the brief is not there within 2 s, fails to load or is still being prepared (asked
+  again at the next return to Home); the coach touched Home or left it meanwhile; there are no clients, or the brief could
+  not be prepared (not asked again that day).
+- Ways out: "Thank you, Roman", a suggested action, the phone's own Back. All but the action lead to Home; iOS has no swipe here.
+
 ## Action rows (Concept A, `coachBriefGate`)
 
-Behind `EXPO_PUBLIC_FF_COACH_BRIEF_GATE` (off in every profile; needs `coachBrief` too). Off: everything above is unchanged.
+Behind `EXPO_PUBLIC_FF_COACH_BRIEF_GATE` (on in every store profile; needs `coachBrief` too). Off: everything above is unchanged.
 
 `selectBriefActions` (`brief/briefActions.ts`) is the only source of the brief's action rows; `actionTarget` (where each item
 opens) lives in the same file and `CoachBriefScreen` re-exports it, so nothing under `brief/` imports a screen.
@@ -50,10 +62,10 @@ and sorts every list A to Z, so the same items in any order give exactly the sam
 (`selectBriefActions(items, { teamMode })`, default `featureFlags.teamMode`).
 
 Screen (`brief/CoachBriefLightScreen.tsx`, `BriefField.tsx`): with the gate on, `CoachBrief` shows Concept A, "Roman in the
-light": Roman's face and the date, the greeting, his words, up to two rows, then "Thank you, Roman" (closes onto the coach's
+light": Roman's face, the day and hour the brief was written (`generated_at`), the greeting, his words, up to two rows, then "Thank you, Roman" (closes onto the coach's
 landing tab, `coachLandingTab`). The tab bar steps aside while it is open (`EntryTabBar` passes the open route's `tabBarStyle`).
 States: preparing (checks every 5 s for 60 s), could not load, could not be prepared, prepared too often; each has "Continue".
-Marked read once. Motion: 1.3 s reveal (a tap completes it), 6 s glow; Reduce Motion and screen readers get everything at once.
+Marked read once. The greeting goes by the hour on the phone (`getGreeting`). Motion: 1.3 s reveal (a tap completes it), 6 s glow; Reduce Motion and screen readers get everything at once.
 Haptics: `softImpact` on every row; one `error` when a retry fails again. A "See ..." list row keeps the brief; other rows close it.
 
 `CoachBriefList` (`brief/CoachBriefListScreen.tsx`) lists exactly the items the row counted (passed as route params, never
@@ -74,7 +86,7 @@ without `brief_context` (an older server) keeps the rows above unchanged: two ki
 
 | Endpoint | Notes |
 |---|---|
-| `GET /coach/brief/today` | First call of the day prepares the brief (up to ~30 s); 40 s client timeout. Zod-validated. |
+| `GET /coach/brief/today` | Answers at once: while the day's words are being written it has the live counts in plain words, and the written ones at the next read. An older server prepares the brief inside the first call (up to ~30 s); 40 s client timeout. Zod-validated. |
 | `POST /coach/brief/regenerate` | Only offered when today's brief failed. 429 shows the throttled card. |
 | `POST /coach/brief/:id/read` | Fire-and-forget; feeds the dormancy guard. |
 
@@ -88,5 +100,6 @@ without `brief_context` (an older server) keeps the rows above unchanged: two ki
 | `src/services/__tests__/pushTapRouter.test.ts` | `CoachBrief` push tap opens the brief with Settings underneath. |
 | `src/screens/coach/brief/__tests__/briefActions.test.ts` | Action rows: messages {0,1,2,6} x weight {0,1,2,6} x check-ins {0,1,5}, whole result equal when reversed and shuffled; every order of tricky sets; repeats, names, ids, unknown kinds; head coach rows with Team Mode off and on. |
 | `src/screens/coach/brief/__tests__/CoachBriefListScreen.test.tsx` | Every counted client listed and opened; no "Client"; Back; empty list. |
-| `src/screens/coach/brief/__tests__/CoachBriefLightScreen.test.tsx` | Every state, every row's destination, haptics, mark read once, announce once, reveal never takes a hidden tap. |
-| `src/navigation/__tests__/coachBriefGateFlagOff.test.ts` | Gate defaults off, no profile sets it; gate off keeps `CoachBriefScreen`, the tab bar and no list route. |
+| `src/screens/coach/brief/__tests__/CoachBriefLightScreen.test.tsx` | Every state, every row's destination, haptics, mark read once, announce once, reveal never takes a hidden tap; opens when a phone clears a size event before the page is drawn (also an ESLint rule, `.eslintrc.js`). |
+| `src/screens/coach/brief/__tests__/BriefOpensItself.test.tsx` | Once a day and account, 4 am to noon, 2 s, another page in front, a touch on Home, no clients. |
+| `src/navigation/__tests__/coachBriefGateFlagOff.test.ts` | Gate defaults off, only store profiles set it; gate off keeps `CoachBriefScreen`, the tab bar and no list route. |

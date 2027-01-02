@@ -29,11 +29,12 @@ import { useReduceMotion } from './components/useReduceMotion';
 import WearableCard from './components/WearableCard';
 import { metricMeta, toneTokens } from './wearablesTheme';
 import { relativeTime } from './relativeTime';
+import { localDayTotals } from './seriesSummary';
 import { STARTER_GOALS } from './starterGoals';
 import HeartCard from './cards/HeartCard';
 import WorkoutsCard from './cards/WorkoutsCard';
 import BodyCard from './cards/BodyCard';
-import WeekStepBars, { type StepDay } from './cards/WeekStepBars';
+import WeekStepBars from './cards/WeekStepBars';
 import HealthFitnessEmptyState from './empty/HealthFitnessEmptyState';
 import { firstNameOrNull } from '../../../utils/userName';
 import { featureFlags } from '../../../config/featureFlags';
@@ -47,21 +48,6 @@ const TODAY = [
   { metric: 'ACTIVE_ENERGY_KCAL', label: 'Active energy', unit: 'kcal' },
   { metric: 'WORKOUT_DURATION_MIN', label: 'Exercise minutes', unit: 'min' },
 ] as const;
-const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-
-/** A series summed per local day for the `n` days ending today, oldest first; null = no sample that day. */
-export function localDayTotals(series: SampleSeries | undefined, now: Date, n: number): StepDay[] {
-  const sums = new Map<string, number>();
-  for (const s of series?.samples ?? []) {
-    const at = new Date(s.start_at);
-    if (!Number.isNaN(at.getTime())) sums.set(dayKey(at), (sums.get(dayKey(at)) ?? 0) + s.value);
-  }
-  return Array.from({ length: n }, (_, i) => {
-    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (n - 1 - i));
-    return { date, total: sums.get(dayKey(date)) ?? null };
-  });
-}
-
 /** When the shown data was read: "9:32 am" today, else "October 16". */
 export function savedAt(ms: number, now: Date = new Date()): string {
   const d = new Date(ms);

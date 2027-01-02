@@ -333,8 +333,8 @@ npm dependency is required.
 
 `community/CommunityTermsGate.tsx` wraps the client Community stack (`CommunityNavigator`), the coach Community stack
 (`CoachCommunityNavigator`) and More > Community (`withCommunityTerms(CommunityScreen)` in `ClientNavigator`). Before first
-use it shows `COMMUNITY_GUIDELINES`, the zero-tolerance sentence, "Agree and continue" (stored per user in `prefsStorage`
-under `community_terms_agreed:v1:<userId>`) and "Read the Terms of Service" (`TERMS_URL`). Legal links open through
+use it shows `COMMUNITY_GUIDELINES`, the zero-tolerance sentence, "Agree and continue" (stored per user under
+`community_terms_agreed:v1:<userId>`, kept through sign-out by `community/communityTerms.ts`) and "Read the Terms of Service" (`TERMS_URL`). Legal links open through
 `src/lib/legalLinks.ts`, which names the page and gives its web address when the phone cannot open it. The Create account
 screen states the Terms of Service and Privacy Policy agreement with both links. Tests:
 `community/__tests__/CommunityTermsGate.test.tsx`, `screens/auth/__tests__/CreateAccountScreen.test.tsx`.

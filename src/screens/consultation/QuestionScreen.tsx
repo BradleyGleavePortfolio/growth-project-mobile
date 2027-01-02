@@ -706,10 +706,10 @@ function MeasureBody(props: BodyProps) {
 
 export function goalWeightNote(goalLbs: number, currentLbs: number, goal: unknown): string {
   if (goal !== 'muscle_gain' && goal !== 'performance' && goalLbs > currentLbs) {
-    return "That's above your current weight. Is that right?";
+    return "That is above today's weight. Is that right?";
   }
   if (currentLbs > 0 && Math.abs(goalLbs - currentLbs) / currentLbs > 0.3) {
-    return "That's a long road. {Coach} will set milestones with you.";
+    return 'A long road, then. {Coach} will set milestones with you.';
   }
   return '';
 }

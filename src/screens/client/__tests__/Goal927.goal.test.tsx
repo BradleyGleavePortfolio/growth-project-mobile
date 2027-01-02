@@ -53,7 +53,7 @@ jest.mock('../../../components/mealplan/LogPlannedMealButton', () => {
 });
 let mockFlag = true;
 jest.mock('../../../config/featureFlags', () => ({ featureFlags: { get foodPlanChecklist() { return mockFlag; } } }));
-jest.mock('@tanstack/react-query', () => ({ useQuery: () => ({ data: { id: 'c1', name: 'Sam Lee' } }) }));
+jest.mock('@tanstack/react-query', () => ({ ...jest.requireActual('@tanstack/react-query'), useQuery: () => ({ data: { id: 'c1', name: 'Sam Lee' } }) }));
 let mockLog: { data?: unknown; isError: boolean; isLoading: boolean } = { data: undefined, isError: false, isLoading: false };
 const mockLogDates: string[] = [];
 jest.mock('../../../hooks/useApi', () => ({
@@ -66,6 +66,7 @@ jest.mock('../../../hooks/useMacros', () => ({
 jest.mock('../../../macros/macroDisplayStore', () => ({ reportMacroDisplay: jest.fn(), useMacroDisplayMode: () => 'full' }));
 const mockUser = { id: 'u1' };
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
+jest.mock('../../../hooks/usePhysicianOk', () => ({ usePhysicianOk: () => ({ known: true, waits: false, haveIt: jest.fn(), ask: jest.fn(async () => undefined) }) }));
 jest.mock('../../../services/api', () => ({
   __esModule: true,
   default: { get: jest.fn() },

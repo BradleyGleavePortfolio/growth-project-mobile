@@ -4,6 +4,7 @@
  * delivered program's later weeks never push this one out. Food and check-ins count from the same days.
  */
 import type { DayState, SegmentState } from '../../../ui/charts/StyleCMarks';
+import { finishedMean } from '../../../utils/log/finishedDays';
 
 export const TIMELINE_PAGE = 100;
 export const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -69,8 +70,7 @@ export function foodWeek(meals: ReadonlyArray<MealRow>, today: string): { logged
     if (!days.has(d)) continue;
     kcal.set(d, (kcal.get(d) ?? 0) + (m.food_item?.calories || 0) * (m.quantity_multiplier || 1));
   }
-  const full = [...kcal].filter(([d]) => d !== today).map(([, k]) => k);
-  return { logged: kcal.size, average: full.length > 0 ? Math.round(full.reduce((a, b) => a + b, 0) / full.length) : null };
+  return { logged: kcal.size, average: finishedMean([...kcal], today, (k) => k) };
 }
 
 /** `count`: this week's. `toReview`: every one that was read and waits, so Monday does not hide Sunday's (the read holds 8 days). */

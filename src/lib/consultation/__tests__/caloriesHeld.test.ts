@@ -39,5 +39,5 @@ it.each(GOALS)('%s: the sentence of a held client speaks of no loss and no gain,
   expect(macroRomanLine(goal, 'Maya', false, true)).toBe(
     'Here are your daily targets, Maya. This is set to hold your weight steady. Aim for close, not perfect.');
   expect(macroRomanLine(goal, null, true, true)).toBe(
-    "Here are your daily targets. This is set to hold your weight steady. I've kept this at a steady minimum so you have enough energy to train. Aim for close, not perfect.");
+    "Here are your daily targets. This is set to hold your weight steady. I have kept it at a steady minimum so you have energy to train. Aim for close, not perfect.");
 });

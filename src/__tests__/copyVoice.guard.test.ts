@@ -27,12 +27,59 @@ const EXCLAMATION = /[A-Za-z0-9)’'"]!+(?=$|[\s"'’”)\]*_.,:;])/;
 /** The retired retention period (OR-110-1: kept until the person deletes them or the account). */
 const RETIRED_PERIOD = /\b180[\s-]+days?\b|\b180-day\b/i;
 
-type Rule = 'first_person' | 'exclamation' | 'retired_period';
+/** I'm / you'll / can't / that's (straight or curly apostrophe); "{name}'s" and "the day's" are not one. */
+const CONTRACTION =
+  /\b[A-Za-z]+(?:n['’]t|['’](?:re|ve|ll|d|m))\b|\b(?:that|it|there|here|what|who|where|how|let|he|she)['’]s\b/i;
+/** A form of address. "Miss" only before a name, so "if you miss a day" stays free. */
+const ADDRESS = /\b(?:[Ss]ir|SIR|[Mm]adam|[Mm]a['’]am)\b|\bMiss (?=[A-Z{])/;
+/** The manner is British, the spelling is American. */
+const BRITISH_SPELLING =
+  /\b(?:(?:personal|recogn|organ|custom|apolog|real|optim|summar|final|priorit|minim|maxim)is(?:e[ds]?|ing|ation|ations)|analys(?:e[ds]?|ing)|cancell(?:ed|ing)|travell(?:ed|ing)|(?:col|fav|behavi|hon|lab|neighb)our\w*|programmes?|centres?|met(?:re|res)|litres?|grey|judgement|whilst|learnt)\b/i;
+
+type Rule = 'first_person' | 'exclamation' | 'retired_period' | 'contraction' | 'address' | 'british_spelling';
 
 const RULES: ReadonlyArray<[Rule, RegExp]> = [
   ['first_person', FIRST_PERSON],
   ['exclamation', EXCLAMATION],
   ['retired_period', RETIRED_PERIOD],
+];
+
+/** Roman's own manner (the rule stands at the top of lib/roman/copy.ts); "!" is already ruled out everywhere. */
+const ROMAN_RULES: ReadonlyArray<[Rule, RegExp]> = [
+  ['contraction', CONTRACTION],
+  ['address', ADDRESS],
+  ['british_spelling', BRITISH_SPELLING],
+];
+
+/** Every file, or folder, that holds sentences Roman says. A new one is added here. */
+const ROMAN_PLACES: readonly string[] = [
+  'components/StartupErrorScreen.tsx',
+  'components/coach/ai-builder',
+  'components/coach/ai-entry',
+  'components/coach/credits',
+  'components/coach/importVerdictContent.ts',
+  'components/coach/ImportRunStatusJourney.tsx',
+  'components/coachless',
+  'components/community/coach/coachVoice.ts',
+  'components/community/romanVoice.ts',
+  'components/home/FullMacrosIntroCard.tsx',
+  'components/roman',
+  'components/tutorial',
+  'lib/coachConsultation',
+  'lib/consultation/copy.ts',
+  'lib/consultation/definitions.ts',
+  'lib/roman',
+  'screens/client/copilot',
+  'screens/coach/brief',
+  'screens/coach/consultation',
+  'screens/coach/featured',
+  'screens/coach/home-v11',
+  'screens/coach/import-journey',
+  'screens/consultation/QuestionScreen.tsx',
+  'screens/consultation/RevealScreens.tsx',
+  'screens/settings/romanChatsCopy.ts',
+  'tour',
+  'tutorial',
 ];
 
 /**
@@ -78,6 +125,46 @@ const ALLOWED: ReadonlyArray<{ file: string; includes: string; rule: Rule; why: 
   },
 ];
 
+/** The same, for Roman's own manner: quips, words that are not Roman's, and sentences that may not change here. */
+const QUIP = 'A dry line (policy: one in eight, contractions allowed there and nowhere else).';
+const OWN_WORDS = "What the person answers or taps, in the person's own words, not Roman's.";
+const PLAIN = "A plain line of the page, without Roman's face or name.";
+const ROMAN_ALLOWED: typeof ALLOWED = [
+  { file: 'components/community/romanVoice.ts', includes: "It's quiet today, {firstName}", rule: 'contraction', why: QUIP },
+  { file: 'components/community/romanVoice.ts', includes: "This cohort hasn't said a word yet", rule: 'contraction', why: QUIP },
+  { file: 'lib/coachConsultation/flow.ts', includes: "I'd like help building them", rule: 'contraction', why: OWN_WORDS },
+  { file: 'lib/consultation/definitions.ts', includes: "I haven't followed a program", rule: 'contraction', why: OWN_WORDS },
+  { file: 'lib/consultation/definitions.ts', includes: "I've trained on and off", rule: 'contraction', why: OWN_WORDS },
+  { file: 'lib/consultation/copy.ts', includes: "Prepare when I'm back online", rule: 'contraction', why: OWN_WORDS },
+  { file: 'components/coachless/CoachCodeSheet.tsx', includes: "You're working with", rule: 'contraction', why: PLAIN },
+  { file: 'screens/coach/home-v11/DraftSheets.tsx', includes: 'You’re offline.', rule: 'contraction', why: PLAIN },
+  { file: 'screens/consultation/RevealScreens.tsx', includes: "If you're hungry, add vegetables", rule: 'contraction', why: PLAIN },
+  {
+    file: 'lib/consultation/copy.ts',
+    includes: "Here's what happens next",
+    rule: 'contraction',
+    why: 'The safety page (P8): its words are approved as they stand and manner never touches them.',
+  },
+  {
+    file: 'screens/consultation/RevealScreens.tsx',
+    includes: "I'll need the first box",
+    rule: 'contraction',
+    why: 'Names what the consent box covers; consent sentences are not restyled.',
+  },
+  ...(['contraction', 'address'] as const).map((rule) => ({
+    file: 'screens/coach/featured/featuredCoachCopy.ts',
+    includes: "Sir/Ma'am, just so you're aware",
+    rule,
+    why: "The owner's own pitch, word for word (10-01), which a coach may edit; asked with this change.",
+  })),
+  {
+    file: 'screens/coach/import-journey/ImportResultView.tsx',
+    includes: 'result.cancelled.',
+    rule: 'british_spelling',
+    why: 'Name of an entry in en.json, never shown; the words there are American.',
+  },
+];
+
 /** Call targets whose string arguments never reach a person. */
 const NON_UI_CALLEES = /^(console\.\w+|logger\.\w+|log\.\w+|Sentry\.\w+|captureError|captureErrorWithoutPii|addBreadcrumb|require|jest\.\w+|import)$/;
 
@@ -94,6 +181,12 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
     }
   }
   return out;
+}
+
+/** As sourceFiles, and the word lists kept as JSON. */
+function romanFiles(dir: string): string[] {
+  const json = fs.readdirSync(dir, { recursive: true }).map(String).filter((f) => f.endsWith('.json') && !f.includes('__'));
+  return [...sourceFiles(dir), ...json.map((f) => path.join(dir, f))];
 }
 
 function skippedByPosition(node: ts.Node): boolean {
@@ -117,7 +210,7 @@ function skippedByPosition(node: ts.Node): boolean {
 }
 
 /** Every flagged user-facing string in one source text (also driven by the self-test below). */
-function scanSource(file: string, text: string): VoiceHit[] {
+function scanSource(file: string, text: string, ruleset = RULES): VoiceHit[] {
   const kind = file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
   const hits: VoiceHit[] = [];
@@ -135,7 +228,7 @@ function scanSource(file: string, text: string): VoiceHit[] {
     }
     if (value !== null && /[A-Za-z]/.test(value) && !skippedByPosition(node)) {
       const words = value.replace(/\s+/g, ' ').trim();
-      for (const [rule, re] of RULES) {
+      for (const [rule, re] of ruleset) {
         if (re.test(words)) {
           hits.push({ file, line: sf.getLineAndCharacterOfPosition(node.getStart()).line + 1, rule, text: words });
         }
@@ -147,8 +240,8 @@ function scanSource(file: string, text: string): VoiceHit[] {
   return hits;
 }
 
-function isAllowed(hit: VoiceHit): number {
-  return ALLOWED.findIndex((a) => a.file === hit.file && a.rule === hit.rule && hit.text.includes(a.includes));
+function isAllowed(hit: VoiceHit, list = ALLOWED): number {
+  return list.findIndex((a) => a.file === hit.file && a.rule === hit.rule && hit.text.includes(a.includes));
 }
 
 describe('repo-wide voice guard (OR-115-4)', () => {
@@ -168,9 +261,38 @@ describe('repo-wide voice guard (OR-115-4)', () => {
   });
 
   it('every allowed exception still matches a string (the list only shrinks)', () => {
-    const used = new Set(all.map(isAllowed).filter((i) => i >= 0));
+    const used = new Set(all.map((h) => isAllowed(h)));
     const stale = ALLOWED.filter((_, i) => !used.has(i)).map((a) => `${a.file}: ${a.includes}`);
     expect(stale).toEqual([]);
+  });
+});
+
+describe('Roman speaks as a British, elder butler, to everyone', () => {
+  const all: VoiceHit[] = [];
+  const empty: string[] = [];
+  for (const place of ROMAN_PLACES) {
+    const full = path.join(SRC, place);
+    const files = !fs.existsSync(full) ? [] : fs.statSync(full).isDirectory() ? romanFiles(full) : [full];
+    if (files.length === 0) empty.push(place);
+    for (const f of files) {
+      const text = fs.readFileSync(f, 'utf8');
+      const rel = path.relative(SRC, f).split(path.sep).join('/');
+      all.push(...scanSource(rel, f.endsWith('.json') ? `(${text})` : text, ROMAN_RULES));
+    }
+  }
+
+  it('finds every place where Roman speaks', () => {
+    expect(empty).toEqual([]);
+  });
+
+  it('no contraction outside a quip, no sir or madam, no British spelling', () => {
+    const offending = all.filter((h) => isAllowed(h, ROMAN_ALLOWED) < 0);
+    expect(offending.map((h) => `${h.file}:${h.line} [${h.rule}] ${h.text}`)).toEqual([]);
+  });
+
+  it('every allowed exception still matches a string (the list only shrinks)', () => {
+    const used = new Set(all.map((h) => isAllowed(h, ROMAN_ALLOWED)));
+    expect(ROMAN_ALLOWED.filter((_, i) => !used.has(i)).map((a) => `${a.file}: ${a.includes}`)).toEqual([]);
   });
 });
 
@@ -222,6 +344,15 @@ describe('voice guard scanner self-test', () => {
     expect(rules(`const b = <Text>Great work! Keep going.</Text>;`)).toEqual(['exclamation']);
     expect(rules(`const c = '— exceptional retention!';`)).toEqual(['exclamation']);
     expect(rules(`const d = 'a != b and ![alt](x)';`)).toEqual([]);
+  });
+
+  it('flags what Roman does not say, and nothing that only looks like it', () => {
+    const roman = (src: string) => scanSource('x.tsx', src, ROMAN_RULES).map((h) => h.rule);
+    expect(roman(`const a = "I'll keep your place.";`)).toEqual(['contraction']);
+    expect(roman(`const b = 'That’s all. You can’t lose it.';`)).toEqual(['contraction']);
+    expect(roman(`const c = 'Good morning, sir.';`)).toEqual(['address']);
+    expect(roman(`const d = 'Not recognised by this app version';`)).toEqual(['british_spelling']);
+    expect(roman(`const e = "The day's plan, {coach}'s note, a miss, three sets, recognized, canceled, program";`)).toEqual([]);
   });
 
   it('flags the retired 180-day period', () => {

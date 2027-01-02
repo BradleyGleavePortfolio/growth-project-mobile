@@ -127,9 +127,9 @@ describe('2: hours and the second line', () => {
   ])('2: "%s"', (line, piece) => { expect(plan().timeOf(piece)).toBe(line); });
 });
 
-describe('17: the quiet hours', () => {
+describe('17: an hour of the night', () => {
   it.each([['21:00', '9 PM'], ['23:59', '11:59 PM'], ['00:00', '12 AM'], ['05:00', '5 AM'], ['07:59', '7:59 AM']])('17: at %s the line stands', (at, hour) => {
-    expect(plan().quietLine(at)).toBe(`In the chat at ${hour}. The phone stays quiet until 8 AM.`);
+    expect(plan().quietLine(at)).toBe(`The phone rings at ${hour} too, unless the client picked quiet hours.`);
   });
   it.each(['08:00', '09:00', '12:00', '20:55', '20:59'])('17: at %s it does not', (at) => { expect(plan().quietLine(at)).toBeNull(); });
 });

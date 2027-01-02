@@ -53,7 +53,7 @@ type Step =
   | { kind: 'sent' }
   | ({ kind: 'failed'; /** a refused Send leaves its draft waiting */ draftId?: string } & NoDraft);
 
-export const CANNOT = "Roman can't write this right now. Nothing was sent.";
+export const CANNOT = 'Roman cannot write this now. Nothing was sent.';
 export const MAYBE_SENT = 'Roman may have sent this already. Tap Send to check. It never goes out twice.';
 
 /** Why Roman gave no draft, in the words both sheets say (Home's and the check-in's). */
@@ -63,7 +63,7 @@ export function noDraft(err: unknown): NoDraft {
   if (fault.kind === 'credits') return { words: noCreditsCopy(fault.resetsAt), again: false };
   if (fault.kind === 'cannot') return { words: CANNOT, again: false };
   if (fault.kind === 'busy') return { words: describeAiBuilderError('rate_limited'), again: true };
-  return { words: "Roman couldn't write this. Nothing was sent. Try again in a moment.", again: true };
+  return { words: 'Roman could not write this. Nothing was sent. Try again shortly.', again: true };
 }
 
 /** A refusal inside a sheet of Roman's: only the coach's own switch is asked again from here, and Support opens on the page

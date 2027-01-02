@@ -216,7 +216,8 @@ describe('FOODDAY-PLAN-KEEP-M: another screen reads today\'s plan again offline,
     const since = Date.now() - 1;
     await focus(); // back on the Kitchen from a recipe or the Grocery list, in the shop with no signal
     await planFailed(since);
-    expect(planReads()).toBe(before + 1); // the Kitchen's readAll read the Food day's plan key again
+    // Both stand on this file's one navigation stand-in: the Food day's own quiet read (PAIR-MENDS-M) and the Kitchen's readAll.
+    expect(planReads()).toBe(before + 2);
     foodDayKeepsPlan();
   });
 
@@ -321,6 +322,35 @@ describe('FOODDAY-PLAN-KEEP-M: the meal plan page reads the same key (MEALPLAN-L
     goOffline();
     await render(page());
     expect(await screen.findByText(FAILED)).toBeTruthy();
+    expect(screen.queryByText('Salmon, potatoes and green beans')).toBeNull();
+  });
+});
+
+// PAIR-MENDS-M 3: a plan changed within ten minutes of being given comes with no second notice (the server folds it into the
+// first), so a page that only read at its opening kept the old meal for as long as the app stayed open.
+describe('PAIR-MENDS-M: a page with the plan reads it again each time it comes to the front', () => {
+  const changeDinner = () => mockGet.mockImplementation(async (url: string) => {
+    if (!url.startsWith('/me/meal-plan/today')) return answer(url);
+    const plan = planFor(TODAY);
+    plan.assignments[0].daily_meal_plan.slots[0].meal_template = { ...dinner, name: 'Turkey chili with rice' };
+    return { data: plan };
+  });
+  it.each<[string, React.ReactElement, Record<string, string>]>([
+    ['the Food day', <LogScreen key="l" />, {}],
+    ["a meal's own page", <PlanMealScreen key="p" />, { date: TODAY, slotId: 's-din' }],
+    ['You > Meal plan', <ClientDailyMealPlanScreen key="m" />, {}],
+  ])('%s: the new dinner stands there a minute later, with no spinner; with no signal the old one stays', async (_page, page, params) => {
+    mockRouteParams = params;
+    await render(<QueryClientProvider client={queryClient}>{page}</QueryClientProvider>);
+    expect((await screen.findAllByText('Salmon, potatoes and green beans')).length).toBeGreaterThan(0);
+    later(1);
+    goOffline();
+    await focus();
+    expect([screen.getAllByText('Salmon, potatoes and green beans').length > 0, queryClient.getQueryState(KEY)?.status]).toEqual([true, 'success']);
+    mockOffline = false;
+    changeDinner();
+    await focus();
+    expect((await screen.findAllByText('Turkey chili with rice')).length).toBeGreaterThan(0);
     expect(screen.queryByText('Salmon, potatoes and green beans')).toBeNull();
   });
 });

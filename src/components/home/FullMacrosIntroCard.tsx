@@ -10,7 +10,7 @@
  * simple view never sees it. No feature flag: without the backend field
  * nothing here can render.
  *
- * Copy is Roman's butler voice: no contractions, no exclamation marks, no
+ * Roman's manner: the one rule at the top of `src/lib/roman/copy.ts`. Here no
  * emoji. Numbers are the client's real targets when known, otherwise omitted.
  * Coachless clients have no Roman (139-15): the card never shows for them and
  * leaves the Home notice slot free (both Homes render this one component).

@@ -12,7 +12,7 @@ const health = () => (Platform.OS === 'android' ? 'Health Connect' : 'Apple Heal
 export const coachSharingCopy = {
   settingsRow: 'Coach sharing',
   settingsRowHint: 'Opens what your coach can see',
-  intro: 'Your coach sees your workouts, food logs, weigh-ins, check-ins and habits.',
+  intro: 'Your coach sees your workouts, food logs, fasts, weigh-ins, check-ins and habits.',
   loading: 'Loading coach sharing',
   loadFailed: 'Coach sharing could not load. Check the connection and try again.',
   retry: 'Try again',

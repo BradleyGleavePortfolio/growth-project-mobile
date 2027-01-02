@@ -117,7 +117,7 @@ jest.mock('../../components/community/CommunityTermsGate', () => ({
 jest.mock('../../components/home/PushPermissionCard', () => () => null);
 jest.mock('../../hooks/useMacros', () => ({ useCurrentMacrosForClient: () => ({ isSuccess: false }) }));
 jest.mock('../../services/notificationsApi', () => ({ fetchUnreadCount: async () => 0 }));
-jest.mock('../../services/commandCenterApi', () => ({ __USING_MOCK_DATA: true }));
+jest.mock('../../services/commandCenterApi', () => ({ __USING_MOCK_DATA: true, isPinnedAlert: jest.requireActual('../../services/commandCenterApi').isPinnedAlert }));
 jest.mock('../../components/NotificationBadge', () => () => null);
 jest.mock('../../components/purchases/withNonP2PPurchaseGate', () => ({ withNonP2PPurchaseGate: (screen: unknown) => screen }));
 jest.mock('../../ui/haptics/haptics.service', () => ({ HapticService: { selection: jest.fn(), softImpact: jest.fn() } }));
@@ -1103,6 +1103,16 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
         await back();
         await back();
         expect(community()).toEqual(SPACES_HOME);
+        expect(shown(view)).toEqual(NAME_ALONE);
+      });
+
+      it('REAL-MENDS: read within the second of the last call for the number: it goes at once all the same', async () => {
+        server(1);
+        const view = await openHome(); // has just asked
+        expect(shown(view)).toEqual(counted(1));
+        server(0);
+        await act(async () => require('../coachInbox').chatWasRead());
+        await settle();
         expect(shown(view)).toEqual(NAME_ALONE);
       });
 

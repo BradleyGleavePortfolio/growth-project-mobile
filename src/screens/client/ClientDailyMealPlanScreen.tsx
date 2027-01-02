@@ -65,6 +65,7 @@ import {
   type SlotLabel,
 } from '../../api/mealTemplatesApi';
 import { useMealPlanToday } from '../../hooks/useMealTemplates';
+import { useMealPlanInFront } from '../../hooks/useMealPlanInFront';
 import { useCurrentMacrosForSelf } from '../../hooks/useMacros';
 import { useFoodDay } from '../../hooks/useFoodDay';
 import { formatDate, getTodayString } from '../../utils/date';
@@ -100,9 +101,10 @@ interface Stop { slot: DailyMealPlanSlot; plan: string; first: boolean; last: bo
 // the phone's today when omitted, matching the legacy call site behaviour.
 type MealPlanRouteParams = { date?: string; assignmentId?: string } | undefined;
 
-/** The answer's plans this page shows: the door's assignment alone, or every one. */
+/** The answer's plans this page shows: the door's assignment alone, or every one. A plan given twice stands once, by its id (FoodDayView). */
 const plansOf = (answer: ClientTodayResponse | undefined, assignmentId: string | undefined): DailyMealPlanAssignmentWithPlan[] =>
-  (answer?.assignments ?? []).filter((a) => !assignmentId || a.id === assignmentId);
+  [...new Map((answer?.assignments ?? []).filter((a) => !assignmentId || a.id === assignmentId)
+    .map((a) => [a.daily_meal_plan?.id ?? a.id, a] as const)).values()];
 
 // Accept either YYYY-MM-DD or a full ISO timestamp; the hook + backend
 // query parameter expect YYYY-MM-DD so we trim accordingly.
@@ -128,6 +130,7 @@ export default function ClientDailyMealPlanScreen() {
   const today = getTodayString();
   const { data, isLoading, isError, refetch, isRefetching, isFetching, dataUpdatedAt } =
     useMealPlanToday(dateParam ?? today);
+  useMealPlanInFront();
 
   const herShown = useMemo(() => plansOf(data, assignmentId), [data, assignmentId]);
 

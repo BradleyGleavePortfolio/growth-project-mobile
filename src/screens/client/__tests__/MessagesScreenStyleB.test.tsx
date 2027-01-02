@@ -15,7 +15,7 @@ import * as Clipboard from 'expo-clipboard';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { gold, lightTokens } from '../../../theme/tokens';
-import { StyleBBubble, dayB, timeB } from '../../../components/messaging/StyleBThread';
+import { StyleBBubble, awayLine, awaySaid, dayB, timeB } from '../../../components/messaging/StyleBThread';
 import { featureFlags } from '../../../config/featureFlags';
 
 jest.mock('../../../config/featureFlags', () => {
@@ -77,6 +77,7 @@ jest.mock('@react-navigation/native', () => ({
 import MessagesScreen from '../MessagesScreen';
 import { useMessageOutboxDrain } from '../../../hooks/useMessageOutbox';
 import { sendCardViaOutbox } from '../../../services/messageOutbox';
+import { runSessionWrite } from '../../../services/sessionFence';
 
 function Host() {
   useMessageOutboxDrain();
@@ -156,6 +157,49 @@ const menu = async (u: Awaited<ReturnType<typeof render>>, target: RegExp, label
   await fireEvent(u.getByLabelText(target), 'longPress');
   await fireEvent.press(await waitFor(() => u.getByLabelText(label)));
 };
+
+/** UNSENT-STAYS: what was written for an earlier coach stays in the chat, and can be copied or deleted, not sent. */
+describe('a message for an earlier coach', () => {
+  const COACH_KEY = 'messages_thread_coach_client-1';
+  const waiting = (o: object) => ({ key: 'k-old', body: 'my knee hurts', replyToId: null, createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(), to: { id: 'coach-1', name: 'Sam Rivera' }, ...o });
+  const open = async (o: object = {}) => {
+    await AsyncStorage.setItem(OUTBOX, JSON.stringify([waiting(o)]));
+    await AsyncStorage.setItem(COACH_KEY, JSON.stringify({ id: 'coach-1', name: 'Sam Rivera' }));
+    return render(<App />);
+  };
+
+  it('stands at its time as not sent, with that coach\'s name; a tap offers Copy and Delete and no Send again', async () => {
+    const u = await open();
+    const said = await u.findByLabelText('Not sent. This was for Sam Rivera. Tap to copy or delete');
+    expect(u.getAllByLabelText(/^(You\. )?Message: /).map((b) => b.props.accessibilityLabel.replace(/^You\. /, '').split('.')[0])).toEqual(['Message: my knee hurts', 'Message: from the coach', 'Message: answer']);
+    await fireEvent.press(said);
+    await waitFor(() => expect(u.getByLabelText('Delete')).toBeTruthy());
+    expect(u.queryByLabelText('Send again')).toBeNull();
+    await fireEvent.press(u.getByLabelText('Copy'));
+    expect(Clipboard.setStringAsync).toHaveBeenCalledWith('my knee hurts');
+    await menu(u, /Message: my knee hurts/, 'Delete');
+    await waitFor(() => expect(u.queryByText('my knee hurts')).toBeNull());
+    expect(posts).toEqual([]);
+  });
+
+  it('without the newer messages on the server too, and with no name it says so plainly', async () => {
+    mockFlags.messaging_core_v2 = false;
+    const u = await open({ to: { id: 'coach-1' } });
+    await fireEvent.press(await u.findByText('Not sent. This was for your last coach. Tap to copy or delete'));
+    await waitFor(() => expect(u.getByLabelText('Delete')).toBeTruthy());
+  });
+
+  it('the photos of one without words can only be deleted', async () => {
+    const u = await open({ body: '', photos: [{ name: 'a.jpg', width: 30, height: 40, size: 9 }] });
+    await fireEvent.press(await u.findByText('Not sent. This was for Sam Rivera. Tap to delete'));
+    await waitFor(() => expect(u.getByLabelText('Delete')).toBeTruthy());
+    expect(u.queryByLabelText('Copy')).toBeNull();
+  });
+
+  it('a screen reader gets it in one breath, with a line break in the coach\'s name too', () => {
+    expect(awaySaid(awayLine('Sam\nRivera', true))).toBe('Not sent. This was for Sam Rivera. Tap to copy or delete');
+  });
+});
 
 describe('client MessagesScreen with c3StyleB ON', () => {
   // COACH-CHAT-WHITE-M: it pinned the coach's bubble as cream.
@@ -520,6 +564,106 @@ describe('R3: offline is the calm state the mockup draws', () => {
     await ready(u);
     expect(mockList).toHaveBeenCalledTimes(calls + 1);
     expect(u.queryByText(ERR)).toBeNull();
+  });
+});
+
+/** WALK-MENDS-M: nothing answers without a signal, so the page has what the phone kept of the last read. */
+describe('no signal: the chat read before is on the page', () => {
+  const KEPT = 'messages_thread_client_client-1';
+  const NOTHING_YET = 'Your messages show when you reconnect.';
+  const down = async () => { throw axiosErr(); };
+  const noSignal = () => {
+    NetInfo.__setState(OFF);
+    mockList.mockImplementation(down);
+    mockCoachGet.mockImplementation(down);
+    getMock.mockImplementation(down);
+    serve('net');
+  };
+  const readThenLeave = async () => {
+    const u = await render(<App />);
+    await u.findByLabelText('Message text');
+    await u.rerender(<App thread={false} />);
+    return u;
+  };
+  const back = async (u: U) => {
+    await u.rerender(<App />);
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  };
+  const box = (u: U) => !!u.queryByLabelText('Message text');
+
+  it('the old messages and the box are there; what is written waits and goes out once when the signal returns', async () => {
+    const u = await readThenLeave();
+    noSignal();
+    await back(u);
+    expect(u.getByLabelText(/Message: from the coach/)).toBeTruthy();
+    expect(u.getByLabelText(/Message: answer/)).toBeTruthy();
+    expect([box(u), !!u.queryByText(NOTHING_YET), !!u.queryByText(ERR), !!u.queryByText('Load older')]).toEqual([true, false, false, false]);
+    await sendText(u, 'written in the gym');
+    expect(await u.findByText('Waiting to send')).toBeTruthy();
+    mockList.mockImplementation(async () => ({ data: [row({ id: 'm1', sender_id: 'coach-9', body: 'from the coach' })] }));
+    mockCoachGet.mockResolvedValue(coach('Coach Nine')); // the outbox asks who the coach is before it sends
+    serve('ok');
+    await net(ON);
+    await waitFor(() => expect(delivered).toEqual(['written in the gym']));
+  });
+
+  it('nothing kept: one short line says why, and there is no box', async () => {
+    noSignal();
+    const u = await render(<App />);
+    expect(await u.findByText(NOTHING_YET)).toBeTruthy();
+    expect([box(u), !!u.queryByText(ERR)]).toEqual([false, false]);
+  });
+
+  it('with a signal the kept messages come first and the box waits for the server, as before (FX-872)', async () => {
+    const u = await readThenLeave();
+    let answer: () => void = () => undefined;
+    mockList.mockImplementation(() => new Promise((r) => { answer = () => r({ data: [], headers: { 'x-conversation-closed': 'true' } }); }));
+    await back(u);
+    expect(u.getByLabelText(/Message: from the coach/)).toBeTruthy();
+    expect(box(u)).toBe(false);
+    await act(async () => answer());
+    expect([box(u), !!u.queryByLabelText(/Message: from the coach/)]).toEqual([false, false]);
+  });
+
+  // A short chat has nothing older: a button that stood there until the answer came would take the whole chat up with it.
+  it.each([
+    [2, false],
+    [100, true],
+  ])('with a signal, a kept chat of %i messages: Load older on the page is %s, before the answer of the server as after it', async (many, older) => {
+    const rows = Array.from({ length: many }, (_, i) => row({ id: `m${i}`, sender_id: 'coach-9', body: `line ${i}` }));
+    mockList.mockResolvedValue({ data: rows });
+    const u = await readThenLeave();
+    let answer: () => void = () => undefined;
+    mockList.mockImplementation(() => new Promise((r) => { answer = () => r({ data: rows }); }));
+    await back(u);
+    const now = () => [!!u.queryByLabelText(/Message: line 0/), box(u), !!u.queryByText('Load older')];
+    expect(now()).toEqual([true, false, older]);
+    await act(async () => answer());
+    expect(now()).toEqual([true, true, older]);
+  });
+
+  it.each([
+    ['closed', async () => ({ data: [], headers: { 'x-conversation-closed': 'true' } })],
+    ['without a coach', async () => { throw Object.assign(axiosErr(), { response: { status: 409, data: { code: 'NO_COACH_ASSIGNED' } } }); }],
+  ])('a chat that was %s when it was last read has no old messages and no box', async (_how, answer) => {
+    const u = await readThenLeave();
+    mockList.mockImplementation(answer);
+    await back(u);
+    await u.rerender(<App thread={false} />);
+    noSignal();
+    await back(u);
+    expect([box(u), !!u.queryByLabelText(/Message: from the coach/)]).toEqual([false, false]);
+  });
+
+  it('an answer that lands after the sign-out wiped the phone is not kept', async () => {
+    const u = await readThenLeave();
+    expect(stored.get(KEPT)).toContain('from the coach');
+    let answer: () => void = () => undefined;
+    mockList.mockImplementation(() => new Promise((r) => { answer = () => r({ data: [row({ id: 'm1', sender_id: 'coach-9', body: 'from the coach' })] }); }));
+    await back(u);
+    await runSessionWrite(undefined, async () => stored.clear());
+    await act(async () => answer());
+    expect(stored.get(KEPT)).toBeUndefined();
   });
 });
 

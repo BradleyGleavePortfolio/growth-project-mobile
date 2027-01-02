@@ -42,7 +42,6 @@ function mockMarker(id: string) {
 }
 jest.mock('../screens/coach/client-detail/SummaryTab', () => ({ SummaryTab: mockMarker('summary-body') }));
 jest.mock('../screens/coach/client-detail/WorkoutsTab', () => ({ WorkoutsTab: mockMarker('workouts-body') }));
-jest.mock('../screens/coach/client-detail/FoodLogReviewSection', () => ({ FoodLogReviewSection: mockMarker('logs-body') }));
 jest.mock('../screens/coach/client-detail/TimelineTab', () => ({ TimelineTab: mockMarker('timeline-body') }));
 jest.mock('../screens/coach/client-detail/ProgressTab', () => ({ ProgressTab: mockMarker('progress-body') }));
 jest.mock('../screens/coach/client-detail/HealthFitnessTab', () => ({ HealthFitnessTab: () => null }));
@@ -74,6 +73,7 @@ const file = () => (
         <Stack.Screen name="ClientDetail" component={ClientDetailScreen} />
         <Stack.Screen name="ClientMessages">{() => null}</Stack.Screen>
         <Stack.Screen name="CallPage">{() => null}</Stack.Screen>
+        <Stack.Screen name="ClientFood">{() => null}</Stack.Screen>
         <Stack.Screen name="Messages">{() => null}</Stack.Screen>
       </Stack.Navigator>
     </NavigationContainer>
@@ -201,6 +201,35 @@ it.each<[string, string, () => void, string]>([
   expect(await view.findByText(line)).toBeTruthy();
 });
 
+// PAIR-MENDS-M 1: the client logged a day while the coach was in the chat, and "This week" stayed as it was until another tab was tapped.
+it('back on the file, This week reads again behind the cards; a read that fails changes nothing, one that answers does', async () => {
+  const view = await render(file());
+  await view.findByText('1 this week \u00B7 1 to review');
+  const away = () => act(async () => ref.navigate('ClientMessages', params));
+  const back = () => act(async () => ref.goBack());
+  await away();
+  week.mockRejectedValueOnce(new Error('offline'));
+  await back();
+  expect(view.getByText('1 this week \u00B7 1 to review')).toBeTruthy();
+  await away();
+  timeline.checkIns = [{ date: today, reviewed_by_coach: true }];
+  let answer: () => void = () => undefined;
+  week.mockImplementationOnce(() => new Promise((done) => { answer = () => done({ data: timeline }); }));
+  await back();
+  expect(view.getByText('1 this week \u00B7 1 to review')).toBeTruthy(); // never an empty page meanwhile
+  await act(async () => answer());
+  expect(await view.findByText('1 this week \u00B7 0 to review')).toBeTruthy();
+});
+
+it('left and opened again while its first read still runs: a second read that fails says so and never leaves the page waiting', async () => {
+  week.mockImplementationOnce(() => new Promise(() => undefined));
+  const view = await render(file());
+  await act(async () => ref.navigate('ClientMessages', params));
+  week.mockRejectedValue(new Error('offline'));
+  await act(async () => ref.goBack());
+  expect(await view.findByText("Test's file did not load. Check the connection and try again.")).toBeTruthy();
+});
+
 // REFINE-2-6: on a Monday the card said "0 to review" while the Timeline offered "Mark reviewed" for Sunday's check-in.
 it('a check-in of last week that waits is still to review', async () => {
   timeline.checkIns = [{ date: new Date(Date.parse(monday) - 86_400_000).toISOString().slice(0, 10), reviewed_by_coach: false }];
@@ -220,7 +249,8 @@ it('the open tab scrolls into view', async () => {
 // Tap map: every tap lands somewhere real.
 it.each<[string, string, (v: Awaited<ReturnType<typeof render>>) => void]>([
   ['Workouts card', 'file-card-workouts', (v) => expect(v.getByText('workouts-body')).toBeTruthy()],
-  ['Food card', 'file-card-food', (v) => expect(v.getByText('logs-body')).toBeTruthy()],
+  ['Food card', 'file-card-food', () => expect(ref.getCurrentRoute()).toMatchObject({ name: 'ClientFood', params })],
+  ['Logs tab', 'file-tab-logs', () => expect(ref.getCurrentRoute()).toMatchObject({ name: 'ClientFood', params })],
   ['Check-ins card', 'file-card-checkins', (v) => expect(v.getByText('timeline-body')).toBeTruthy()],
   ['Weigh-ins card', 'file-card-weighins', (v) => expect(v.getByText('progress-body')).toBeTruthy()],
   ['Summary tab', 'file-tab-summary', (v) => expect(v.getByText('summary-body')).toBeTruthy()],
@@ -270,7 +300,7 @@ it('a failed This week read offers Try again in place', async () => {
 });
 
 // B2 (FIXK1OV): the old header's message icon is gone with the flag on, so Message {first} is pinned on every section.
-it.each(TABS)('Message stays pinned on the %s tab and opens the thread in Messages', async (key) => {
+it.each(TABS.filter((key) => key !== 'logs'))('Message stays pinned on the %s tab and opens the thread in Messages', async (key) => {
   const view = await render(file());
   await view.findByText('1 this week · 1 to review');
   await fireEvent.press(view.getByTestId(`file-tab-${key}`));

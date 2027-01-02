@@ -1,12 +1,12 @@
 /**
  * FIRST-WEEK-M: the calendar's week. Row 9: the seven days stand side by side at any text size, none off the page.
  * Row 19: a calendar that could not load says so without loading bars under it. Row 20: a ready program's workout has the
- * name that Home and Train give it.
+ * name that Home and Train give it. DEVICE-MENDS-M: the week says the month of the day that is picked.
  */
 import React from 'react';
 import { Dimensions, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { cleanup, render } from '@testing-library/react-native';
+import { cleanup, fireEvent, render } from '@testing-library/react-native';
 import type { ClientWorkoutAssignmentWithPlan } from '../../../../api/workoutBuilderApi';
 import type { ApiWorkoutSession } from '../../../../hooks/useApi';
 import { addDays, getLocalWeekStart, getTodayString } from '../../../../utils/date';
@@ -80,4 +80,23 @@ it('a ready program\'s workout, planned or saved, has the name that Home and Tra
   expect(v.getByText('Legs · by Sam')).toBeTruthy();
   expect(v.getByTestId('week-workout-w').props.accessibilityLabel).toBe('Session A, Planned');
   expect(v.queryByText(/Steady Foundations/)).toBeNull();
+});
+
+it('over a week of two months stands the month of the picked day, not of its Monday', async () => {
+  jest.useFakeTimers({ now: new Date(2027, 0, 2, 12), doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+  try {
+    const v = await page();
+    expect(v.getByText('January 2027')).toBeTruthy();
+    expect(v.queryByText('December 2026')).toBeNull();
+    await fireEvent.press(v.getByTestId('week-day-2026-12-31'));
+    expect(v.getByText('December 2026')).toBeTruthy();
+    await fireEvent.press(v.getByTestId('week-day-2027-01-01'));
+    expect(v.getByText('January 2027')).toBeTruthy();
+  } finally { jest.useRealTimers(); }
+});
+
+it('the day headings stand in the app\'s letters on every phone: Android has no slanted file of them', async () => {
+  const v = await page();
+  const heading = StyleSheet.flatten(v.getByText(/ · Today$/).props.style) as { fontFamily: string; fontStyle?: string };
+  expect([heading.fontFamily, heading.fontStyle]).toEqual(['CormorantGaramond_500Medium', undefined]);
 });

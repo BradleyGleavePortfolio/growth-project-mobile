@@ -9,10 +9,12 @@
  */
 
 import type {
+  SampleDatum,
   WearableSamplesResponse,
   WearableSampleSeries,
   WearableMetricType,
 } from '../../../api/wearablesSamplesApi';
+import { bucketDateLocal } from '../../../utils/date';
 
 export interface TrendPoint {
   at: string;
@@ -196,7 +198,7 @@ export function respiration(data: WearableSamplesResponse | undefined): Respirat
 // ─── Sleep consistency (bedtime / wake-time window over 7d) ──────────────────
 
 export interface ConsistencyView {
-  /** Spread (minutes) between earliest and latest bedtime across the window. */
+  /** Spread (minutes) between earliest and latest bedtime across the window, from two nights on. */
   bedtimeSpreadMin: number | null;
   /** Spread (minutes) for wake time. */
   wakeSpreadMin: number | null;
@@ -217,13 +219,104 @@ export interface ConsistencyView {
  * spread is that arc — i.e. `period - largestGap` between adjacent times.
  */
 export function sleepConsistency(data: WearableSamplesResponse | undefined): ConsistencyView {
-  const onset = seriesFor(data, 'SLEEP_ONSET_ISO');
-  const wake = seriesFor(data, 'SLEEP_WAKE_ISO');
+  // The server sends every metric it knows, also one without a sample.
+  const onset = seriesFor(data, 'SLEEP_ONSET_ISO')?.samples.map((s) => s.value) ?? [];
+  const wake = seriesFor(data, 'SLEEP_WAKE_ISO')?.samples.map((s) => s.value) ?? [];
+  const nights = onset.length + wake.length > 0 ? [] : nightsOf(data);
+  const bedtimes = [...onset, ...nights.map((night) => minuteOfDay(night.from))];
   return {
-    bedtimeSpreadMin: circularSpread(onset?.samples.map((s) => s.value)),
-    wakeSpreadMin: circularSpread(wake?.samples.map((s) => s.value)),
-    nights: onset?.samples.length ?? 0,
+    bedtimeSpreadMin: circularSpread(bedtimes),
+    wakeSpreadMin: circularSpread([...wake, ...nights.map((night) => minuteOfDay(night.to))]),
+    nights: bedtimes.length,
   };
+}
+
+const HOUR_MS = 3_600_000;
+const minuteOfDay = (at: number) => { const time = new Date(at); return time.getHours() * 60 + time.getMinutes(); };
+
+/** The total of a whole day, midnight to midnight: it holds no times. */
+const isWholeDay = (s: SampleDatum) => s.start_at.endsWith('T00:00:00.000Z') && s.end_at.endsWith('T23:59:59.999Z');
+/** A whole day keeps its own date; everything else belongs to the local day on which it ends, for a sleep the day of waking up. */
+const dayOf = (s: SampleDatum, timeZone: string) => (isWholeDay(s) ? s.start_at.slice(0, 10) : dayAt(Date.parse(s.end_at), timeZone));
+const dayAt = (at: number, timeZone: string) => (Number.isNaN(at) ? '' : bucketDateLocal(new Date(at), timeZone));
+
+type Span = { from: number; to: number };
+type Part = Span & { metric: WearableMetricType; provider: SampleDatum['provider']; value: number };
+type Sleep = Span & { parts: Part[] };
+const long = (span: Span) => span.to - span.from;
+
+/** Every sleep with its own two ends: two parts less than two hours apart are one, as in the Apple Health reader. */
+function sleepsOf(data: WearableSamplesResponse | undefined, metrics: readonly WearableMetricType[]): Sleep[] {
+  const sleeps: Sleep[] = [];
+  const parts = (data?.series ?? []).filter((series) => metrics.includes(series.metric))
+    .flatMap(({ metric, samples }) => samples.filter((s) => !isWholeDay(s))
+      .map((s): Part => ({ metric, provider: s.provider, value: s.value, from: Date.parse(s.start_at), to: Date.parse(s.end_at) })))
+    .filter((part) => part.to > part.from)
+    .sort((a, b) => a.from - b.from);
+  for (const part of parts) {
+    const last = sleeps[sleeps.length - 1];
+    if (last && part.from - last.to < 2 * HOUR_MS) { last.to = Math.max(last.to, part.to); last.parts.push(part); }
+    else sleeps.push({ from: part.from, to: part.to, parts: [part] });
+  }
+  return sleeps;
+}
+
+/**
+ * SLEEP-TIMES: Apple Health and Health Connect send no onset and no wake time. There a night is its SLEEP_TOTAL_MIN, which
+ * begins when the person falls asleep and ends when they wake. A nap is under three hours, or less than eight hours awake
+ * from a longer sleep.
+ */
+function nightsOf(data: WearableSamplesResponse | undefined): Sleep[] {
+  const sleeps = sleepsOf(data, ['SLEEP_TOTAL_MIN']);
+  return sleeps.filter((night) => long(night) >= 3 * HOUR_MS
+    && !sleeps.some((other) => long(other) > long(night) && Math.max(other.from - night.to, night.from - other.to) < 8 * HOUR_MS));
+}
+
+const SLEEP_MINUTES: readonly WearableMetricType[] = ['SLEEP_DURATION_MIN', 'SLEEP_TOTAL_MIN', 'SLEEP_REM_MIN', 'SLEEP_DEEP_MIN', 'SLEEP_LIGHT_MIN', 'SLEEP_AWAKE_MIN'];
+const STAGES_ASLEEP: readonly WearableMetricType[] = ['SLEEP_REM_MIN', 'SLEEP_DEEP_MIN', 'SLEEP_LIGHT_MIN'];
+const STAGES: readonly WearableMetricType[] = [...STAGES_ASLEEP, 'SLEEP_AWAKE_MIN'];
+
+/**
+ * NAP-NIGHT: what belongs to one day, and of the sleeps that end on it only the longest, its parts added up: a nap is never last
+ * night. Of two records of the same hours (a watch and a phone in one Health Connect) the one that tells the stages counts when
+ * the stages tell at least half of the longer one, else the longer. When a large part of the night has no stages, all of it is
+ * counted by its totals. The total of a whole day, where a source sends one, comes last, so it is what the day shows.
+ */
+export function dayOfData(data: WearableSamplesResponse, day: string, timeZone: string): WearableSamplesResponse {
+  const night = sleepsOf(data, SLEEP_MINUTES).filter((sleep) => dayAt(sleep.to, timeZone) === day).sort((a, b) => long(b) - long(a))[0];
+  const parts = night?.parts ?? [];
+  const same = (a: Part, b: Part) => a.provider === b.provider && a.from === b.from && a.to === b.to;
+  const tells = (part: Part) => parts.filter((other) => same(part, other)).length;
+  const records = parts.filter((part, i) => parts.findIndex((other) => same(part, other)) === i);
+  const shared = (a: Span, b: Span) => Math.max(0, Math.min(a.to, b.to) - Math.max(a.from, b.from));
+  const halfOf = (one: Part, by: Part[]) => by.reduce((sum, other) => sum + shared(one, other), 0) * 2 >= long(one);
+  const tooShort = (part: Part) => records.some((other) => other.provider === part.provider && shared(part, other) > 0 && long(other) > long(part)
+    && tells(other) < tells(part) && !halfOf(other, records.filter((r) => r.provider === other.provider && tells(r) > tells(other))));
+  const kept: Part[] = [];
+  for (const record of [...records].sort((a, b) => Number(tooShort(a)) - Number(tooShort(b)) || tells(b) - tells(a) || long(b) - long(a))) {
+    if (!kept.some((k) => k.provider === record.provider && shared(k, record) > 0)) kept.push(record);
+  }
+  const staged = kept.filter((record) => parts.some((part) => same(record, part) && STAGES_ASLEEP.includes(part.metric)));
+  const byTotals = kept.some((record) => long(record) * 2 >= Math.max(...kept.map(long)) && !halfOf(record, staged));
+  const counted = parts.filter((part) => kept.some((record) => same(record, part)) && !(byTotals && STAGES.includes(part.metric)));
+  return { ...data, series: data.series.map((series) => {
+    const mine = counted.filter((part) => part.metric === series.metric);
+    const samples = series.samples.filter((s) => dayOf(s, timeZone) === day && (isWholeDay(s) || !SLEEP_MINUTES.includes(series.metric)));
+    if (night && mine[0]) samples.unshift({ provider: mine[0].provider, value: mine.reduce((sum, part) => sum + part.value, 0),
+      start_at: new Date(night.from).toISOString(), end_at: new Date(night.to).toISOString() });
+    return { ...series, samples };
+  }) };
+}
+
+/** The stages of the newest night that has any: the same sleep as in the ring, never a nap (NAP-NIGHT). */
+export function nightStages(data: WearableSamplesResponse | undefined, timeZone: string): SleepStagesView | null {
+  if (!data) return null;
+  const days = data.series.filter((series) => SLEEP_MINUTES.includes(series.metric)).flatMap((series) => series.samples.map((s) => dayOf(s, timeZone)));
+  for (const day of [...new Set(days)].sort().reverse()) {
+    const stages = sleepStages(dayOfData(data, day, timeZone));
+    if (stages) return stages;
+  }
+  return null;
 }
 
 /**
@@ -233,13 +326,10 @@ export function sleepConsistency(data: WearableSamplesResponse | undefined): Con
  *
  *   - `[23*60+50, 0*60+10]` (23:50, 00:10) → 20, not 1420.
  *   - `[22*60, 0*60, 1*60]`  (22:00, 00:00, 01:00) → 180 (10pm → 1am).
- *   - single value → 0 (a single night has zero spread).
- *   - empty / undefined → null (no data).
+ *   - one value, or none → null (one night has no spread).
  */
-function circularSpread(values: number[] | undefined, period = 1440): number | null {
-  if (!values || values.length < 2) {
-    return values && values.length === 1 ? 0 : null;
-  }
+function circularSpread(values: number[], period = 1440): number | null {
+  if (values.length < 2) return null;
   const sorted = [...values].sort((a, b) => a - b);
   // The largest gap between adjacent times (including the wrap from the last
   // back to the first) is the empty arc; the spread is the rest of the clock.

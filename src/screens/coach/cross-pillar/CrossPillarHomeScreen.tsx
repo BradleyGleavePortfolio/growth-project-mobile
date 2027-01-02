@@ -452,7 +452,6 @@ const makeStyles = (colors: ThemeColors) =>
     footnote: {
       ...Typography.caption,
       color: colors.textMuted,
-      fontStyle: 'italic',
       marginTop: 24,
     },
     spinnerBlock: { paddingVertical: 32, alignItems: 'center' },

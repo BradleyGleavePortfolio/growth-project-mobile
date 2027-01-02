@@ -252,7 +252,7 @@ export default function NeedsYouList(p: NeedsYouListProps) {
       <View key={key} style={s.grow}>
         <HapticPressable
           intent="light" style={[s.half2, on && s.halfOn]} onPress={() => setChosen(key)} accessibilityRole="tab"
-          accessibilityState={{ selected: on }} accessibilityLabel={`${label}, ${n} ${n === 1 ? 'item' : 'items'}${key === 'attention' && safetyOpen ? ', safety alert open' : ''}`}
+          accessibilityState={{ selected: on }} accessibilityLabel={`${label}, ${n} ${n === 1 ? 'client' : 'clients'}${key === 'attention' && safetyOpen ? ', safety alert open' : ''}`}
           testID={`needs-switch-${key}`}
         >
           {key === 'attention' && safetyOpen ? <Ionicons name="shield-outline" size={16} color={on ? safetyGold.text : forestPop.gold} /> : null}

@@ -64,9 +64,9 @@ const parent = { navigate, addListener: on('tab') };
 const nav = { navigate, setParams: jest.fn(), isFocused: () => true, addListener: on('page'), getParent: () => parent } as never;
 const overview = async () => ({ overview: { roster_count: 1 }, home: null, source: 'legacy' }) as never;
 function Home() {
-  const { areas } = useCoachHomeV11(coachHomeSources, overview).data;
+  const { areas, steady } = useCoachHomeV11(coachHomeSources, overview).data;
   const lead = needsLead(areas);
-  return <Text testID="home">{`${areas.total} ${lead?.kind === 'client' ? `${lead.row.client.firstName}, ${lead.row.reason.text}` : ''}`.trim()}</Text>;
+  return <><Text testID="home">{`${areas.total} ${lead?.kind === 'client' ? `${lead.row.client.firstName}, ${lead.row.reason.text}` : ''}`.trim()}</Text><Text testID="home-steady">{steady.count}</Text></>;
 }
 const page = (view: View) => <><ClientLookupScreen navigation={nav} route={{ params: view === 'needs' ? { view } : {} } as never} /><Home /></>;
 
@@ -366,5 +366,29 @@ describe('Done and Undo', () => {
     await tell('page blur');
     await comeBack();
     expect([title(), half(), buttons('jordan')]).toEqual(['Needs you, 1', [true, false], ['Nudge, Jordan Lee', null]]);
+  });
+});
+
+describe('COACH-MENDS-M 7: Home and Clients say the same number, and it is clients', () => {
+  const open7 = (client_id: string, client_name: string, alert_type = 'risk_red_transition') => ({
+    alert_id: `a-${client_id}`, alert_type, client_id, client_name, message: `${client_name} crossed into the red risk band (73%).`, created_at: iso(1), dismissed_at: null,
+  });
+  const sentence = () => v.getByTestId('lookup-sentence').props.children;
+  const four = [person('paul', 'Paul Jensen', { quiet: 10 }), person('ana', 'Ana Ruiz', { review: 1 }), person('hana', 'Hana Kim'), person('ben', 'Ben Ode')];
+
+  it('a client with an alert and a reason is one; a client with an alert alone counts in both places and says why in Clients', async () => {
+    mockQueue.mockResolvedValue([open7('paul', 'Paul Jensen'), open7('hana', 'Hana Kim')]);
+    await open({ people: four }, 'all');
+    await waitFor(() => expect([home(), sentence()]).toEqual(['3', 'Three need you today. One is steady.']));
+    expect(v.getByTestId('home-steady').props.children).toBe(1);
+    expect(v.getByLabelText('Hana Kim, Crossed into the red risk band')).toBeTruthy();
+    expect(v.getByLabelText(/^Paul Jensen, Last logged/)).toBeTruthy(); // the row with a button keeps its own reason
+  });
+
+  it('a safety alert is named as one, never by its words', async () => {
+    mockQueue.mockResolvedValue([open7('hana', 'Hana Kim', 'roman_crisis_reply')]);
+    await open({ people: four }, 'all');
+    await waitFor(() => expect(v.getByLabelText('Hana Kim, Safety alert')).toBeTruthy());
+    expect(sentence()).toBe('Three need you today. One is steady.');
   });
 });

@@ -31,6 +31,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import {
   Image,
   type LayoutChangeEvent,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -47,6 +48,7 @@ import type { SemanticTokens } from '../../theme/tokens';
 import { useTheme } from '../../theme/ThemeProvider';
 import HapticPressable from '../../components/HapticPressable';
 import type { WorkoutStackParamList } from '../../navigation/ClientNavigator';
+import { BackArrow } from './habits/CheckInPage';
 import { mast, MastheadBand, sectionHead } from './workouts/workoutStyleC';
 import { exerciseHistoryApi, type ExerciseHistory } from '../../api/exerciseHistoryApi';
 import { ExerciseHistoryStyleC, historyIsDrawn } from './workouts/exerciseHistoryStyleC';
@@ -201,8 +203,14 @@ function ExercisePage({ route, navigation }: Props) {
 
   // The bar (C2_detail rows 130-161): no title (the page's own title is its spoken header) and a back with no label.
   // Mounted with no navigator bar (two of main's tests mount the page bare), there is no bar to set.
+  // An iPhone draws no arrow on a modal, so the page brings the house's own (PHONE-FINDS-M). It closes this page only: a
+  // second fast tap, while the page slides away, must not reach a live workout under it.
   useLayoutEffect(() => {
-    navigation.setOptions?.({ title: '', headerBackButtonDisplayMode: 'minimal' });
+    const back = () => { if (navigation.isFocused()) navigation.goBack(); };
+    navigation.setOptions?.({
+      title: '', headerBackButtonDisplayMode: 'minimal',
+      ...(Platform.OS === 'ios' && navigation.canGoBack?.() ? { headerLeft: () => <BackArrow onBack={back} testID="exercise-detail-back" /> } : null),
+    });
   }, [navigation]);
   // The play control: only while a press has something to do (never a dead tap); a tap scrolls the page to the
   // demonstration and starts a video. A coach's video always counts, a clip moves already. An animation plays by itself, so it counts only while

@@ -21,7 +21,7 @@ const mockStored = new Map<string, string>();
 /** What the phone kept, for a build whose storage answers at once. */
 const mockCold = new Map<string, string>();
 jest.mock('../storage/mmkv', () => {
-  const store = { getString: (k: string) => mockCold.get(k), getStringAsync: async () => undefined, set: async (k: string, v: string) => { mockStored.set(k, v); }, delete: async () => undefined };
+  const store = { getString: () => undefined, getStringAsync: async (k: string) => mockCold.get(k), set: async (k: string, v: string) => { mockStored.set(k, v); }, delete: async () => undefined };
   return { prefsStorage: store, cacheStorage: store };
 });
 type Ask = { before?: string; limit: number };
@@ -103,7 +103,7 @@ describe.each(chats)('$chat', ({ Page, me, other, thread, styleB }) => {
     mockUser.id = me;
     mockParams.clientId = 'client-1';
     mockRead.mockImplementation(async (ask: Ask, id: string) => answer(ask, id));
-    (api.get as jest.Mock).mockResolvedValue({ data: { items: [], next_cursor: null, total_unread: 0 } });
+    (api.get as jest.Mock).mockImplementation(async (url: string) => ({ data: url === '/v1/clients/me/coach' ? { id: 'coach-9', name: 'Coach Nine' } : { items: [], next_cursor: null, total_unread: 0 } }));
     send.mockImplementation(async (body: { body: string; client_message_id: string }) => {
       const sent = { ...row(900), id: 'sent', sender_id: me, body: body.body, client_message_id: body.client_message_id };
       threads[thread] = [...threads[thread], sent];

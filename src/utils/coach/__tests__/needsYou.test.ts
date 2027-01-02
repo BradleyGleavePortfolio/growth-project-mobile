@@ -32,6 +32,17 @@ describe('needsYou (NEEDS-YOU-M)', () => {
     expect(needsLead({ ...a, safety: [] })).toEqual({ kind: 'alert', name: 'Hana Kim', text: 'X' });
   });
 
+  // COACH-MENDS-M 7: the numbers are clients, as on the Clients page, however many things one of them stands there for.
+  it('counts a client once in the whole number and once in each side', () => {
+    const rows = [
+      { client: client('m', 'Marcus Bell', '2026-11-01'), reason: { text: 'Last logged 4 days ago', action: 'nudge' as const, ok: false } },
+      { client: client('p', 'Priya Nair', '2026-11-05'), reason: { text: '1 check-in to review', action: 'review' as const, ok: false } },
+    ];
+    const of = (id: string, alert_id: string) => ({ ...item(alert_id, 'high_churn_risk', 'x', 'y'), client_id: id });
+    const a = needsYouAreas(rows, {}, [of('m', 'a1'), of('m', 'a2'), of('p', 'a3'), of('h', 'a4')]);
+    expect([a.alerts.length, a.attention, a.routineCount, a.total]).toEqual([4, 3, 1, 3]);
+  });
+
   it('drops the name already beside the lead and a trailing figure, else keeps the message', () => {
     expect(alertLeadText({ client_name: 'Hana Kim', message: 'Hana Kim crossed into the red risk band (82%).' })).toBe('Crossed into the red risk band');
     expect(alertLeadText({ client_name: 'Theo Grant', message: 'Client has missed 3 consecutive check-ins' })).toBe('Client has missed 3 consecutive check-ins');

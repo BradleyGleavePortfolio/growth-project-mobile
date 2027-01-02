@@ -41,12 +41,12 @@ const mockFile = {
   weekSummaries: [], isLoading: false, refreshing: false, isArchived: false, loadData: jest.fn(), readAgain: jest.fn(), loadArchiveStatus: jest.fn(),
 };
 jest.mock('../screens/coach/client-detail/useClientDetailData', () => ({ useClientDetailData: () => mockFile }));
-const mockWeek = { read: { kind: 'error' }, retry: jest.fn(), refresh: jest.fn() };
+const mockWeek = { read: { kind: 'error' }, retry: jest.fn(), refresh: jest.fn(), readBehind: jest.fn() };
 jest.mock('../screens/coach/client-detail/useThisWeek', () => ({ useThisWeek: () => mockWeek }));
 const mockGate = { open: true, closed: false, reload: jest.fn() };
 jest.mock('../screens/coach/client-detail/useNudgeGate', () => ({ useNudgeGate: () => mockGate }));
 jest.mock('../screens/coach/client-detail/ConsultationSummaryCard', () => ({ ConsultationSummaryCard: () => null }));
-jest.mock('../screens/coach/client-detail/FoodLogReviewSection', () => ({ FoodLogReviewSection: () => null }));
+jest.mock('../screens/coach/client-detail/ProgressTab', () => ({ ProgressTab: () => null }));
 jest.mock('../screens/coach/client-detail/WorkoutsTab', () => ({ WorkoutsTab: ({ onBuildWithAi }: { onBuildWithAi: () => void }) =>
   jest.requireActual('react').createElement(jest.requireActual('react-native').Text, { onPress: onBuildWithAi }, 'Build a program') }));
 jest.mock('../screens/coach/client-detail/NudgeModal', () => ({ NudgeModal: () => null }));
@@ -483,13 +483,13 @@ describe('the page', () => {
     const v = await open(file('c1'));
     await generate(v);
     await at(130);
-    await tab(v, 'Logs');
+    await tab(v, 'Progress');
     lands(105, draft('asked', PROGRAM, 235));
     await at(200);
     await tab(v, 'Summary');
     await tick(0);
     expect([shown(v), locked(v)]).toEqual(['looking', [true, true]]);
-    await tab(v, 'Logs');
+    await tab(v, 'Progress');
     await at(250);
     await tab(v, 'Summary');
     await tick(0);
@@ -503,7 +503,7 @@ describe('the page', () => {
     await generate(v);
     await at(30);
     await fireEvent.press(v.getByRole('button', { name: 'Close' }));
-    await tab(v, 'Logs');
+    await tab(v, 'Progress');
     await tab(v, 'Summary');
     await tick(0);
     expect([shown(v), locked(v)]).toEqual(['looking', [true, true]]);
@@ -788,7 +788,7 @@ it('a program is found in the pending ones while the phone waits, an insight is 
   lands(50);
   await at(55);
   await lookAtPending(v);
-  await tab(v, 'Logs');
+  await tab(v, 'Progress');
   await tab(v, 'Summary');
   ending = { second: 120, error: GAVE_UP };
   await generate(v, INSIGHT); // from here on the seconds of the insight: 55 less
@@ -1012,12 +1012,12 @@ describe('the coach leaves the client file and opens it again', () => {
     const v = await open(file('c1'));
     await generate(v);
     await at(130);
-    await tab(v, 'Logs');
+    await tab(v, 'Progress');
     await at(340);
     await v.unmount();
     const again = await open(file('c1'));
     expect(shown(again)).toBe('nothing came');
-    await tab(again, 'Logs');
+    await tab(again, 'Progress');
     await tab(again, 'Summary');
     expect(shown(again)).toBe('nothing came');
     await again.unmount();
@@ -1212,12 +1212,12 @@ describe('one ask for each client', () => {
     await tick(0);
     await fireEvent.press(v.getByRole('button', { name: 'Close' }));
     expect(shown(v)).toBe('ready');
-    await tab(v, 'Logs');
+    await tab(v, 'Progress');
     await tab(v, 'Summary');
     ending = { second: 120, error: GAVE_UP };
     await generate(v); // from here on the seconds of the next one: 55 less
     await fireEvent.press(v.getByRole('button', { name: 'Close' }));
-    await tab(v, 'Logs');
+    await tab(v, 'Progress');
     await tab(v, 'Summary');
     await at(50);
     expect([asks(), shown(v), locked(v)]).toEqual([2, 'looking', SHUT]);
@@ -1355,7 +1355,7 @@ describe('the server refuses after the coach closed the form', () => {
     await close(v);
     await at(61);
     expect(said(v, words)).toEqual([1, true, false, FREE]);
-    await tab(v, 'Logs');
+    await tab(v, 'Progress');
     await tab(v, 'Summary');
     expect(said(v, words)).toEqual([1, true, false, FREE]);
     await fireEvent.press(v.getByTestId('coach-ai-cta-workout'));
@@ -1371,10 +1371,10 @@ describe('the server refuses after the coach closed the form', () => {
     await generate(v);
     await at(20);
     await close(v);
-    await tab(v, 'Logs');
+    await tab(v, 'Progress');
     await tab(v, 'Summary');
     expect([shown(v), locked(v)]).toEqual(['looking', SHUT]);
-    await tab(v, 'Logs');
+    await tab(v, 'Progress');
     await at(61);
     await tab(v, 'Summary');
     expect(said(v, CREDITS)).toEqual([1, true, false, FREE]);

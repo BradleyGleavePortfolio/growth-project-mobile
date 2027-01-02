@@ -827,7 +827,10 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
           <TextInput
             accessibilityLabel={priceName}
             value={priceText}
-            onChangeText={setPriceText}
+            onChangeText={(text) => {
+              setPriceText(text);
+              setError(""); // the red line was about the old price or billing
+            }}
             placeholder="199.00"
             style={[styles.price, { fontSize: priceSize }]}
             placeholderTextColor={semanticColors.textMuted}
@@ -860,7 +863,10 @@ export default function CoachPackageEditScreen({ navigation, route }: Props) {
               <TouchableOpacity
                 key={opt.value}
                 style={[styles.segmentItem, billingPart, active && styles.segmentItemActive]}
-                onPress={() => setBillingInterval(opt.value)}
+                onPress={() => {
+                  setBillingInterval(opt.value);
+                  setError("");
+                }}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
                 accessibilityLabel={opt.label}

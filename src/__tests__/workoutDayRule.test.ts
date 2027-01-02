@@ -331,6 +331,7 @@ const LISTED_LINES: Record<string, Array<[snippet: string, why: string]>> = {
   'src/components/tutorial/PlanExplanationCard.tsx': [['weekdayOf(first.scheduled_for)', 'weekdayOf reads assignmentDay (checked below)']],
   'src/components/log/FoodDayView.tsx': [
     ['[{ date: dates[i], entries: r.value.data?.entries ?? [] }]', 'past food days (food log calendar dates) for the usual day, not a workout'],
+    ['clockOn(row.completed_at, p.selectedDate)', 'the clock time of the finish (a real instant), only where its local day is the shown day'],
     ['dayWord(x.usual.meal.date, yesterday)', 'a usual meal\'s food day ("yesterday", "Monday"), not a workout'],
   ],
   'src/hooks/useApi.ts': [["['check-ins', 'day', vars.date]", 'a cache key'], ['({ date, volume })', 'volume per day key, keyed by workoutDay above']],
@@ -407,6 +408,7 @@ const PLACED: Record<string, { why: string; lines: string[] }> = {
   'src/screens/client/LogScreen.tsx': { why: 'meal days (food log calendar dates), not a workout', lines: ['date: day', 'date: takeLogDay()', 'date: selectedDate, mealType: log.mealType', 'repeatMeal.date === addDays(selectedDate, -1)', 'new Date(`${repeatMeal.date}T00:00:00`)'] },
   'src/screens/client/ProgressScreen.tsx': { why: 'weigh-in days (calendar dates), not a workout', lines: ['a.date.localeCompare(b.date)', 'l.date === dateStr', 'date: getTodayString()', 'formatSince(firstLog.date)', 'new Date(`${log.date}T00:00:00`)', 'lastLog.date', 'formatLogDate(log.date)'] },
   'src/screens/client/progress/ProgressV2.tsx': { why: 'bests already dated by progressV2.ts', lines: ['short(best.date)'] },
+  'src/screens/coach/client-detail/HealthFitnessTab.tsx': { why: 'phone days of watch readings (steps, workout minutes) summed by dayTotals, not a saved or assigned workout', lines: ['({ date }) => date < today', '({ date, total }) => ({ x: date.getTime(), y: total })'] },
 };
 
 // The mutation tests write fr917DayProbe* files into their own copy of src for

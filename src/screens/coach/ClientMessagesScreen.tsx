@@ -21,8 +21,9 @@ import { usePersonOnPage } from '../../hooks/usePersonOnPage';
 import { subscribeToMessages } from '../../services/realtime';
 
 import type { ClientsStackParamList } from '../../navigation/CoachNavigator';
+import { useBackToHome } from '../../navigation/backToHome';
 import { useChatFoot } from '../../navigation/chatTabBar';
-import { useUnsentReply } from '../../navigation/coachInbox';
+import { chatWasRead, useUnsentReply } from '../../navigation/coachInbox';
 import { useTheme } from '../../theme/ThemeProvider';
 import { gold, layout, radius, schemeCardOutline, type SemanticTokens } from '../../theme/tokens';
 import { useScreenInsets } from '../../ui';
@@ -78,7 +79,9 @@ const NO_RETRY = () => undefined;
 
 /** One page per client: another client starts from nothing, and a late answer for the last one has nowhere to go. */
 export default function ClientMessagesScreen() {
-  const { clientId } = useRoute<RouteProp<ClientsStackParamList, 'ClientMessages'>>().params;
+  const route = useRoute<RouteProp<ClientsStackParamList, 'ClientMessages'>>();
+  const { clientId } = route.params;
+  useBackToHome({ navigation: useNavigation(), route });
   const { person, start } = usePersonOnPage();
   return <CoachThread key={`${start}/${clientId}`} currentUser={person} />;
 }
@@ -155,6 +158,8 @@ function CoachThread({ currentUser }: { currentUser: CurrentUser | null }) {
   const { onNewest, arrived, inFront } = useReadOnScreen(async (upTo) => {
     if (!thread.enabled) await coachApi.markClientThreadRead(clientId);
     else if (upTo) await messagingV2Api.markReadUpTo(scope, upTo);
+    else return;
+    chatWasRead(); // after the answer: asked before it, the Messages tab kept its number for half a minute
   });
   /**
    * Reads the newest page into the chat (threadPage: what was there and joins it stays). The one way in for every read of

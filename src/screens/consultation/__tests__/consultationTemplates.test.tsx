@@ -93,7 +93,7 @@ describe('templates', () => {
     await seed(fullAnswers({ B4: 230 }), 'B4');
     const r = await renderFlow();
     await waitFor(() => r.getByTestId('consult-screen-B4'));
-    expect(r.getByTestId('goal-weight-note').props.children).toMatch(/above your current weight/);
+    expect(r.getByTestId('goal-weight-note').props.children).toMatch(/above today's weight/);
     expect(r.getByTestId('consult-continue').props.accessibilityState).toMatchObject({ disabled: false });
   });
 
@@ -140,7 +140,7 @@ describe('consultationApi', () => {
   });
 
   it('no longer calls the combined onboarding grant (D2: box 1 is the intake P0)', () => {
-    expect(Object.keys(consultationApi).sort()).toEqual(['complete', 'getState', 'save']);
+    expect(Object.keys(consultationApi).sort()).toEqual(['complete', 'getState', 'save', 'sayPhysicianOk']);
     expect(conflictCodeOf({ response: { data: { code: 'CONSENT_VERSION_MISMATCH' } } })).toBe('consent_version_mismatch');
     expect(conflictCodeOf({ response: { data: { code: 'completion_in_progress' } } })).toBe('completion_in_progress');
     expect(conflictCodeOf({ response: { data: { code: 'clinic_not_configured' } } })).toBe('clinic_not_configured');

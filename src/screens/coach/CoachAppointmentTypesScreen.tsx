@@ -108,6 +108,12 @@ export default function CoachAppointmentTypesScreen({ route }: { route?: RoutePr
     setError(null);
   };
 
+  /** The red line goes with the sheet: on the list it would stand under a type it is not about. */
+  const close = () => {
+    setEditing(null);
+    setError(null);
+  };
+
   const save = () => {
     if (saving.current || !editing) return;
     const problem = validateDraft(draft);
@@ -130,7 +136,7 @@ export default function CoachAppointmentTypesScreen({ route }: { route?: RoutePr
       ...(linkValue !== (before?.default_meeting_url ?? null) ? { default_meeting_url: linkValue } : {}),
     };
     const done = {
-      onSuccess: () => setEditing(null),
+      onSuccess: close,
       onError: (err: unknown) => setError(calendarErrorMessage(err, 'save the appointment type', 'coach')),
       onSettled: () => {
         saving.current = false;
@@ -233,7 +239,7 @@ export default function CoachAppointmentTypesScreen({ route }: { route?: RoutePr
         {!editing && error ? <Text accessibilityLiveRegion="polite" style={[typography.bodySmall, { color: colors.error }]}>{error}</Text> : null}
       </View>
 
-      <Modal visible={editing !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => { if (!busy) setEditing(null); }}>
+      <Modal visible={editing !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => { if (!busy) close(); }}>
         {/* The link field and Save sit low: the sheet scrolls them above the keyboard. */}
         <AndroidKeyboardSpace style={{ backgroundColor: colors.background }}>
           {/* Android: the sheet is a whole window and takes the page's light clock, so the green stays behind the clock. */}
@@ -293,7 +299,7 @@ export default function CoachAppointmentTypesScreen({ route }: { route?: RoutePr
               </View>
               {error ? <Text style={[typography.bodySmall, { color: colors.error }]} testID="coach-type-error" accessibilityLiveRegion="polite">{error}</Text> : null}
               <PrimaryButton label="Save" onPress={save} loading={busy} style={styles.save} testID="coach-type-save" />
-              <Pressable onPress={() => setEditing(null)} disabled={busy} accessibilityRole="button" accessibilityLabel="Close" style={[outlined, styles.underSave]}>
+              <Pressable onPress={close} disabled={busy} accessibilityRole="button" accessibilityLabel="Close" style={[outlined, styles.underSave]}>
                 <Text style={buttonWord} maxFontSizeMultiplier={1.6}>Close</Text>
               </Pressable>
             </View>

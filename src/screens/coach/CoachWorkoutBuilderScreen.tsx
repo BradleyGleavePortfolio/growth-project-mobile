@@ -98,6 +98,7 @@ import {
   type WorkoutBuilderWorkingCopy,
 } from './workoutBuilderAutosaveDiff';
 import { describeAutosaveRefusal, isRemoved } from './workoutBuilderAccess';
+import { dropIfEmpty } from './emptyWorkout';
 import BuilderExercisePage from '../../components/coach/workout-builder/BuilderExercisePage';
 import BuilderRows, { workoutLine } from '../../components/coach/workout-builder/BuilderRows';
 import BuilderMenu, { minutesOf, typeWord, type MenuLine } from '../../components/coach/workout-builder/BuilderMenu';
@@ -904,6 +905,23 @@ export default function CoachWorkoutBuilderScreen() {
   const askedRef = useRef(false);
   const statusRef = useRef<AiBuilderStatus | undefined>(route.params?.roman);
   const { close: closeAdding } = adding;
+  // REAL-MENDS-1: a workout that was made for Roman alone goes again when its page is left with nothing in it. It is known by how its
+  // page opens: on a saved workout, with Roman's field, and no client's copy. `openedRef`: the saved one stands in the place of this page.
+  const openedRef = useRef(false);
+  /** Roman's change was sent and no answer came: it may still arrive, so the workout stays. */
+  const mayComeRef = useRef(false);
+  const madeForRoman = Boolean(route.params?.openAi) && !clientId ? planId : undefined;
+  const dropEmpty = useCallback(() => {
+    const id = madeForRoman ?? madeRef.current?.id;
+    const page = pageRef.current;
+    const blank = page.rows.length === 0 && ['', NEW_WORKOUT_NAME].includes(page.name.trim()) && !page.duration.trim() && page.type === 'strength';
+    if (id && blank && !autosaveHasPendingRef.current && !openedRef.current && !mayComeRef.current) void dropIfEmpty(qc, id);
+  }, [madeForRoman, qc]);
+  useEffect(() => {
+    const signedIn = signInNow();
+    // A moment later, so that only a page that has really gone counts. A save that still runs does it when it ends (onSave).
+    return () => { setTimeout(() => { if (pageGoneRef.current && !savingRef.current && signInNow() === signedIn) dropEmpty(); }, 0); };
+  }, [dropEmpty]);
   /**
    * The save of a whole page: a new workout, or with autosave switched off any. One that exists and saves by itself has none.
    * BUILDER-TOP-2-M: the first exercise makes a new workout ("add"), which then opens as the saved one in the place of this page.
@@ -961,6 +979,7 @@ export default function CoachWorkoutBuilderScreen() {
       // stands is answered first.
       const stands = !(await askingRef.current) && !pageGoneRef.current && !isOver();
       savedRef.current = stands;
+      openedRef.current = stands;
       if (stands) {
         // This page and no other, as "Leave" does: one that lies on top of it stays there, and Ask AI does not open over that.
         const saves = why === 'ai' && (navigation.isFocused?.() ?? true) ? { planId: id, openAi: true, roman: statusRef.current } : { planId: id, y: room.y, roman: statusRef.current };
@@ -976,8 +995,9 @@ export default function CoachWorkoutBuilderScreen() {
     } finally {
       ended();
       openPage();
+      if (pageGoneRef.current && !isOver()) dropEmpty();
     }
-  }, [closeAdding, createMut, name, navigation, openPage, planId, qc, room, route.name, setExercisesMut, shutPage, updateMut]);
+  }, [closeAdding, createMut, dropEmpty, name, navigation, openPage, planId, qc, room, route.name, setExercisesMut, shutPage, updateMut]);
   saveNewRef.current = featureFlags.mwbAutosave && !isEditing ? () => void onSave('add') : null;
 
   // MWB-4 #237 R10 (P1): the status pill renders the hook's own `autosave.status`
@@ -1233,6 +1253,7 @@ export default function CoachWorkoutBuilderScreen() {
   const clientFirst = route.params?.clientName?.trim().split(/\s+/)[0] || 'this client';
   const ai = useAiBuilder({ planId, isBlank, prepare: aiPrepare, onApplied: aiOnApplied, clientId, known: route.params?.roman, held: romanRef });
   statusRef.current = ai.status ?? undefined;
+  mayComeRef.current = mayComeRef.current || ai.unanswered;
   const wish = useWish(ai);
   const { write: writeWish, setOpen: setAsks, open: asks } = wish;
   useEffect(() => {

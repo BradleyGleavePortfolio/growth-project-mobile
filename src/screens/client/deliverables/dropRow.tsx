@@ -41,6 +41,7 @@ import type {
   ScheduledDropAssetType,
   ScheduledDropView,
 } from '../../../api/clientPaymentsApi';
+import { calendarDaysBetween } from '../../../utils/date';
 import { openPurchasedMedia } from './openPurchasedMedia';
 
 // ─── Asset-type display tables ──────────────────────────────────────────────
@@ -80,36 +81,22 @@ export function buyerStatusOf(drop: ScheduledDropView): BuyerStatus | null {
   return null;
 }
 
-/**
- * "Unlocks in 3 days" / "Unlocks May 31" / "Unlocks today" formatting.
- * Built on `Intl.RelativeTimeFormat` so the wording matches the device
- * locale; absolute fallback uses the user's local calendar.
- */
+/** "in 3 days". Written here: the engine of the phone has no Intl.RelativeTimeFormat. */
+const inSome = (n: number, unit: string) => `in ${n} ${unit}${n === 1 ? '' : 's'}`;
+
+/** "Unlocks in 3 days" / "Unlocks tomorrow" / "Unlocks May 31", on the phone's own calendar. */
 export function formatUnlockAt(iso: string | null): string {
   if (!iso) return '';
   const ts = Date.parse(iso);
   if (Number.isNaN(ts)) return '';
   const now = Date.now();
   const diffMs = ts - now;
-  const absMs = Math.abs(diffMs);
-  if (absMs < 60_000) return 'Unlocks shortly';
-  let rtf: Intl.RelativeTimeFormat | null = null;
-  try {
-    rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
-  } catch {
-    rtf = null;
-  }
-  if (absMs < 60 * 60_000) {
-    const mins = Math.round(diffMs / 60_000);
-    return rtf ? `Unlocks ${rtf.format(mins, 'minute')}` : `Unlocks in ${Math.max(1, mins)}m`;
-  }
-  if (absMs < 24 * 60 * 60_000) {
-    const hrs = Math.round(diffMs / (60 * 60_000));
-    return rtf ? `Unlocks ${rtf.format(hrs, 'hour')}` : `Unlocks in ${Math.max(1, hrs)}h`;
-  }
-  if (absMs < 7 * 24 * 60 * 60_000) {
-    const days = Math.round(diffMs / (24 * 60 * 60_000));
-    return rtf ? `Unlocks ${rtf.format(days, 'day')}` : `Unlocks in ${Math.max(1, days)}d`;
+  if (diffMs < 60_000) return 'Unlocks shortly';
+  if (diffMs < 60 * 60_000) return `Unlocks ${inSome(Math.round(diffMs / 60_000), 'minute')}`;
+  if (diffMs < 24 * 60 * 60_000) return `Unlocks ${inSome(Math.round(diffMs / (60 * 60_000)), 'hour')}`;
+  if (diffMs < 7 * 24 * 60 * 60_000) {
+    const days = calendarDaysBetween(new Date(now), new Date(ts)); // a day's piece opens at 0:00: in the evening, that of the day after tomorrow is near
+    return days === 1 ? 'Unlocks tomorrow' : `Unlocks ${inSome(days, 'day')}`;
   }
   const d = new Date(ts);
   return `Unlocks ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;

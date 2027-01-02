@@ -13,22 +13,17 @@
  *   streak math, weekly bucketing, "today's macros" lookups, and any other
  *   per-day key derived from `Date`. See audit P0-3 / P0-4.
  *
- * Uses `Intl.DateTimeFormat('en-CA', ...)` because `en-CA` natively formats
- * as `YYYY-MM-DD`, sidestepping locale-specific separators and any DST
- * gotchas that `setDate()` arithmetic introduces.
+ * PHONE-ONLY: the three numbers are read out of the US date ("05/21/2026"), not taken from `en-CA`. A phone formats with the
+ * locale data of its own system, and with CLDR 42 (ICU 72) `en-CA` writes 05/21/2026 too, no `YYYY-MM-DD`.
  */
 import { generateIdempotencyKey } from './idempotency';
 
+const DAY_NUMBERS = { year: 'numeric', month: '2-digit', day: '2-digit' } as const;
 const bucketFormatterCache = new Map<string, Intl.DateTimeFormat>();
 function bucketFormatterFor(timeZone: string): Intl.DateTimeFormat {
   let f = bucketFormatterCache.get(timeZone);
   if (!f) {
-    f = new Intl.DateTimeFormat('en-CA', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      timeZone,
-    });
+    f = new Intl.DateTimeFormat('en-US', { ...DAY_NUMBERS, timeZone });
     bucketFormatterCache.set(timeZone, f);
   }
   return f;
@@ -42,8 +37,9 @@ export function bucketDateLocal(date: Date = new Date(), timeZone?: string): str
   const zone = timeZone || new Intl.DateTimeFormat().resolvedOptions().timeZone;
   const fmt = zone
     ? bucketFormatterFor(zone)
-    : new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' });
-  return fmt.format(date);
+    : new Intl.DateTimeFormat('en-US', DAY_NUMBERS);
+  const [month, day, year] = fmt.format(date).split('/');
+  return `${year}-${month}-${day}`;
 }
 
 /**
@@ -71,10 +67,14 @@ export function dateText(at: Date | number, form: keyof typeof DATE_FORMS, timeZ
   return new Date(at).toLocaleDateString('en-US', { ...DATE_FORMS[form], ...(timeZone ? { timeZone } : null) });
 }
 
-/** "October 14 at 9:05 AM". Newer phones put a narrow space before AM; this one is always a plain space. */
+/** "9:05 AM". Newer phones put a narrow space before AM; this one is always a plain space. */
+export function timeText(at: Date | number): string {
+  return new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\u202f/g, ' ');
+}
+
+/** "October 14 at 9:05 AM". */
 export function dateTimeText(at: Date | number): string {
-  const clock = new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-  return `${dateText(at, 'long')} at ${clock.replace(/\u202f/g, ' ')}`;
+  return `${dateText(at, 'long')} at ${timeText(at)}`;
 }
 
 /** A plain day, "2026-10-14", as "Wednesday, October 14", or in another of the forms: no zone moves it. */
@@ -155,10 +155,16 @@ export function generateId(): string {
   return Date.now().toString(36) + uuid.replace(/-/g, '').slice(0, 8);
 }
 
+/** Counted on the calendar alone: a phone that changed its time zone with the app open may still keep the old one for `Date`. */
 export function addDays(dateStr: string, days: number): string {
-  const date = new Date(dateStr + 'T00:00:00');
-  date.setDate(date.getDate() + days);
-  return bucketDateLocal(date);
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+/** Calendar days from one moment to another on this phone, not spans of 24 hours: last night is 1 day ago at breakfast. */
+export function calendarDaysBetween(from: Date, to: Date): number {
+  const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000;
+  return day(to) - day(from);
 }
 
 /**

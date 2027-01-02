@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
   statValue: { ...typography.h1, fontVariant: FIGURES, marginTop: 4 },
   urgent: { flexDirection: 'row', alignItems: 'center', gap: 16, borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 6, marginBottom: 4 },
   urgentName: { ...typography.h1, marginTop: 2 },
-  factor: { fontFamily: typography.display.fontFamily, fontStyle: 'italic', fontSize: 17, lineHeight: 22 },
+  factor: { fontFamily: typography.display.fontFamily, fontSize: 17, lineHeight: 22 },
   when: { ...typography.bodySmall, fontStyle: 'normal' },
   row: { minHeight: layout.rowMinHeight, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 14, borderBottomWidth: StyleSheet.hairlineWidth },
   grow: { flex: 1 },

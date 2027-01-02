@@ -17,6 +17,7 @@ import RomanChatScreen from '../screens/roman/RomanChatScreen';
 import ClientDetailScreen from '../screens/coach/ClientDetailScreen';
 import ClientPlanScreen, { type ClientPlanParamList } from '../screens/coach/client-plan/ClientPlanScreen';
 import ProgramsStackNavigator from './ProgramsStackNavigator';
+import { backToSettings } from './backToHome';
 // Codes: the b#658 Codes screen when the server has code tools on, else the legacy InviteCodesScreen.
 import CoachCodesEntry from '../screens/coach/CoachCodesEntry';
 import ClientMessagesScreen from '../screens/coach/ClientMessagesScreen';
@@ -38,7 +39,7 @@ import TrustCenterScreen from '../screens/TrustCenterScreen';
 // reach production binaries.
 import CoachBriefScreen from '../screens/coach/CoachBriefScreen';
 import CoachBriefListScreen, { type CoachBriefListParams } from '../screens/coach/brief/CoachBriefListScreen';
-import CoachBriefLightScreen from '../screens/coach/brief/CoachBriefLightScreen';
+import CoachBriefLightScreen, { type CoachBriefParams } from '../screens/coach/brief/CoachBriefLightScreen';
 import { featureFlags } from '../config/featureFlags';
 import { IMPORT_FROM_OTHER_APPS_READY } from '../config/importAvailability';
 // Community v1-6 — coach community sub-stack (six screens). Mounted as a
@@ -74,6 +75,7 @@ import CoachInvitesScreen from '../screens/coach/CoachInvitesScreen';
 import CoachAvailabilityEditorScreen from '../screens/coach/CoachAvailabilityEditorScreen';
 import CoachBookingInboxScreen from '../screens/coach/CoachBookingInboxScreen';
 import CoachSessionScreen from '../screens/coach/session/CoachSessionScreen';
+import ClientFoodScreen, { type ClientFoodParamList } from '../screens/coach/client-food/ClientFoodScreen';
 import CallPageScreen, { type CallPageParamList } from '../screens/coach/call-page/CallPageScreen';
 // S-SCHED — appointment types manager + time off, next to Availability.
 import CoachAppointmentTypesScreen from '../screens/coach/CoachAppointmentTypesScreen';
@@ -200,7 +202,7 @@ export type SafetyAlertParams = {
   sentAt: string;
 };
 
-type CoachSetupParams = { section: 'get_paid' | 'invite' } | undefined;
+type CoachSetupParams = { section: 'get_paid' | 'invite'; from?: 'home' } | undefined;
 
 export type ClientsStackParamList = {
   /** view 'needs' (lookup flag on): the Needs you list at any roster size, for the coach Home's Needs you tile. */
@@ -216,8 +218,9 @@ export type ClientsStackParamList = {
   GiveWorkout: { planId: string; name: string; clientIds: string[] };
   SeveralGiven: { run: number };
   /** initialTab: opens on that tab (the daily brief opens Workouts). */
-  ClientDetail: { clientId: string; clientName: string; initialTab?: 'workouts' | 'logs' | 'timeline' | 'progress' };
+  ClientDetail: { clientId: string; clientName: string; initialTab?: 'workouts' | 'timeline' | 'progress' };
   ClientPlan: ClientPlanParamList['ClientPlan'];
+  ClientFood: ClientFoodParamList['ClientFood'];
   /** CALL-PAGE: one page before the weekly call, with the coach's private notes. */
   CallPage: CallPageParamList['CallPage'];
   /**
@@ -233,7 +236,7 @@ export type ClientsStackParamList = {
    * weekly insight screen. Optional and ignored on screens that don't
    * support it.
    */
-  ClientMessages: { clientId: string; clientName: string; initialDraft?: string };
+  ClientMessages: { clientId: string; clientName: string; initialDraft?: string; from?: 'file' };
   InviteCodes: undefined;
   BloodworkReviewQueue: undefined;
   // Sprint B-2 coach surfaces — closed by this PR.
@@ -311,7 +314,7 @@ export type SettingsStackParamList = {
   Billing: undefined;
   TrustCenter: undefined;
   // Wave 11 — runtime scaffolding (flag-gated; safe to mount).
-  CoachBrief: undefined;
+  CoachBrief: CoachBriefParams | undefined;
   /** BRIEFA: the clients behind one brief row ("See weight logs"); behind coachBrief and coachBriefGate. */
   CoachBriefList: CoachBriefListParams;
   // Phase 11 Track 9 — Crisp support inbox.
@@ -333,7 +336,7 @@ export type SettingsStackParamList = {
   CoachConnect: undefined;
   /** S-COACH — wizard "Get paid" / "Invite" steps, reachable after setup. */
   CoachSetup: CoachSetupParams;
-  CoachPackagesList: undefined;
+  CoachPackagesList: { from?: 'home' } | undefined;
   CoachPackageEdit: { packageId: string | null };
   CoachPackageSubscribers: { packageId: string; title: string };
   /** PR-17 M2 — coach package content-authoring screen. */
@@ -437,6 +440,7 @@ function HeaderBell({ onPress, besideGear = false }: { onPress: () => void; besi
 function ClientsStackNavigator() {
   return (
     <ClientsStack.Navigator
+      screenListeners={backToSettings}
       screenOptions={({ navigation }) => ({
         headerShown: false,
         contentStyle: { backgroundColor: Colors.background },
@@ -447,6 +451,7 @@ function ClientsStackNavigator() {
       <ClientsStack.Screen name="ClientsList"       component={ClientsListScreen} />
       <ClientsStack.Screen name="ClientDetail"      component={ClientDetailScreen} />
       <ClientsStack.Screen name="ClientPlan"        component={ClientPlanScreen} />
+      <ClientsStack.Screen name="ClientFood"        component={ClientFoodScreen} />
       <ClientsStack.Screen name="CallPage"          component={CallPageScreen} />
       {featureFlags.communityWearablePrompts ? (
         <ClientsStack.Screen
@@ -617,6 +622,8 @@ function SettingsStackNavigator({ initialRouteName }: { initialRouteName?: keyof
         <SettingsStack.Screen
           name="CoachBrief"
           component={featureFlags.coachBriefGate ? CoachBriefLightScreen : CoachBriefScreen}
+          // Concept A has its own ways out, all to Home; a swipe would end on the Settings page underneath.
+          options={{ gestureEnabled: !featureFlags.coachBriefGate }}
         />
       )}
       {featureFlags.coachBrief && featureFlags.coachBriefGate && (
@@ -722,6 +729,7 @@ function CalendarStackNavigator() {
   const [week, setWeek] = useState(false); // the coach's week stands: only a server that has it books a session
   return (
     <WeekStands.Provider value={setWeek}><CalendarStack.Navigator
+      screenListeners={backToSettings}
       screenOptions={{
         headerShown: true,
         headerTitle: '',
@@ -878,8 +886,9 @@ export function useCoachUnreadPolling(): number | undefined {
     };
     refresh();
     // The spaces home came to the front or was pulled (readUnreadAgain); two within a second are one read.
-    const again = () => {
-      if (Math.abs(Date.now() - wanted) < 1000) return;
+    // `now`: a chat was read (chatWasRead), which an answer already on its way does not know yet.
+    const again = (now = false) => {
+      if (!now && Math.abs(Date.now() - wanted) < 1000) return;
       wanted = Date.now();
       refresh();
     };
