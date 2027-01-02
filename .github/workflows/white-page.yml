@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: white-page-bars
+  group: white-page-laps
   cancel-in-progress: false
 
 env:
@@ -30,8 +30,11 @@ jobs:
       fail-fast: false
       matrix:
         part:
-          - { name: bars-old, laps: 'gc-pages-old:driver:fast:16:moving-gc gc-bars-old:stress:fast:5:moving-gc', bars: old }
-          - { name: bars-new, laps: 'gc-pages-new:driver:fast:16:moving-gc gc-bars-new:stress:fast:5:moving-gc', bars: new }
+          - { name: old-1, code: e407a8f0f6d5f356e5357f837d77a688977b7538, laps: 'home-old:home:person:14:moving gc-pages-old:driver:fast:7:moving-gc' }
+          - { name: still-1, code: aeff2b571a2a4339483066eb3ee8aa6769868284, laps: 'home-still:home:person:14:moving gc-pages-still:driver:fast:7:moving-gc' }
+          - { name: old-2, code: e407a8f0f6d5f356e5357f837d77a688977b7538, laps: 'home-old:home:person:14:moving gc-bars-old:stress:fast:5:moving-gc' }
+          - { name: still-2, code: aeff2b571a2a4339483066eb3ee8aa6769868284, laps: 'home-still:home:person:14:moving gc-bars-still:stress:fast:5:moving-gc' }
+          - { name: still-progress, code: aeff2b571a2a4339483066eb3ee8aa6769868284, laps: 'progress-still:progress:person:12:moving gc-progress-still:progress:fast:5:moving-gc' }
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -72,22 +75,12 @@ jobs:
           EXPO_PUBLIC_WALK_CTRL: https://localhost:8443/__walk
         run: |
           mv app/walk.apk app/app.apk
-          cp -r scripts/every-page old/scripts/; cp -r .github/every-page old/.github/; mkdir -p old/src/everyPage; cp src/everyPage/driver.ts old/src/everyPage/
+          cp -r scripts/every-page old/scripts/; cp -r .github/every-page old/.github/; mkdir -p old/src/everyPage; cp src/everyPage/*.ts* old/src/everyPage/; cp index.ts old/index.ts
           cd old; npm ci
-          sed -i "s#^import 'react-native-get-random-values';#&\nimport './src/everyPage/driver';#" index.ts; grep -c everyPage index.ts
+          grep -c everyPage index.ts
           sed -i 's#^const navigationRef = createNavigationContainerRef.*#&\n(globalThis as any).__nav = navigationRef;#' src/navigation/RootNavigator.tsx; grep -n -A1 '^const navigationRef' src/navigation/RootNavigator.tsx; grep -q __nav src/navigation/RootNavigator.tsx
           set -a; eval "$(node .github/every-page/env.js | sed "s/=\(.*\)/='\1'/")"; set +a
           bash scripts/every-page/bundle.sh ../app ../app/walk.apk; cd ..; rm -rf old app/app.apk
-      - name: This commit's pages put into the file, with the waiting bars of today or the mended ones
-        if: matrix.part.bars
-        env:
-          EXPO_PUBLIC_WALK_CTRL: https://localhost:8443/__walk
-        run: |
-          mv app/walk.apk app/app.apk; npm ci
-          [ '${{ matrix.part.bars }}' = new ] || cp .github/every-page/Skeleton.old.txt src/ui/skeletons/Skeleton.tsx
-          grep -c "from 'react-native-reanimated'" src/ui/skeletons/Skeleton.tsx || true
-          set -a; eval "$(node .github/every-page/env.js | sed "s/=\(.*\)/='\1'/")"; set +a
-          bash scripts/every-page/bundle.sh app app/walk.apk; rm app/app.apk; rm -rf node_modules
       - name: Packages of the server
         working-directory: be
         run: npm ci

@@ -38,12 +38,14 @@ for lap in ${LOOP_LAPS:?}; do IFS=: read -r name by pace min what <<< "$lap"; l=
   say "lap $name: $by, $pace, $min minutes, animations $(adb shell settings get global transition_animation_scale | tr -d '\r') (0 is off)"
   # gc: the phone cleans its memory four times a second (the app itself does it when the system asks with this signal), which stops its threads for a moment: seen just before two of the three empty pages
   gc=; case $what in *gc*) adb shell "while true; do p=\$(pidof $APP); [ -n \"\$p\" ] && kill -10 \$p; sleep 0.25; done" > /dev/null 2>&1 & gc=$!;; esac
-  PHONE=android WALK_OUT=$l WALK_WHO=coach LOOP_BY=$by LOOP_PACE=$pace LOOP_MIN=$min timeout $((min * 60 + 420)) node "$HERE/walk.js" > >(tee "$l/console.log") 2>&1; rc=$?; sleep 1; [ -z "$gc" ] || kill $gc; adb shell "pkill -f 'kill -10'" 2> /dev/null; echo "memory cleaned: $(grep -c 'GC freed' "$OUT/log-everything.txt")"
+  PHONE=android WALK_OUT=$l LOOP_BY=$by LOOP_PACE=$pace LOOP_MIN=$min timeout $((min * 60 + 420)) node "$HERE/walk.js" > >(tee "$l/console.log") 2>&1; rc=$?; sleep 1; [ -z "$gc" ] || kill $gc; adb shell "pkill -f 'kill -10'" 2> /dev/null; echo "memory cleaned: $(grep -c 'GC freed' "$OUT/log-everything.txt")"
   say "lap $name ended with $rc. $(cat "$l/opened.txt" 2> /dev/null || echo 'It wrote no count.')"
   bash "$HERE/pictures-to-log.sh" "$l" "$name"
 done
 kill $log; adb logcat -d -b crash > "$OUT/log-crash.txt"
 echo "crashes of the app: $(grep -cE "Process: $APP|>>> $APP <<<" "$OUT/log-crash.txt")"; head -c 20000 "$OUT/log-crash.txt"
+echo '--- the three sentences of the order, and the end of the app, counted in the whole log'
+for w in 'handleHostException' 'WHITEPAGE: swallowed' 'updateProps.*Unable to find viewState' 'Unable to find viewState' 'addViewAt: Unable to find viewState' 'Mapped property node does not exist' 'GC freed'; do echo "COUNT $(grep -cE "$w" "$OUT/log-everything.txt") lines: $w"; done
 echo '--- what React Native said of its own end'; grep -E 'handleHostException|WHITEPAGE|UIFrameGuarded|Unhandled SoftException|AppContext was destroyed' "$OUT/log-everything.txt" | cut -c1-500 | head -120
 echo '--- warnings and errors of the app, by kind'; grep -E ' [WEF] ' "$OUT/log-everything.txt" | sed -E 's/^.{31,33} [WEF] //; s/[0-9]+/#/g' | cut -c1-200 | sort | uniq -c | sort -rn | head -60
 gzip -9 "$OUT/log-everything.txt"; grep -E 'query\[' "$OUT/dns.log" | awk '{print $(NF-2)}' | sort | uniq -c | sort -rn | head -20

@@ -22,7 +22,7 @@ module.exports = async ({ cmd, wait, phone, step, signIn, restart, tipsAway, rea
     await restart(); await tipsAway(); await events();
   };
   const count = (k) => { state.openings++; state.per[k] = (state.per[k] || 0) + 1; };
-  if (!(await signIn('coach'))) { log('nobody could sign in'); save(); process.exit(1); }
+  if (!(await signIn(by === 'progress' ? 'client' : 'coach'))) { log('nobody could sign in'); save(); process.exit(1); }
   await tipsAway(); await events();
   const go = (...a) => ['go', ...a]; const C = { clientId: '$client', clientName: '$clientName' };
   const rows = [['Home', [['tab', 'Home']]], ['Actions', [go('CommandCenter', { tab: 'action-queue' })]], ['Clients', [go('ClientsStack', { screen: 'ClientsList', params: { view: 'needs' }, initial: false })]],
@@ -41,6 +41,12 @@ module.exports = async ({ cmd, wait, phone, step, signIn, restart, tipsAway, rea
   const taps = async (road) => {
     for (const k of road) { await pace(); note('tap ' + k); const [x, y] = T[k]; adb('shell', 'input', 'tap', String(x), String(y)); await pace(); const r = await alive(); count(k); if (!r) return white('tap ' + k + ' of ' + road.join(', ')); note('stands on ' + r.route.join(' > ')); if (told++ < 40) log('tap', k, '->', r.route.join(' > '), '|', r.words.slice(0, 5).join(' / ').slice(0, 120)); if (!person) await quiet(4000, 300); if (k === 'back' && (told % 10) === 0) await events(); }
   };
+  // One page mounted anew, looked at for a second or two, taken away again.
+  const home = async () => { note('Home anew'); const a = await cmd('fresh'); count('Home'); if (a.gone) return white('Home anew'); await quiet(10000, 400); await pace(); if (!person) await wait(200); if (!(await alive())) return white('Home stands'); await events(); };
+  const progress = async () => { // left after a moment that is never the same, so also while the line of the chart still draws itself
+    note('Progress'); let a = await cmd('go', { name: 'Home', params: { screen: 'Progress', initial: false } }); count('Progress'); if (a.gone) return white('Progress opens'); if (!a.ok) { state.missed.Progress = (state.missed.Progress || 0) + 1; }
+    await wait(150 + Math.random() * (person ? 2000 : 900)); if (state.openings === 3) { await quiet(8000, 600); await phone.picture(path.join(OUT, 'pics', 'progress.png')); }
+    note('away'); a = await cmd('fresh'); if (a.gone) return white('Progress left'); await wait(person ? 1000 + Math.random() * 1000 : 250); if (!(await alive())) return white('Progress left'); if (state.openings % 10 === 0) await events(); };
   // As a person in the morning: the app is started, the first pages are opened by real taps one to two seconds apart, and the app is closed.
   const cold = async (i) => {
     await phone.stop(); await wait(700); note('start'); await phone.start(); let r = null; for (let k = 0; k < 40 && !r?.route?.length; k++) { r = (await cmd('read', {}, 5000)).is; if (!r) await wait(300); }
@@ -55,6 +61,6 @@ module.exports = async ({ cmd, wait, phone, step, signIn, restart, tipsAway, rea
     while (Date.now() < end) { await wait(1500); const a = await on(); if (a.ok) { now = a.is; state.openings = before + now; continue; } if (!a.gone) { log('stress', a.error); break; } await white('bars taken away'); before = state.openings; save(); await on(); }
     await phone.picture(path.join(OUT, 'pics', 'bars.png'));
   } else
-  for (let i = 0; Date.now() < end && state.white.length < Number(process.env.LOOP_STOP || 99); i++) { if (by === 'cold') await cold(i); else { const list = by === 'taps' ? roads : rows; await (by === 'taps' ? taps : driver)(list[i % list.length]); } save(); if (i % 20 === 19) log(`${state.openings} openings, ${state.white.length} white pages`); }
+  for (let i = 0; Date.now() < end && state.white.length < Number(process.env.LOOP_STOP || 99); i++) { if (by === 'cold') await cold(i); else if (by === 'home') await home(); else if (by === 'progress') await progress(); else { const list = by === 'taps' ? roads : rows; await (by === 'taps' ? taps : driver)(list[i % list.length]); } save(); if (i % 20 === 19) log(`${state.openings} openings, ${state.white.length} white pages`); }
   const line = `LOOP ${by} ${state.pace}: ${state.white.length} white pages in ${state.openings} openings. ${JSON.stringify(state.per)}${state.starts ? ' starts ' + state.starts : ''}${Object.keys(state.missed).length ? ' missed ' + JSON.stringify(state.missed) : ''}`; log(line); fs.writeFileSync(path.join(OUT, 'opened.txt'), line + '\n'); save(); await wait(300); process.exit(0);
 };
