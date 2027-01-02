@@ -449,10 +449,12 @@ describe('UI-4 Search first (15 or more)', () => {
     mockGetClients.mockImplementation(async (status: string) => ({ data: status === 'archived' ? [] : MANY }));
     mockUnread.mockResolvedValue({ data: { total: 0, by_client: {} } });
     let answer: () => void = () => undefined;
-    const read = jest.spyOn(cacheStorage, 'getStringAsync').mockImplementationOnce((k) => new Promise((r) => { answer = () => r(mockCache.get(k)); }));
+    const held = new Promise<void>((r) => { answer = r; });
+    const recent = (k: string) => k === 'coach_lookup_recent:coach-1'; // the page reads other keys of this phone too
+    const read = jest.spyOn(cacheStorage, 'getStringAsync').mockImplementation(async (k) => { if (recent(k)) await held; return mockCache.get(k); });
     await render(<ClientLookupScreen navigation={page} />);
     await waitFor(() => expect(screen.getByTestId('lookup-count')).toBeTruthy());
-    expect([read.mock.calls.length, !!screen.queryByTestId('lookup-everyone'), !!screen.queryByText('Loading clients')]).toEqual([1, false, true]);
+    expect([read.mock.calls.filter(([k]) => recent(k)).length, !!screen.queryByTestId('lookup-everyone'), !!screen.queryByText('Loading clients')]).toEqual([1, false, true]);
     await act(async () => answer());
     expect([!!screen.queryByTestId('lookup-everyone'), !!screen.queryByTestId('lookup-row-m9')]).toEqual([true, true]);
     await fireEvent.press(screen.getByTestId('lookup-az-m0'));
