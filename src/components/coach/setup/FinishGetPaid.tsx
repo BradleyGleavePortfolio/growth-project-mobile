@@ -1,7 +1,7 @@
 /**
  * INVITE-STRIPE-STOP-M: what stands in place of sharing until Get paid is finished, drawn as on the page of a package
  * (CoachPackageEditScreen, ALM-D119 Option 1). The button opens Get paid over the page, so Back shows the page again.
- * A member of a team, whom Get paid refuses, is sent to Codes instead, and there reads who has to act (COACH-WORDS-M).
+ * A member of a team, whom Get paid refuses, is sent to Invite codes instead, and there reads who has to act (COACH-WORDS-M).
  */
 import React, { useRef } from "react";
 import {
@@ -70,7 +70,7 @@ export default function FinishGetPaid({
       });
     else page?.dispatch(StackActions.push("CoachSetup", params));
   };
-  const label = member ? "Codes" : "Get paid";
+  const label = member ? "Invite codes" : "Get paid";
   return (
     <View style={[styles.block, style]} testID="share-needs-get-paid">
       <Text style={[styles.sentence, sentenceStyle]}>

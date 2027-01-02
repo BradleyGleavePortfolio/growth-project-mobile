@@ -180,7 +180,8 @@ export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const lift = reduceMotion ? 0 : enter.interpolate({ inputRange: [0, 1], outputRange: [12, 0] });
-  const photosSaid = !photos ? '' : photos.items.length > 1 ? `${photos.items.length} photos.` : 'Photo.';
+  const by = isMe ? 'You. ' : ''; // the side and the colour tell it to the eye only
+  const photosSaid = !photos ? '' : by + (photos.items.length > 1 ? `${photos.items.length} photos.` : 'Photo.');
   const marks = `${message.edited ? ' Edited.' : ''}${message.pinned ? ' Pinned.' : ''} Long press for actions.`;
   const quoted = message.deleted ? undefined : message.parent?.body;
   const time = groupEnd ? timeB(message.created_at) : '';
@@ -199,8 +200,8 @@ export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent,
       delayLongPress={350}
       accessibilityRole="button"
       accessibilityLabel={message.deleted
-        ? 'Message deleted.'
-        : `${photosSaid && `${photosSaid} `}${card ? sharedCardLabel(card) : `Message: ${message.body}.`}${marks}`}
+        ? `${by}Message deleted.`
+        : `${photosSaid ? `${photosSaid} ` : by}${card ? sharedCardLabel(card) : `Message: ${message.body}.`}${marks}`}
       accessibilityHint="Long press for message actions."
       accessibilityValue={metaInside && time ? { text: time } : undefined} // the label says the rest
       style={({ pressed }) => [

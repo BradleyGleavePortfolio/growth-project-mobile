@@ -251,7 +251,7 @@ describe('tick and add', () => {
   it('COACH-BUILDS: a hold starts in seconds, a walk as one set of 20 minutes, a lift at 3 by 8, and the client\'s words say the same', async () => {
     const v = await open();
     await addExercises(v, 'seed:core-001', 'seed:cardio-018', BENCH);
-    expect(rowsOf(v).slice(1).map((r) => [r.name, r.numbers.split(' \u00b7 ')[0]])).toEqual([['Plank', '3 \u00d7 30 sec'], ['Incline Treadmill Walk', '1 \u00d7 1200 sec'], ['Barbell Bench Press', '3 \u00d7 8']]);
+    expect(rowsOf(v).slice(1).map((r) => [r.name, r.numbers.split(' \u00b7 ')[0]])).toEqual([['Plank', '3 \u00d7 30 sec'], ['Incline Treadmill Walk', '1 \u00d7 20 min'], ['Barbell Bench Press', '3 \u00d7 8']]);
     await openRow(v, 1);
     expect(v.getByTestId('builder-exercise-sees').props.accessibilityLabel).toBe('Your client sees, B, Plank, 3 sets of 30 seconds');
     await wait(2_000);

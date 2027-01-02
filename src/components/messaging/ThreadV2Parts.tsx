@@ -169,7 +169,8 @@ function EditMessageSheet({ draft, busy, onSave, onCancel }: EditSheetProps): Re
       {/* The sheet rises above the keyboard so Save stays in view (as LogPlannedMealButton). */}
       <KeyboardAvoidingView style={styles.backdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onCancel} accessibilityRole="button" accessibilityLabel="Cancel editing" />
-        <Pressable style={styles.sheet} onPress={() => undefined}>
+        {/* Not one element: VoiceOver would not reach the box, Cancel and Save inside it. */}
+        <Pressable accessible={false} style={styles.sheet} onPress={() => undefined}>
           <Text style={styles.sheetTitle}>Edit message</Text>
           <Text style={styles.sheetHint}>Both people see that the message was edited.</Text>
           <TextInput

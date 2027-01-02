@@ -477,7 +477,7 @@ describe("top room on the pages that already hold it (W3)", () => {
 // ─── Codes: W1 Back and title, W15 counts, W16 Rotate, U1 ────────────────────
 
 describe("Codes (CO_A)", () => {
-  it('W1: a 44 pt Back with chevron-back 24 goes back; the title "Codes" is a header in Cormorant 400 at 40', async () => {
+  it('W1: a 44 pt Back with chevron-back 24 goes back; the title "Invite codes" is a header in Cormorant 400 at 40', async () => {
     const { view, nav } = await mountCodes(47);
     const back = view.getByTestId("coach-codes-back");
     expect(back.props.accessibilityLabel).toBe("Back");
@@ -489,7 +489,7 @@ describe("Codes (CO_A)", () => {
     expect(icon.props.iconSize).toBe(24);
     await fireEvent.press(back);
     expect(nav.goBack).toHaveBeenCalledTimes(1);
-    const title = view.getByText("Codes");
+    const title = view.getByText("Invite codes");
     expect(title.props.accessibilityRole).toBe("header");
     expect(flat(title.props.style).fontFamily).toBe(
       "CormorantGaramond_400Regular",
@@ -499,7 +499,7 @@ describe("Codes (CO_A)", () => {
 
   it("W1: no Back when there is no back stack", async () => {
     const { view } = await mountCodes(47, false);
-    expect(view.getByText("Codes")).toBeTruthy();
+    expect(view.getByText("Invite codes")).toBeTruthy();
     expect(view.queryByTestId("coach-codes-back")).toBeNull();
     expect(view.queryByTestId("icon-arrow-back")).toBeNull();
     expect(view.queryByTestId("icon-chevron-back")).toBeNull();

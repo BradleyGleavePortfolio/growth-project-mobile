@@ -16,6 +16,7 @@ import {
   type WorkoutSession,
 } from './types';
 import type { OpenSafetyAlert } from './SafetyAlertCard';
+import { kcalText } from './thisWeek';
 import { mapCoachWorkoutSessions, newestWorkoutsFirst, workoutTimelineSubtitle, type CoachSessionRow } from '../../../utils/workout/workoutLogging';
 import { calendarDay, dayStart, instantDay, workoutDay } from '../../../utils/workout/workoutDay';
 import { setVolume } from '../../../utils/workout/exerciseUnit';
@@ -207,7 +208,7 @@ export function useClientDetailData(clientId: string, colors: ThemeColors, coach
           id: `food_${dateStr}`,
           type: 'food',
           title: `${info.count} meals logged`,
-          subtitle: `${Math.round(info.totalCals)} kcal total`,
+          subtitle: `${kcalText(Math.round(info.totalCals))} kcal total`,
           date: dateStr + 'T12:00:00',
           icon: 'restaurant',
           iconColor: colors.primary,

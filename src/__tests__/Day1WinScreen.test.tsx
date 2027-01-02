@@ -225,6 +225,13 @@ describe('Day1WinScreen — RTL mount', () => {
     },
   );
 
+  it('SPEAK-13: the card that was tapped says that it is chosen, and that it is busy', async () => {
+    mockComplete.mockReturnValue(new Promise(() => undefined));
+    const r = await render(<Day1WinScreen onComplete={jest.fn()} savedWin="first_meal" />);
+    await waitFor(() => expect(r.getByTestId('day1win-card-first_meal').props.accessibilityState).toMatchObject({ selected: true, busy: true }));
+    expect(r.getByTestId('day1win-card-logged_first_weight').props.accessibilityState).toMatchObject({ selected: false, busy: false });
+  });
+
   it('set_first_goal is not a card on main and sends no completion request', async () => {
     const r = await render(<Day1WinScreen onComplete={jest.fn()} />);
     expect(r.queryByTestId('day1win-card-set_first_goal')).toBeNull();

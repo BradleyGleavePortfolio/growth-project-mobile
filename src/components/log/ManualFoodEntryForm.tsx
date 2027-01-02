@@ -51,6 +51,7 @@ export default function ManualFoodEntryForm({ fields, onFieldChange, onBack, onS
       <Text style={styles.label}>{label}</Text>
       <TextInput
         style={[styles.input, styles.amount]}
+        accessibilityLabel={label}
         placeholder={placeholder}
         placeholderTextColor={sc.textMuted}
         keyboardType={keyboardType}
@@ -75,6 +76,7 @@ export default function ManualFoodEntryForm({ fields, onFieldChange, onBack, onS
       <Text style={styles.label}>Food name</Text>
       <TextInput
         style={[styles.input, styles.name]}
+        accessibilityLabel="Food name"
         placeholder="Food name"
         placeholderTextColor={sc.textMuted}
         value={fields.foodName}

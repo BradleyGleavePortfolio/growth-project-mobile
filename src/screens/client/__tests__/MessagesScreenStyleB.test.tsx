@@ -565,7 +565,7 @@ describe('R3: offline is the calm state the mockup draws', () => {
 describe('R4: every message bubble is at least 44 x 44 pt', () => {
   it.each([['sent', true], ['waiting', true], ['failed', true], ['sent', false]] as const)('a one-letter "k" (%s, mine=%s)', async (state, isMe) => {
     const u = await render(<StyleBBubble message={{ id: 'k', body: 'k', created_at: recent }} isMe={isMe} state={state} groupEnd animateIn={false} reduceMotion onLongPress={jest.fn()} onRetry={jest.fn()} />);
-    expect(flat(u.getByLabelText(/^Message: k\./))).toMatchObject({ minWidth: 44, minHeight: 44 });
+    expect(flat(u.getByLabelText(/Message: k\./))).toMatchObject({ minWidth: 44, minHeight: 44 });
   });
 });
 
@@ -595,7 +595,7 @@ describe('Style B motion and reach', () => {
 describe('SHARE-B: shareSendV1 on, c3StyleB off: a card sent from the share sheet waits in this thread too and sends once', () => {
   const CARD = { kind: 'weigh_in_run', value: 14, words: 'days in a row', from: '2026-10-04', to: '2026-10-17' } as const;
   const KEY = 'card-key-1';
-  const cards = (u: U) => u.queryAllByLabelText(/^Shared progress: 14 days in a row/);
+  const cards = (u: U) => u.queryAllByLabelText(/Shared progress: 14 days in a row/);
   const keys = () => posts.map((p) => p.key);
   beforeEach(() => {
     Object.assign(featureFlags, { c3StyleB: false, shareSendV1: true });
@@ -653,7 +653,7 @@ describe('SHARE-B: shareSendV1 on, c3StyleB off: a card sent from the share shee
     await ready(u);
     await act(async () => { await expect(sendCardViaOutbox('client-1', CARD, KEY)).resolves.toBe('failed'); });
     serve('ok');
-    await menu(u, /^Shared progress: 14 days in a row/, 'Send again');
+    await menu(u, /Shared progress: 14 days in a row/, 'Send again');
     await waitFor(() => expect(u.queryByLabelText('Not sent. Tap to send again')).toBeNull());
     expect([keys(), delivered.length, cards(u).length]).toEqual([[KEY, KEY], 1, 1]);
     expect(mockLegacySend).not.toHaveBeenCalled();

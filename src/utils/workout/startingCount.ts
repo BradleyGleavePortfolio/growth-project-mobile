@@ -6,6 +6,8 @@ import { exerciseById } from './exerciseSearch';
 import { unitOf, type ExerciseUnit } from './exerciseUnit';
 
 export interface StartingCount { sets: number; reps_or_duration_seconds: number; unit?: ExerciseUnit }
+/** The seconds a new exercise rests: 1:30. */
+export const STARTING_REST = 90;
 const LIFT: StartingCount = { sets: 3, reps_or_duration_seconds: 8 }; // no unit named, as a new row always was
 const HOLD: StartingCount = { sets: 3, reps_or_duration_seconds: 30, unit: 'seconds' };
 const STEADY: StartingCount = { sets: 1, reps_or_duration_seconds: 1200, unit: 'seconds' };
