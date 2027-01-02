@@ -806,7 +806,7 @@ function GuidedWords({ store, who, coachless, low }: { store: string; who: strin
   ] as const;
   return (
     <>
-      <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={low ? 1.1 : undefined}>Let this app read your numbers</Text>
+      <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={low ? 1 : undefined}>Let this app read your numbers</Text>
       <Text style={styles.guided}>This app is TGP Fitness. Your phone asks you next.</Text>
       <View style={styles.facts}>
         {facts.map(([name, words]) => (

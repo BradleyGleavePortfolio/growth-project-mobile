@@ -1,6 +1,6 @@
 /** WATCH-GUIDE-M: the parts the guide's pages are made of: the page, its numbered steps, its rows, and the drawn watches. */
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -18,14 +18,21 @@ export function Words({ children, style }: { children: string; style?: object })
   );
 }
 
+/** A low phone or large letters: the titles are smaller, so that the steps and the numbers stand over the buttons. */
+export function useLowPhone(): boolean {
+  const { height, fontScale } = useWindowDimensions();
+  return height / fontScale < 600;
+}
+
 /** One page: the place in the guide, one title, at most one line under it, and the buttons that stay in sight. */
 export function GuidePage({ kicker, title, lead, foot, onBack, testID, children }: {
   kicker?: string; title: string; lead?: string; foot?: React.ReactNode; onBack: () => void; testID: string; children?: React.ReactNode;
 }) {
+  const low = useLowPhone();
   return (
     <Screen testID={testID} keyboardAware={false} header={<ScreenTopBar onBack={onBack} testID={`${testID}-bar`} />} footer={foot}>
       {kicker ? <Text style={styles.kicker}>{kicker}</Text> : null}
-      <Headline level="h1">{title}</Headline>
+      <Headline level={low ? 'h2' : 'h1'}>{title}</Headline>
       {lead ? <Words style={styles.lead}>{lead}</Words> : null}
       <View style={styles.body}>{children}</View>
     </Screen>

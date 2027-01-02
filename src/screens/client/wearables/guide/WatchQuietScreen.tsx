@@ -8,7 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors, gold, lightTokens, radius, spacing, typography } from '../../../../theme/tokens';
 import { Headline, PrimaryButton, Screen } from '../../../../ui';
 import { HealthBar, healthContent, HealthMasthead } from '../healthStyleC';
-import { LinkWords, Words } from './guideParts';
+import { LinkWords, useLowPhone, Words } from './guideParts';
 import { openMakerApp } from './openMaker';
 import { useGuide, useGuideNumbers, useLookAgain } from './useGuide';
 import { appName, watchOf, type Watch } from './watches';
@@ -34,6 +34,7 @@ export default function WatchQuietScreen() {
   const app = appName(watch);
   const { look, looking, said } = useLookAgain(n.readNights, n.today, { found: () => g.result(watch.id), notConnected: () => g.push({ page: 'steps', watch: watch.id }) });
   const [failed, setFailed] = useState(false);
+  const low = useLowPhone();
   const here = n.nights[0] === n.today;
   const { result } = g;
   useEffect(() => {
@@ -49,7 +50,7 @@ export default function WatchQuietScreen() {
       edges={['top']}
       testID="watch-quiet"
       keyboardAware={false}
-      header={<HealthBar onBack={g.back} testID="watch-quiet-back" />}
+      header={<HealthBar onBack={g.back} title={low ? 'Connected devices' : undefined} testID="watch-quiet-back" />}
       contentStyle={healthContent}
       footer={<>
         {note ? <Words>{note}</Words> : null}
@@ -57,9 +58,9 @@ export default function WatchQuietScreen() {
         {watch.app ? <LinkWords label={again} onPress={() => { setFailed(false); void look(); }} /> : <PrimaryButton label={again} loading={looking} onPress={() => void look()} />}
       </>}
     >
-      <HealthMasthead eyebrow="Health data" title="Connected devices" testID="watch-quiet-masthead" />
-      <View style={styles.body}>
-        <Headline level="h2">{n.nights[0] ? `No sleep since ${weekday(n.nights[0])}` : 'No sleep for a week'}</Headline>
+      {low ? null : <HealthMasthead eyebrow="Health data" title="Connected devices" testID="watch-quiet-masthead" />}
+      <View style={[styles.body, low && styles.bodyLow]}>
+        <Headline level={low ? 'h3' : 'h2'}>{n.nights[0] ? `No sleep since ${weekday(n.nights[0])}` : 'No sleep for a week'}</Headline>
         <Words>{watch[g.phone]?.whenOpened ? `Open ${app} once. Your ${watch.wears} passes its nights on when that app is open.` : `Open ${app} once and look if your nights are there.`}</Words>
         <View>
           <Stop mark="done" name={watch.id === 'other' ? 'Your watch' : watch.name} button={{ label: 'Change', onPress: () => g.push({ page: 'question' }) }} />
@@ -93,6 +94,7 @@ function Stop({ mark, name, words, button, last = false }: { mark: 'done' | 'loo
 
 const styles = StyleSheet.create({
   body: { paddingHorizontal: spacing.xl, paddingTop: spacing.xl, paddingBottom: spacing.xl, gap: spacing.md },
+  bodyLow: { paddingTop: spacing.md, gap: spacing.sm },
   stop: { flexDirection: 'row', gap: spacing.md },
   rail: { alignItems: 'center', width: 24 },
   dot: { width: 24, height: 24, borderRadius: radius.pill, backgroundColor: colors.forest, alignItems: 'center', justifyContent: 'center' },
