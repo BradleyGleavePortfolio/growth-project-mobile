@@ -284,6 +284,8 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
     setPeek(null);
     const p = { clientId: c.id, clientName: rosterDisplayName(c) };
     if (t.screen === 'ClientDetail') navigation.navigate('ClientDetail', t.tab ? { ...p, initialTab: t.tab } : p);
+    // FAST-FOOD-M: over the client's file, as from the file itself, so Back leads there and not to this list.
+    else if (t.screen === 'ClientFood') { navigation.navigate('ClientDetail', p); navigation.navigate('ClientFood', p); }
     else if (t.screen === 'ClientPayments') navigation.navigate('ClientPayments', p);
     // #CARD-MESSAGE-ALL, #COACH-CHAT-BACK: with the six tabs the chat opens in Messages over the inbox; off, over this list.
     else openInboxChat(navigation, c.id, p.clientName);

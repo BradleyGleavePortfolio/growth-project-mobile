@@ -39,7 +39,7 @@ const consent = () => ({
   data: { client_id: 'client-1', coach_id: 'coach-1', consents: SCOPES.map((scope) => ({ scope, granted: true })) },
 });
 const http400 = Object.assign(new Error('HTTP 400'), { response: { status: 400 } });
-const INTRO = 'Your coach sees your workouts, food logs, weigh-ins, check-ins and habits.';
+const INTRO = 'Your coach sees your workouts, food logs, fasts, weigh-ins, check-ins and habits.';
 const devices = (health: string) =>
   `Your coach also sees data from ${health} and other devices you connect. To stop new data, disconnect it in Connected devices or turn TGP Fitness off in your phone's ${health} permissions. Data already shared stays with your coach.`;
 
