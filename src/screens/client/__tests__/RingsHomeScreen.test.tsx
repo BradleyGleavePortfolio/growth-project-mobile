@@ -198,7 +198,8 @@ function sleepData(day: string): WearableSamplesResponse {
 // A bucket that names no provider and no sample, as the backend answers when the source synced only the other bucket.
 const NOTHING: WearableSamplesResponse = { ...sleepData('2020-01-01'), series: [] };
 const STEPS_TODAY = {
-  series: [{ metric: 'STEPS', provider_used: 'APPLE_HEALTHKIT', sample_count: 1, samples: [],
+  series: [{ metric: 'STEPS', provider_used: 'APPLE_HEALTHKIT', sample_count: 1,
+    samples: [{ start_at: new Date().toISOString(), end_at: new Date().toISOString(), value: 6412, provider: 'APPLE_HEALTHKIT' }],
     buckets: [{ bucket_start: `${getTodayString()}T00:00:00.000Z`, agg: 6412 }] }],
   freshness: { providers: [{ provider: 'APPLE_HEALTHKIT' }] },
 };

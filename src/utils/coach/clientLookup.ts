@@ -5,7 +5,7 @@
  * logged says so (owner #SHARE-SIMPLE: a client's logs reach their coach).
  */
 import { cacheStorage } from '../../storage/mmkv';
-import { QUIET_AFTER_DAYS, matchesRosterSearch, rosterActivityLine, rosterDisplayName, type RosterClient } from './clientRoster';
+import { QUIET_AFTER_DAYS, joinedDay, matchesRosterSearch, rosterActivityLine, rosterDisplayName, type RosterClient } from './clientRoster';
 
 /** Under this many active clients the list is the Needs you layout. */
 export const SEARCH_FIRST_AT = 15;
@@ -66,8 +66,10 @@ function dayDiff(day: string, today: Date): number {
   );
 }
 
-export const isNewThisWeek = (c: RosterClient, today: Date = new Date()) =>
-  typeof c.createdAt === 'string' && /^\d{4}-\d{2}-\d{2}/.test(c.createdAt) && dayDiff(c.createdAt, today) < 7;
+export const isNewThisWeek = (c: RosterClient, today: Date = new Date()) => {
+  const day = joinedDay(c);
+  return !!day && dayDiff(day, today) < 7;
+};
 
 export function matchesLookupFilter(
   c: RosterClient,

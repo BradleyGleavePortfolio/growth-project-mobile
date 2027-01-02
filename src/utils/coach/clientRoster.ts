@@ -95,9 +95,16 @@ function shortDay(day: string): string {
   return `${MONTHS[m - 1]} ${d}`;
 }
 
+/** The day a client joined, on this phone: createdAt is a moment, and its first ten letters are the day in UTC. */
+export function joinedDay(c: RosterClient): string | null {
+  const at = new Date(typeof c.createdAt === 'string' ? c.createdAt : NaN);
+  return Number.isNaN(at.getTime()) ? null : localDayString(at);
+}
+
 /** NY-16 (approved, GOAL NEEDS-YOU-R2 index.md): "Joined {Mon d}" from the roster's createdAt; null without one. */
 export function joinedLine(c: RosterClient): string | null {
-  return typeof c.createdAt === 'string' && DAY_RE.test(c.createdAt.slice(0, 10)) ? `Joined ${shortDay(c.createdAt.slice(0, 10))}` : null;
+  const day = joinedDay(c);
+  return day && `Joined ${shortDay(day)}`;
 }
 
 /** Days without any log before a row reads as gone quiet. */

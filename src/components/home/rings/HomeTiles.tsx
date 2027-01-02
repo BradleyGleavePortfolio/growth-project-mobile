@@ -27,7 +27,7 @@ import { getTodayString } from '../../../utils/date';
 import type { NotKnown } from '../../../utils/log/notKnown';
 import { PROVIDER_CONFIG } from '../../../api/wearablesConnectionsApi';
 import { STARTER_GOALS } from '../../../screens/client/wearables/starterGoals';
-import { seriesPoints } from '../../../screens/client/wearables/seriesSummary';
+import { localDayTotals } from '../../../screens/client/wearables/seriesSummary';
 import { settleWeighInsHeld, useSentWeighInKeys } from '../../../screens/client/progress/offlineWeighIn';
 import { unitOf } from '../../../screens/client/progress/progressV2';
 import { useOneWeightAtHome } from '../../../screens/client/progress/weightReads';
@@ -105,10 +105,9 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }:
   const habitView = habitsTile(habits.data, habitLogs.data, today);
   const checkedIn = checkInTile(checkIn);
   const stepsSeries = fitness.data?.series.find((s) => s.metric === 'STEPS');
-  // Day buckets are calendar days in UTC (as the Health screen reads them).
-  const todaySteps = seriesPoints(stepsSeries).filter((p) => new Date(p.x).toISOString().slice(0, 10) === today).pop();
+  const todaySteps = localDayTotals(stepsSeries, new Date(), 1)[0].total; // as the Health screen counts them
   const steps = stepsTile({
-    today: todaySteps ? Math.round(todaySteps.y) : null,
+    today: todaySteps === null ? null : Math.round(todaySteps),
     // The Sleep tile's rule: "Connect" only once Health answered with no steps today and no source is connected.
     connected: !noSource || !fitness.isSuccess,
     goal: STARTER_GOALS.STEPS,

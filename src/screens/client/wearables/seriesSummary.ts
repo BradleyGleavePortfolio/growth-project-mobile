@@ -8,6 +8,7 @@
  */
 
 import type { SampleSeries } from '../../../api/wearablesSamplesApi';
+import type { StepDay } from './cards/WeekStepBars';
 import type { MetricSummaryKind } from './wearablesTheme';
 
 export interface SparkPoint {
@@ -32,6 +33,37 @@ export function seriesPoints(series: SampleSeries | undefined): SparkPoint[] {
     x: Date.parse(s.start_at) || i,
     y: s.value,
   }));
+}
+
+/**
+ * The phone's day of a reading, at its midnight. The server's own day buckets are UTC days, which turn at 4 pm on the
+ * Pacific coast. A tracker's record of one whole UTC day names that day and is no moment.
+ */
+function dayOfSample({ start_at, end_at }: { start_at: string; end_at: string }): Date {
+  const named = start_at.slice(0, 10);
+  const [y, m, d] = named.split('-').map(Number);
+  if (start_at === `${named}T00:00:00.000Z` && end_at === `${named}T23:59:59.999Z`) return new Date(y, m - 1, d);
+  const at = new Date(start_at);
+  return new Date(at.getFullYear(), at.getMonth(), at.getDate());
+}
+
+/** A daily total's readings summed for each of the phone's days that has one, oldest first. */
+export function dayTotals(series: SampleSeries | undefined): { date: Date; total: number }[] {
+  const sums = new Map<number, number>();
+  for (const s of series?.samples ?? []) {
+    const day = dayOfSample(s).getTime();
+    if (!Number.isNaN(day)) sums.set(day, (sums.get(day) ?? 0) + s.value);
+  }
+  return [...sums].sort(([a], [b]) => a - b).map(([day, total]) => ({ date: new Date(day), total }));
+}
+
+/** The `n` days ending today, oldest first; null = no sample that day. */
+export function localDayTotals(series: SampleSeries | undefined, now: Date, n: number): StepDay[] {
+  const sums = new Map(dayTotals(series).map(({ date, total }) => [date.getTime(), total]));
+  return Array.from({ length: n }, (_, i) => {
+    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (n - 1 - i));
+    return { date, total: sums.get(date.getTime()) ?? null };
+  });
 }
 
 /**
