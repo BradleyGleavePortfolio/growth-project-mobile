@@ -12,7 +12,7 @@
 //
 // B-NOTIF-6: the zone goes to PUT /notifications/timezone with source
 // 'device' (backend #647), which records when and where it came from; the
-// quiet hours (21:00-08:00) and the booking times in notifications trust only
+// quiet hours a person picked and the booking times in notifications trust only
 // a zone stamped that way. A backend without that route (404/405) gets the
 // older PATCH /notifications/preferences { timezone } instead. A zone the
 // backend rejects (400) is not cached, so it is offered again next time.
