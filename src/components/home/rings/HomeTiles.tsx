@@ -32,6 +32,7 @@ import { settleWeighInsHeld, useSentWeighInKeys } from '../../../screens/client/
 import { unitOf } from '../../../screens/client/progress/progressV2';
 import { useOneWeightAtHome } from '../../../screens/client/progress/weightReads';
 import { isEffectivelyOnline, useNetworkStatus } from '../../../hooks/useNetworkStatus';
+import { PHYSICIAN_LINE } from '../../workout/PhysicianStart';
 import HomeTile from './HomeTile';
 import { carbsTile, checkInTile, fastingTile, habitsTile, sleepTile, stepsTile, TILE_PROMPT, waterTile, weightTile } from './homeTiles';
 import { useLatestFast } from './useLatestFast';
@@ -45,11 +46,13 @@ export interface HomeTilesProps {
   refreshing: boolean;
   /** #RINGS-CONNECT: the client's connections list none connected (noHealthSource, read once on Home). */
   noSource: boolean;
+  /** The client still waits for the physician's OK (usePhysicianOk, read once on Home). */
+  physicianWaits?: boolean;
 }
 
 const WATER_NOT_SAVED = ' oz of water was not saved. Check the connection, then add it again.';
 
-export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }: HomeTilesProps) {
+export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource, physicianWaits = false }: HomeTilesProps) {
   const { semanticColors: sc } = useTheme();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const currentUser = useCurrentUser();
@@ -118,6 +121,7 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }:
   // The Fasting tile against the clock now; while it moves (a running fast, an open window) it redraws when it changes.
   const [clock, setClock] = useState(0);
   const fasting = fastingTile(fasts, Date.now());
+  const fastWaits = fasting.prompt && physicianWaits;
   useEffect(() => {
     if (fasting.next === null) return undefined;
     const t = setTimeout(() => setClock((n) => n + 1), fasting.next);
@@ -163,9 +167,10 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }:
     </HomeTile>,
     // OR-1211-1 R1: a "Start fast" pill, built like the water chip, opens Fast; no write. With no fast (W1) and, by
     // #ALM-E107, after the last fast once no eating window is open (W5); W5 keeps its value's own look (prompt restyles a value).
-    <HomeTile key="fasting" label="Fasting" view={fasting} testID="home-tile-fasting" prompt={fasting.prompt && !fasting.value}
+    // FAST-OK (#CABO-E86): while the physician's OK is missing the line stands where the pill was; the tile opens Fast as ever.
+    <HomeTile key="fasting" label="Fasting" view={fastWaits ? { ...fasting, sub: [fasting.sub, PHYSICIAN_LINE].filter(Boolean).join(' ') } : fasting} testID="home-tile-fasting" prompt={fasting.prompt && !fasting.value}
       onPress={() => navigation.navigate('Fast')}
-      accessory={fasting.prompt ? (
+      accessory={fasting.prompt && !fastWaits ? (
         <Pressable testID="home-tile-fasting-start"
           onPress={() => { void HapticService.selection(); navigation.navigate('Fast'); }}
           accessibilityRole="button" accessibilityLabel="Start a fast"

@@ -240,7 +240,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh, o
             )}
           </View>
           {buttonFirst ? romanLine : null}
-          <HomeTiles day={day} sleep={sleep} checkIn={checkIn.data} refreshing={refreshing} noSource={noSource} />
+          <HomeTiles day={day} sleep={sleep} checkIn={checkIn.data} refreshing={refreshing} noSource={noSource} physicianWaits={physician.waits} />
           <CoachlessHomeSlot part="join" />
           {/* UI-1 spec item 9: one notice at a time, most urgent first (HomeNoticeSlot's rank). */}
           <HomeNoticeSlot style={styles.notices}>
