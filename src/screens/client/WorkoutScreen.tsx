@@ -67,6 +67,10 @@ import { firstTry, useStartWait } from './train/useWorkoutStart';
 import { usePhysicianOk } from '../../hooks/usePhysicianOk';
 import { isMissedThisWeek } from '../../utils/workout/missedDay';
 import TrainMessageCoach from './train/TrainMessageCoach';
+// RUN-LOG-M: a run is asked question by question, and is read here with its numbers.
+import { readRun, type SavedRun } from '../../utils/run/runLog';
+import { RunLines, RunningClock, TrainRuns } from './run/TrainRuns';
+import { lastOfEachKind, useRuns } from './run/useRuns';
 import { OwnLead, OwnLines, OwnQuiet, OwnToday } from './own/TrainOwn';
 import { ownWords } from './own/ownWords';
 import { useOwn } from './own/useOwn';
@@ -443,6 +447,13 @@ export default function WorkoutScreen() {
   // TRAIN-DONE: the day turns at the client's own midnight, also while the tab is open.
   useToday(featureFlags.clientTrainV2);
   const today = getTodayString();
+  // RUN-LOG-M: the runs of this day, and a clock that runs.
+  const { runs, clock } = useRuns(historySessions, userId);
+  const todaysRuns = runs.filter((run) => run.day === today);
+  const logRun = () => navigation.navigate('RunLog', { last: lastOfEachKind(runs) });
+  const openRun = (run: SavedRun) => navigation.navigate('RunLog', { open: run });
+  const runRows = <TrainRuns runs={todaysRuns} coached={!coachless} onLog={logRun} onOpen={openRun} />;
+
   const queryClient = useContext(QueryClientContext);
   const startWait = useStartWait();
   const physician = usePhysicianOk();
@@ -805,9 +816,11 @@ export default function WorkoutScreen() {
 
         <WorkoutSyncCards userId={currentUser?.id} onSynced={loadData} assignments={Array.isArray(assignmentsQuery.data) ? assignmentsQuery.data : undefined} />
 
+        <RunningClock clock={clock} onOpen={logRun} />
+
         {trainV2 ? (
           <TrainDay workout={featured} rows={assignmentRows} saved={historyRows} onOpen={openAssigned} reading={reading && !LINE_PAGES} wait={startWait} physician={physician} hasAny={assignmentRows.length > 0} state={trainState} coachless={coachless}
-            coachId={currentUser?.coach_id} userId={currentUser?.id} onStart={startAssigned} onRetry={noneRead ? readAll : refreshAssignments} noneRead={noneRead} today={today} />
+            coachId={currentUser?.coach_id} userId={currentUser?.id} onStart={startAssigned} onRetry={noneRead ? readAll : refreshAssignments} noneRead={noneRead} today={today} runs={runRows} />
         ) : null}
 
         {assignedLeads ? (
@@ -825,6 +838,8 @@ export default function WorkoutScreen() {
             </HapticPressable>
           </View>
         ) : null}
+
+        {trainV2 ? null : runRows}
 
         {/* §2.8 Roman workout-complete — voiced beside his face ONLY after a
             real just-finished workout (the one-shot `justCompleted` signal from
@@ -942,17 +957,22 @@ export default function WorkoutScreen() {
         ) : (
           historyRows.map((session, index) => {
             const mine = own.find((one) => one.id === session.id);
+            const run = mine ? null : readRun(session);
             return (
             <View key={session.id} style={[styles.historyCard, index > 0 && styles.rowDivider]}>
               <View style={styles.historyHeader}>
-                <Text style={styles.historyTitle}>{mine ? ownWords.yours : sessionName(session) || 'Workout'}</Text>
+                <Text style={styles.historyTitle}>{mine ? ownWords.yours : run ? run.kind.word : sessionName(session) || 'Workout'}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
                   <Text style={styles.historyDate}>
                     {dayStart(workoutDay(session))?.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) ?? ''}
                   </Text>
                   <HapticPressable
                     intent="light"
-                    onPress={() => { if (mine) ownWorkout(false, mine); else navigation.navigate('WorkoutHistoryEdit', { workout: JSON.stringify(session) }); }}
+                    onPress={() => {
+                      if (mine) ownWorkout(false, mine);
+                      else if (run) openRun(runs.find((one) => one.id === run.id) ?? run);
+                      else navigation.navigate('WorkoutHistoryEdit', { workout: JSON.stringify(session) });
+                    }}
                     hitSlop={{ top: 13, bottom: 13, left: 13, right: 13 }}
                     accessibilityRole="button"
                     accessibilityLabel={`Edit workout ${sessionName(session)}`.trim()}
@@ -972,10 +992,11 @@ export default function WorkoutScreen() {
                 </View>
               </View>
               {mine ? <OwnLines own={mine} /> : null}
-              {!mine && session.duration_minutes ? (
+              {run ? <RunLines run={run} coached={!coachless} style={styles.historyMeta} /> : null}
+              {!mine && !run && session.duration_minutes ? (
                 <Text style={styles.historyMeta}>{formatDuration(session.duration_minutes)}</Text>
               ) : null}
-              {(mine ? [] : session.exercises || []).map((ex, i) => (
+              {(mine || run ? [] : session.exercises || []).map((ex, i) => (
                 <View key={i} style={styles.historyExercise}>
                   <Text style={styles.exerciseName}>{ex.exercise_name}</Text>
                   <Text style={styles.exerciseSets}>{formatLoggedSets(ex)}</Text>

@@ -5,7 +5,7 @@
  *     the coach set this week) and the DayMark strip, Monday first. The tab's own header sits on it.
  *   - `TrainDay`, in the ctx#88 section 8.A order (#TRAIN-START-TOP: Train to the workout is one tap): the
  *     overline, today's workout name, Start workout, the coach's note on the scheme's cream card (the first coach note in its rows),
- *     the details line, then its lettered blocks (rows next to each other in one superset share a letter).
+ *     the rows for a run (RUN-LOG-M), the details line, then its lettered blocks (rows next to each other in one superset share a letter).
  * A coachless client keeps every logging route and reads "Your plan" with no coach voice (NOLOCK-R).
  * Reads only GET /assignments/me, the signed-in client's own rows; no write. TRAIN-TAB-2 (agent 160) reads three more of
  * its fields (backend main, C1V2-C1): the coach's day note (`client_note`) leads the note card; a changed row reads
@@ -38,7 +38,7 @@ import { QuietRow } from '../../../ui/rows/QuietRow';
 import { DayLetter, DayMark, SegmentedRing, type DayState } from '../../../ui/charts/StyleCMarks';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { addDays } from '../../../utils/date';
-import { noteForClient } from '../../../utils/coach/exerciseNote';
+import { isReadyNote, noteForClient } from '../../../utils/coach/exerciseNote';
 import { prettifyExerciseName } from '../../../utils/workout/buildActiveWorkout';
 import { clientLine, clientRoundsLine, clientStartedLine, clientTakenOutLine, restWords, type NameOf, type Words } from '../../../utils/workout/changeLine';
 import type { CoachChanges } from '../../../utils/workout/coachChanges';
@@ -263,13 +263,15 @@ export function TrainHead({ on, reading, wait, userId, physician, tip, children,
  * MISSED-DAY-CARD-M: a missed day this week is the card's (featuredWorkout falls back to it only when nothing is open today
  * or later), so the day shows nothing rather than the same workout twice.
  */
-export function TrainDay({ workout: featured, rows, saved = [], reading, wait, physician, hasAny, state, noneRead = false, coachless, coachId, userId, onStart, onOpen, onRetry, today }: {
+export function TrainDay({ workout: featured, rows, saved = [], reading, wait, physician, hasAny, state, noneRead = false, coachless, coachId, userId, onStart, onOpen, onRetry, today, runs = null }: {
   workout: TrainWorkout | null; rows?: ReadonlyArray<TrainWorkout>; reading?: boolean; wait?: StartWait; physician?: PhysicianOk; hasAny: boolean; state: TrainState; coachless: boolean;
   coachId?: string | null; userId?: string; onStart: (params: StartParams) => void; onRetry: () => unknown; today: string;
   /** `failed`, and the rest of the tab was not read either: this is the one line of the page (NO-SIGNAL-WORKOUT). */
   noneRead?: boolean;
   /** The client's saved workouts, and the page of one workout of the coach's. */
   saved?: ReadonlyArray<SavedWorkout>; onOpen?: (assignmentId: string) => void;
+  /** RUN-LOG-M: the rows for a run, as drawn: under Start and the coach's note, over the exercises; on every other day after it. */
+  runs?: React.ReactNode;
 }) {
   const { workout, plan, names, nameOf: known, loading: namesLoading, waiting, off, resume, start } = useWorkoutStart(
     featured && isMissedThisWeek(featured, today) ? null : featured,
@@ -291,8 +293,9 @@ export function TrainDay({ workout: featured, rows, saved = [], reading, wait, p
     try { await onRetry(); } finally { setRetrying(false); }
   };
 
+  const withRuns = (day: React.ReactNode) => <>{day}{runs}</>;
   if (state === 'loading') {
-    return (
+    return withRuns(
       <View style={s.body} testID="train-day-loading" accessible accessibilityLabel={c.loading}>
         <View style={[s.line, s.overSkel, { backgroundColor: sc.border }]} />
         <View style={[s.line, s.titleSkel, { backgroundColor: sc.border }]} />
@@ -304,7 +307,7 @@ export function TrainDay({ workout: featured, rows, saved = [], reading, wait, p
     );
   }
   if (state === 'failed') {
-    return (
+    return withRuns(
       <View style={s.body} testID="train-day-failed" accessibilityRole="alert">
         <Text style={[typography.body, ink]}>{noneRead ? c.noneRead : c.failed}</Text>
         <QuietTextButton label={c.retry} onPress={() => void retry()} disabled={retrying} testID="train-retry" />
@@ -313,7 +316,7 @@ export function TrainDay({ workout: featured, rows, saved = [], reading, wait, p
   }
   const { done, next } = dayPlan(rows, today);
   if ((!workout || !plan) && (done.length > 0 || next)) {
-    return (
+    return withRuns(
       <View style={s.body} testID={done.length ? 'train-done' : 'train-rest'}>
         {done.length ? done.map((a, i) => (
           <View key={a.id} style={i > 0 && s.another}>
@@ -338,9 +341,9 @@ export function TrainDay({ workout: featured, rows, saved = [], reading, wait, p
     );
   }
   if (!workout || !plan) {
-    if (hasAny) return null;
+    if (hasAny) return withRuns(null);
     const first = c.firstPlan(coachName);
-    return (
+    return withRuns(
       <View style={s.body} testID="train-day-empty">
         {coachless || !coachId ? null : (
           <View style={[s.card, schemeCard]} testID="train-first-card" accessible accessibilityLabel={first}>
@@ -362,11 +365,15 @@ export function TrainDay({ workout: featured, rows, saved = [], reading, wait, p
   const { changes, changedSince } = plan;
   const by = coach(changes.by);
   // The day's note first; before the coach writes one, the first coach note in its rows (plan C1 section 8). None while the
-  // exercises are not the newest: it may speak of those.
+  // exercises are not the newest: it may speak of those. A note of a ready program is nobody's letter: when the coach wrote none,
+  // the first one stands in the row of its exercise (CLIENT-MENDS-M).
   const dayNote = workout.client_note?.trim();
-  const noted = plan.exercises.find((e) => noteForClient(e.notes));
+  const mark = (e?: AssignmentExercise) => (e ? changes.marks.get(e.order) : undefined);
+  const notes = coachless || changedSince ? [] : plan.exercises.filter((e) => noteForClient(e.notes));
+  const noted = notes.find((e) => !isReadyNote(e.notes) || mark(e)?.added || mark(e)?.was?.notes !== undefined);
   const note = coachless || changedSince ? undefined : dayNote || noteForClient(noted?.notes);
-  const edited = noted && changes.marks.get(noted.order);
+  const ready = note ? undefined : notes[0];
+  const edited = mark(noted);
   const writer = dayNote ? changes.noteBy : edited?.added || edited?.was?.notes !== undefined ? changes.by : workout.assigned_by_coach_id;
   const takenOut = clientTakenOutLine(changes.removed, by, known, plan.exercises.map((e) => e.exercise_external_id));
   const minutes = plan.durationMinutes ? ` · ${c.minutes(plan.durationMinutes)}` : '';
@@ -405,12 +412,14 @@ export function TrainDay({ workout: featured, rows, saved = [], reading, wait, p
         <Text style={[typography.h4, ink, s.lead]} testID="train-adjusted-lead">{c.adjustedToday(by)}</Text>
       ) : null}
       {note ? <CoachNoteCard note={note} author={coach(writer)} /> : null}
+      {runs ? <View style={s.runs}>{runs}</View> : null}
       <Text style={[typography.bodySmall, muted, s.tabular, s.meta]} testID="train-details">{`${c.exercises(plan.exercises.length)}${minutes}`}</Text>
       {blocksOf(plan.exercises).map((b) => {
         const changed = blockChange(b, changes, by, known);
         const reason = b.rows.map((r) => changes.marks.get(r.order)?.reason).find(Boolean);
+        const noted = !!ready && b.rows.includes(ready);
         return (
-          <View key={b.letter} style={[s.block, { borderTopColor: sc.border }]} accessible testID={`train-block-${b.letter}`}>
+          <View key={b.letter} style={[s.block, noted && s.noted, { borderTopColor: sc.border }]} accessible testID={`train-block-${b.letter}`}>
             <View style={[s.letter, { borderColor: sc.data.moss }]}>
               <Text maxFontSizeMultiplier={1.15} style={[typography.h3, ink]}>{b.letter}</Text>
             </View>
@@ -424,6 +433,7 @@ export function TrainDay({ workout: featured, rows, saved = [], reading, wait, p
                   {changed.shown}
                 </Text>
               ) : null}
+              {noted ? <Text style={[typography.bodySmall, ink, s.rowNote]}>{noteForClient(ready?.notes)}</Text> : null}
               {reason ? <Text style={[typography.h3, italic && s.italic, ink, s.reason]} testID={`train-block-${b.letter}-reason`}>{reason}</Text> : null}
             </View>
           </View>
@@ -457,6 +467,8 @@ const s = StyleSheet.create({
   next: { marginTop: 20, borderTopWidth: StyleSheet.hairlineWidth },
   before: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: layout.rowMinHeight, paddingBottom: 14, marginBottom: 20, borderBottomWidth: StyleSheet.hairlineWidth },
   pressed: { opacity: 0.6 },
+  /** The rows bring their own gutter and their own air over them. */
+  runs: { marginHorizontal: -layout.gutter, marginTop: -16 },
   meta: { marginBottom: 12 },
   lead: { marginBottom: 12 },
   since: { marginBottom: 16 },
@@ -464,6 +476,8 @@ const s = StyleSheet.create({
   changed: { borderLeftWidth: 3, borderTopRightRadius: radius.card, borderBottomRightRadius: radius.card, paddingVertical: 10, paddingHorizontal: 14 },
   mark: { fontFamily: 'Inter_600SemiBold', marginTop: 2 },
   reason: { marginTop: 6 },
+  rowNote: { marginTop: 4 },
+  noted: { alignItems: 'flex-start' }, // the letter stays beside the name, not beside the note
   block: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: layout.rowMinHeight, paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth },
   letter: { width: 32, height: 32, borderRadius: radius.control, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   overSkel: { width: '30%', marginBottom: 8 },

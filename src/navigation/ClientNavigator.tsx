@@ -57,6 +57,8 @@ import { workoutLeaveGuard } from './workoutLeaveGuard';
 import { chatHidesTabBar } from './chatTabBar';
 import { summaryHidesTabBar } from './workoutSummaryTabBar';
 import WorkoutHistoryEditScreen from '../screens/client/WorkoutHistoryEditScreen';
+import RunLogScreen from '../screens/client/run/RunLogScreen';
+import type { SavedRun } from '../utils/run/runLog';
 import OwnWorkoutScreen from '../screens/client/own/OwnWorkoutScreen';
 import type { Past, SavedOwn } from '../utils/own/ownWorkout';
 import RoutineBuilderScreen from '../screens/client/RoutineBuilderScreen';
@@ -192,6 +194,7 @@ const OWN = { openToCoachless: true } as const;
 const ProtectedWorkoutScreen = withProtectedScreen(WorkoutScreen, OWN);
 const ProtectedActiveWorkoutScreen = withProtectedScreen(ActiveWorkoutScreen, OWN);
 const ProtectedWorkoutHistoryEditScreen = withProtectedScreen(WorkoutHistoryEditScreen, OWN);
+const ProtectedRunLogScreen = withProtectedScreen(RunLogScreen, OWN);
 const ProtectedOwnWorkoutScreen = withProtectedScreen(OwnWorkoutScreen, OWN);
 const ProtectedClientWorkoutViewerScreen = withProtectedScreen(ClientWorkoutViewerScreen, OWN);
 const ProtectedYourWeeksScreen = withProtectedScreen(YourWeeksScreen, OWN);
@@ -287,6 +290,8 @@ export type WorkoutStackParamList = {
   /** The logger's own params (routine, assignmentId, MISSED-DAY-LOG-M logDay), so a misspelt key fails tsc. */
   ActiveWorkout: ActiveWorkoutRoutes['ActiveWorkout'];
   WorkoutHistoryEdit: { workout: string };
+  /** RUN-LOG-M: a run asked question by question. `last`: the newest of each kind; `open`: a saved one, on its page. */
+  RunLog: { last?: SavedRun[]; open?: SavedRun } | undefined;
   /** OWN-WORKOUT-M. `live`: it goes on now, else it is written down later; `open`: a saved one, on its page. */
   OwnWorkout: { live: boolean; past?: Past[]; open?: SavedOwn };
   RoutineBuilder: { routineId?: string } | undefined;
@@ -619,6 +624,8 @@ function WorkoutStackNavigator() {
           chevron, Android back or a tab press, which all ask first. */}
       <WorkoutStackNav.Screen name="ActiveWorkout"   component={ProtectedActiveWorkoutScreen} options={{ gestureEnabled: false }} />
       <WorkoutStackNav.Screen name="WorkoutHistoryEdit" component={ProtectedWorkoutHistoryEditScreen} />
+      {/* The phone's own back asks first while the clock runs, as in the workout. */}
+      <WorkoutStackNav.Screen name="RunLog" component={ProtectedRunLogScreen} options={{ gestureEnabled: false }} />
       {/* The phone's own back asks first while one is open, as in the workout. */}
       <WorkoutStackNav.Screen name="OwnWorkout" component={ProtectedOwnWorkoutScreen} options={{ gestureEnabled: false }} />
       <WorkoutStackNav.Screen name="RoutineBuilder"  component={ProtectedRoutineBuilderScreen} />

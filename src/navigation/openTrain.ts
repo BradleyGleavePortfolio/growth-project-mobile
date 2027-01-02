@@ -1,5 +1,5 @@
 /** Pages of Train that hold work with no other copy, or a live workout: what opens Train from outside leaves them open. */
-const IN_HAND = ['ActiveWorkout', 'RoutineBuilder', 'WorkoutHistoryEdit', 'OwnWorkout'];
+const IN_HAND = ['ActiveWorkout', 'RoutineBuilder', 'WorkoutHistoryEdit', 'RunLog', 'OwnWorkout'];
 
 type State = { routes: { name: string; state?: State }[] };
 type Navigation = { navigate: (tab: string, to?: object) => void; getParent?: () => { getState?: () => unknown } | undefined };

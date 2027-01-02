@@ -146,6 +146,20 @@ describe('CoachAppointmentTypesScreen', () => {
     );
   });
 
+  it.each(['coach-type-save', 'Close'])('REAL-MENDS: a refused link, then %s: no red line stays on the list', async (way) => {
+    api.listSessionTypes.mockResolvedValue([T]);
+    const r = await renderQ(<CoachAppointmentTypesScreen />);
+    await waitFor(() => expect(r.getByTestId('coach-type-edit-st-1')).toBeTruthy());
+    await fireEvent.press(r.getByTestId('coach-type-edit-st-1'));
+    await fireEvent.changeText(r.getByTestId('coach-type-link'), 'http://unsafe.example');
+    await fireEvent.press(r.getByTestId('coach-type-save'));
+    expect(r.getByText(/Enter a complete https call link/)).toBeTruthy();
+    await fireEvent.changeText(r.getByTestId('coach-type-link'), 'https://meet.example/new');
+    await fireEvent.press(way === 'Close' ? r.getByLabelText('Close') : r.getByTestId(way));
+    await waitFor(() => expect(r.queryByTestId('coach-type-editor')).toBeNull());
+    expect(r.queryByText(/Enter a complete https call link/)).toBeNull();
+  });
+
   it('CALENDAR-FIRST-M-2: a new welcome call stands in the list once and is the only one, also when the list cannot be read again', async () => {
     const made = { ...T, id: 'st-new', name: 'First call', is_welcome: true };
     api.listSessionTypes.mockResolvedValue([{ ...T, is_welcome: true }]);

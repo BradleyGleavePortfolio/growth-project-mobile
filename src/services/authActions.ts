@@ -25,7 +25,7 @@ import {
 } from '../offline/sync/sync-engine';
 import { countWaterWeight, flush as flushFoodLogQueue, getQueueLength as foodQueueLength } from './foodLogQueue';
 import { BROWSE_COPY_KEY_PREFIX } from '../utils/log/browseCache';
-import { OUTBOX_KEY_PREFIX, outboxLength, releaseOutbox, sendOutboxBeforeSignOut } from './messageOutbox';
+import { COACH_KEY_PREFIX, OUTBOX_KEY_PREFIX, outboxLength, releaseOutbox, sendOutboxBeforeSignOut } from './messageOutbox';
 import { wipe as wipeChatPhotos } from './chatPhotos';
 import './pickedPhotos'; // hears the 'logout' at the end and erases what the photo library left
 import { signOutQueues } from './signOutQueues';
@@ -34,6 +34,7 @@ import { AUTOSAVE_MIRROR_KEY_PREFIX } from '../storage/autosaveMirror';
 import { IMPORT_PAIRING_MIRROR_KEY_PREFIX } from '../storage/importPairingMirror';
 import { IMPORT_OFFER_DECISION_KEY_PREFIX } from '../storage/importOfferDecision';
 import { PHYSICIAN_LAST_KEY, PHYSICIAN_OK_KEY, stopKeepingPhysicianAnswer } from '../storage/physicianOk';
+import { RUN_DRAFT_PREFIX } from '../storage/runDraft';
 import { OWN_DRAFT_PREFIX, loadOwnDraft } from '../storage/ownDraft';
 import { hasWork } from '../utils/own/ownSteps';
 import { retireOnDeviceStateAtSignOut } from './health/onDeviceState';
@@ -136,6 +137,8 @@ const ASYNC_SIGN_OUT_PREFIXES = [
   // device from inheriting the previous user's session and seeing a
   // "Resume?" prompt with someone else's working state.
   'active_workout_session:',
+  // RUN-LOG-M: the answers of a run that is not saved yet, its clock among them.
+  RUN_DRAFT_PREFIX,
   // OWN-WORKOUT-M: an own workout that is not saved yet.
   OWN_DRAFT_PREFIX,
   // Per-user deep-link landing for invite acceptance (R15). The deep-link
@@ -187,6 +190,7 @@ const PER_USER_KEY_PREFIXES = [
   IMPORT_OFFER_DECISION_KEY_PREFIX,
   // Style B coach messages still waiting to send (services/messageOutbox), handled like the foods above.
   OUTBOX_KEY_PREFIX,
+  COACH_KEY_PREFIX,
   // GROCERY-PAGE-M: ticks and removals on the grocery list that wait for a signal.
   'grocery_changes_', // = screens/client/grocery/changes GROCERY_CHANGES_KEY_PREFIX
   // CALL-PAGE: a coach's private notes that wait for a signal.

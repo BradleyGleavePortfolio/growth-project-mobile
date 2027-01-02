@@ -601,6 +601,70 @@ describe('while Create plan runs, and after it', () => {
   });
 });
 
+describe('REAL-MENDS-1: "New workout with Roman" and Back leave no empty workout behind, and nothing that holds something goes', () => {
+  const api = jest.requireMock('../../../services/api').default;
+  /** What the server has of the new workout when the page is left. */
+  const onServer = (more: object) => {
+    const get = api.get;
+    return jest.spyOn(api, 'get').mockImplementation(async (url: unknown) => (url === '/workout-plans/made'
+      ? { data: { ...mockPlan('made', 'New workout'), duration_estimate_minutes: null, day_note: null, exercises: [], ...more } } : get(url)));
+  };
+  /** Programs, Saved workouts, New workout with Roman; `stay`: until Roman's field stands open. */
+  const withRoman = async (stay = 3_000) => {
+    mockEnv.ai = 'on';
+    const v = await start();
+    await pass(500);
+    await press(v.getByLabelText('New workout with Roman'));
+    await pass(stay);
+    onPage();
+    return v;
+  };
+  const back = async () => { await pressAndroidBack(); if (here() === 'CoachWorkoutBuilder') await pressAndroidBack(); await pass(2_000); atList(); };
+  let gone: jest.SpyInstance;
+  let reads: jest.SpyInstance | undefined;
+  beforeEach(() => { gone = jest.spyOn(api, 'delete'); });
+  afterEach(() => { gone.mockRestore(); reads?.mockRestore(); reads = undefined; });
+
+  it('left as it was made, it goes again, also when Back comes before its save is answered', async () => {
+    reads = onServer({});
+    const v = await withRoman();
+    expect(v.getByTestId('ai-builder-input')).toBeTruthy();
+    await back();
+    expect(gone.mock.calls).toEqual([['/workout-plans/made']]);
+    await press(v.getByLabelText('New workout with Roman'));
+    await pass(50);
+    await back();
+    expect(gone.mock.calls).toEqual([['/workout-plans/made'], ['/workout-plans/made']]);
+    expect(alerts()).toHaveLength(0);
+  });
+
+  it.each<[string, object]>([
+    ['an exercise', { exercises: mockPlan('made', 'x').exercises }], ['a name of its own', { name: 'Push day' }], ['its minutes', { duration_estimate_minutes: 30 }],
+    ['a type', { type: 'cardio' }], ['a note', { day_note: 'Slow' }], ['a place in a program', { program_id: 'g1' }],
+  ])('with %s it stays', async (_what, more) => {
+    reads = onServer(more);
+    await withRoman();
+    await back();
+    expect(gone).not.toHaveBeenCalled();
+  });
+
+  it('a name typed on the page just before Back is kept too, though the server has not read it yet', async () => {
+    reads = onServer({});
+    const v = await withRoman();
+    await pressAndroidBack(); // shuts Roman's field
+    await type(v, 'Plan name', 'Push day A');
+    await back();
+    expect(gone).not.toHaveBeenCalled();
+  });
+
+  it('a saved workout that was opened from the list stays, empty or not', async () => {
+    reads = onServer({});
+    await openWith({ planId: 'made' });
+    await back();
+    expect(gone).not.toHaveBeenCalled();
+  });
+});
+
 describe('a workout that exists is as before: it saves itself, and nothing asks', () => {
   it.each<[string, object, string | null]>([
     ['a saved one', { planId: 'p1' }, null],

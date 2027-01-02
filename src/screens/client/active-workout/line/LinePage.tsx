@@ -139,7 +139,7 @@ export function TopIcon({ name, onPress, color, right = false }: { name: 'back' 
 }
 
 /** How far the workout is: no words, one part for each exercise. */
-function Bar({ parts, colors, room }: { parts: readonly number[]; colors: LineColors; room: number }) {
+export function Bar({ parts, colors, room }: { parts: readonly number[]; colors: LineColors; room: number }) {
   const done = parts.length ? parts.reduce((sum, part) => sum + part, 0) / parts.length : 0;
   return (
     <View
