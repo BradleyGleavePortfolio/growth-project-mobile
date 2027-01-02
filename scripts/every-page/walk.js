@@ -9,7 +9,7 @@ const SET = process.env.WALK_SET || 'sam';
 const people = process.env.WALK_PEOPLE && fs.existsSync(process.env.WALK_PEOPLE) ? JSON.parse(fs.readFileSync(process.env.WALK_PEOPLE, 'utf8')) : {};
 const P = people[SET] || {};
 const PASSWORD = people.password; // made by up.sh in this run, of the made-up people
-const MAIL = { coach: P.coach?.email, client: P.threeWeeks?.email, quiet: P.quiet?.email, newclient: P.firstHour?.email, nocoach: people.nocoach?.[SET] };
+const MAIL = { coach: P.coach?.email, client: P.threeWeeks?.email, quiet: P.quiet?.email, newclient: P.firstHour?.email, nocoach: people.nocoach?.[SET], noname: people.noname, noage: people.noage, newcoach: people.newcoach };
 const VARS = { $coach: P.coach?.id, $code: P.coach?.code, $client: P.threeWeeks?.id, $quiet: P.quiet?.id, $newclient: P.firstHour?.id, $program: P.program, $package: P.paidPackage, $freePackage: P.welcomePackage, $space: P.space, $challenge: P.challenge, $workspace: P.workspace, ...(people.vars || {}) };
 const fill = (x) => (typeof x === 'string' ? (x in VARS ? VARS[x] : x) : Array.isArray(x) ? x.map(fill) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, fill(v)])) : x);
 const TROUBLE = /something went wrong|did not load|could(?:n.t| not)|unavailable|try again|you are offline|is not available right now|not sent|waiting to send|unexpected error|no connection|not found/i;
@@ -50,7 +50,7 @@ async function signIn(who) {
   if (who === 'welcome') return true;
   const mail = MAIL[who]; if (!mail) { log('!! nobody is', who); return false; }
   for (const s of [['try', 'Log in'], ['wait', 900], ['type', 'Email', mail], ['type', 'Password', PASSWORD], ['wait', 500], ['tap', 'Sign in']]) { const a = await step(s); if (!a.ok) { log('!! sign-in', JSON.stringify(s), a.error, JSON.stringify((await read())?.words)); await snap('sign-in-stopped-' + who); return false; } }
-  for (let i = 0; i < 60; i++) { r = await read(); if (r?.route?.length > 1 && !/SignIn|Login|Welcome/.test(leaf(r))) break; await wait(1000); }
+  for (let i = 0; i < 60; i++) { r = await read(); if (r && !/SignIn|Login|Welcome/.test(leaf(r)) && (r.route.length > 1 || (i > 3 && r.route.length))) break; await wait(1000); }
   await quiet(30000);
   for (let i = 0; i < 4; i++) { r = await read(); if (r?.buttons.some((b) => /^skip( tips)?$/i.test(b.label || b.text))) { await step(['tap', 'Skip']); await quiet(5000); } else break; }
   r = await read(); log('signed in', who, r?.route?.join(' > ')); keep(who, 'sign-in', await events()); await snap('in-' + who);

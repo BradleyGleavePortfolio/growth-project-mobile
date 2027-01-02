@@ -90,7 +90,8 @@
   "$note": "0d70f037-b11b-4538-8235-741d1e5dc701",
   "$plan": "2279a904-08c2-4d20-92b9-fc5cb920c1df",
   "$clientName": "Margaret Ellison",
-  "$clientMail": "margaret@rig.test"
+  "$clientMail": "margaret@rig.test",
+  "$house": "24eedc89-ed49-410d-a73c-4039f327d412"
  },
  "varsDana": {
   "$meal": "80a8fd61-8bc7-43a7-b3de-83cc1944d11b",
@@ -129,5 +130,10 @@
   "$plan": "c41d82b0-128d-45a6-aaaa-c0451fd69bd3",
   "$clientName": "Ruth Miller",
   "$clientMail": "ruth@rig.test"
- }
+ },
+ "noname": "lena@rig.test",
+ "noname_id": "20030163-6b57-447a-957b-ba687ba49ef0",
+ "noage": "otto@rig.test",
+ "noage_id": "4517f3ed-dc39-44e8-9ed9-b24a6da8734c",
+ "newcoach": "mira@rig.test"
 }

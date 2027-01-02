@@ -217,16 +217,22 @@
 {"n":217,"who":"quiet","route":"YourWeeks","how":[["go","WorkoutTab",{"screen":"YourWeeks","initial":false}]],"name":"quiet-YourWeeks"}
 {"n":218,"who":"quiet","route":"Settings","how":[["go","MoreTab",{"screen":"Settings","initial":false}]],"name":"quiet-Settings"}
 {"n":219,"who":"nocoach","route":"AddCoachCode","how":[["go","MoreTab",{"screen":"AddCoachCode","initial":false}]]}
-{"n":220,"who":"welcome","route":"Welcome","how":[]}
-{"n":221,"who":"welcome","route":"Login","how":[["go","Login",null]]}
-{"n":222,"who":"welcome","route":"RoleSelection","how":[["go","RoleSelection",null]]}
-{"n":223,"who":"welcome","route":"CreateAccount","how":[["go","CreateAccount",null]]}
-{"n":224,"who":"welcome","route":"CreateAccount","how":[["go","CreateAccount",{"invite_code":"$code"}]],"name":"CreateAccount-invite"}
-{"n":225,"who":"welcome","route":"ForgotPassword","how":[["go","ForgotPassword",null]]}
-{"n":226,"who":"welcome","route":"ResetPassword","how":[["go","ResetPassword",{}]],"name":"ResetPassword-no-link"}
-{"n":227,"who":"welcome","route":"AcceptInvite","how":[["go","AcceptInvite",{"token":"made-up-token"}]]}
-{"n":228,"who":"welcome","route":"EmailVerified","how":[["go","EmailVerified",{"status":"confirmed"}]]}
-{"n":229,"who":"welcome","route":"EmailVerified","how":[["go","EmailVerified",{"status":"link_problem"}]],"name":"EmailVerified-problem"}
-{"n":230,"who":"welcome","route":"AuthCallback","how":[["go","AuthCallback",null]]}
-{"n":231,"who":"welcome","route":"SupportInbox","how":[["go","SupportInbox",null]]}
-{"n":232,"who":"welcome","route":"PublicSpacePreview","how":[["go","PublicSpacePreview",{"token":"$publicToken"}]]}
+{"n":220,"who":"noname","route":"NameAsk","how":[]}
+{"n":221,"who":"noname","route":"DeleteAccount","how":[["go","DeleteAccount"]],"name":"noname-DeleteAccount"}
+{"n":222,"who":"noname","route":"DataExport","how":[["go","DataExport"]],"name":"noname-DataExport"}
+{"n":223,"who":"noage","route":"AgeCheck","how":[]}
+{"n":224,"who":"client","route":"HouseCoachConfirm","how":[["go","Home",{"screen":"HouseCoachConfirm","params":{"coach":{"id":"$house","firstName":"Jordan","fullName":"Jordan Bell"},"from":{"id":"$coach","firstName":"Sam"}},"initial":false}]]}
+{"n":225,"who":"client","route":"HouseCoach","how":[["go","Home",{"screen":"HouseCoach","params":{"coach":{"id":"$house","firstName":"Jordan","fullName":"Jordan Bell"}},"initial":false}]]}
+{"n":226,"who":"welcome","route":"Welcome","how":[]}
+{"n":227,"who":"welcome","route":"Login","how":[["go","Login",null]]}
+{"n":228,"who":"welcome","route":"RoleSelection","how":[["go","RoleSelection",null]]}
+{"n":229,"who":"welcome","route":"CreateAccount","how":[["go","CreateAccount",null]]}
+{"n":230,"who":"welcome","route":"CreateAccount","how":[["go","CreateAccount",{"invite_code":"$code"}]],"name":"CreateAccount-invite"}
+{"n":231,"who":"welcome","route":"ForgotPassword","how":[["go","ForgotPassword",null]]}
+{"n":232,"who":"welcome","route":"ResetPassword","how":[["go","ResetPassword",{}]],"name":"ResetPassword-no-link"}
+{"n":233,"who":"welcome","route":"AcceptInvite","how":[["go","AcceptInvite",{"token":"made-up-token"}]]}
+{"n":234,"who":"welcome","route":"EmailVerified","how":[["go","EmailVerified",{"status":"confirmed"}]]}
+{"n":235,"who":"welcome","route":"EmailVerified","how":[["go","EmailVerified",{"status":"link_problem"}]],"name":"EmailVerified-problem"}
+{"n":236,"who":"welcome","route":"AuthCallback","how":[["go","AuthCallback",null]]}
+{"n":237,"who":"welcome","route":"SupportInbox","how":[["go","SupportInbox",null]]}
+{"n":238,"who":"welcome","route":"PublicSpacePreview","how":[["go","PublicSpacePreview",{"token":"$publicToken"}]]}
