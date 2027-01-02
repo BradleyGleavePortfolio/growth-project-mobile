@@ -788,6 +788,50 @@ describe('S-DUNNING-R3 money truth on the device', () => {
     expect(queryByText(/\$150\.00/)).toBeNull();
   });
 
+  describe('MONEY-SEATS: opened from the email or a notice, before any press', () => {
+    const line = QUOTE.lines[0];
+    const TWO_DUE = {
+      ...QUOTE,
+      lines: [line, { ...line, invoice_id: 'in_2', created: 2 }],
+      totals: [{ currency: 'usd', amount_cents: 30000 }],
+    };
+    const figure = { includeHiddenElements: true };
+
+    it('two unpaid months: the first look already names what the card will pay', async () => {
+      currentQuote = TWO_DUE;
+      const { findByText, getByTestId, queryByText } = await renderScreen(PAST_DUE);
+      await findByText(/Add a card that works and \$300\.00 is charged to it right away\./);
+      expect(getByTestId('update-card-figure', figure)).toHaveTextContent('$300.00');
+      expect(queryByText(/\$150\.00/)).toBeNull();
+      // Looking starts nothing: no card form and no request that changes anything.
+      expect(mockPost).not.toHaveBeenCalled();
+      expect(mockSdk.presentPaymentSheet).not.toHaveBeenCalled();
+    });
+
+    it('when the payment clears while the page is open, no line goes on asking for it', async () => {
+      currentQuote = TWO_DUE;
+      const { findByText, getByTestId, queryByTestId, queryByText } = await renderScreen(PAST_DUE);
+      await findByText('Saving this card pays $300.00 now.');
+      currentStatus = CLEAR;
+      currentQuote = { ...QUOTE, lines: [], totals: [] };
+      await act(async () => {
+        getByTestId('update-card-screen').props.refreshControl.props.onRefresh();
+      });
+      await findByText(/^Add a new card for your plan\./);
+      expect(queryByTestId('update-card-figure', figure)).toBeNull();
+      expect(queryByText(/\$300\.00/)).toBeNull();
+    });
+
+    it('a sum that cannot be read leaves the page as it is, with no error before a press', async () => {
+      currentQuote = axiosError(null);
+      const { findByText, getByTestId, queryByTestId } = await renderScreen(PAST_DUE);
+      await findByText(/^Your payment of \$150\.00 to Avery did not go through\. Add a card that works and \$150\.00 is charged/);
+      await waitFor(() => expect(mockGet).toHaveBeenCalledWith('/v1/checkout/payment-method/quote'));
+      expect(getByTestId('update-card-figure', figure)).toHaveTextContent('$150.00');
+      expect(queryByTestId('update-card-error')).toBeNull();
+    });
+  });
+
   it('B-322-6: approval_required shows the fresh amount and re-confirms the same card with it', async () => {
     const fresh = {
       ...QUOTE,
