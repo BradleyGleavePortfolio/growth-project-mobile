@@ -51,8 +51,16 @@ import { HapticService } from '../../ui/haptics/haptics.service';
 import { AndroidKeyboardSpace } from '../../ui/layout/KeyboardAvoidingView';
 import { authStyleB, FieldCard, RoundBack, styleBFieldStyles } from './AuthStyleB';
 import { useAnswerInSight } from './useAnswerInSight';
+import { askSecondStep, isSecondStepLeft } from '../../services/secondStep/ask';
+import type { TokenPair } from '../../services/secondStep/provider';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'ResetPassword'>;
+
+// Jest cannot run an import(): a suite sets the library itself (as in utils/supabaseAuth).
+let loadLibrary = () => import('@supabase/supabase-js');
+export function __setSupabaseForTests(load: typeof loadLibrary): void {
+  loadLibrary = load;
+}
 
 interface PasswordCheck {
   ok: boolean;
@@ -76,8 +84,10 @@ export default function ResetPasswordScreen({ navigation, route }: Props) {
   const { semanticColors: colors = lightTokens } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
-  const accessToken = route.params?.access_token ?? '';
-  const refreshToken = route.params?.refresh_token ?? '';
+  // TWO-STEP-M: the link's session, and after the six digits the one they gave; a second try does not ask again.
+  const [passed, setPassed] = useState<TokenPair | null>(null);
+  const accessToken = passed?.accessToken ?? route.params?.access_token ?? '';
+  const refreshToken = passed?.refreshToken ?? route.params?.refresh_token ?? '';
 
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -116,7 +126,7 @@ export default function ResetPasswordScreen({ navigation, route }: Props) {
     try {
       // Dynamic import keeps supabase-js out of the cold-start path
       // on the unauth navigator; same pattern the API client uses.
-      const { createClient } = await import('@supabase/supabase-js');
+      const { createClient } = await loadLibrary();
       const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY);
 
       const setSessionRes = await supabase.auth.setSession({
@@ -126,6 +136,12 @@ export default function ResetPasswordScreen({ navigation, route }: Props) {
       if (setSessionRes.error) {
         setError('This password reset link is invalid or has expired. Request a new one.');
         return;
+      }
+      // TWO-STEP-M: with the step on, the link alone sets no password.
+      if (!passed && setSessionRes.data.user?.factors?.some((f) => f.status === 'verified')) {
+        const pair = await askSecondStep('password', { accessToken, refreshToken });
+        setPassed(pair);
+        await supabase.auth.setSession({ access_token: pair.accessToken, refresh_token: pair.refreshToken });
       }
 
       const updateRes = await supabase.auth.updateUser({ password });
@@ -142,6 +158,7 @@ export default function ResetPasswordScreen({ navigation, route }: Props) {
       setDone(true);
       if (authStyleB()) void HapticService.success();
     } catch (err: unknown) {
+      if (isSecondStepLeft(err)) return;
       const msg = err instanceof Error ? err.message : 'Could not update password.';
       setError(msg);
     } finally {

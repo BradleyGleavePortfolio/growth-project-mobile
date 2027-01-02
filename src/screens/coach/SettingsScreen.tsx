@@ -47,6 +47,8 @@ import { AICreditsRow } from './settings/AICreditsRow';
 import { CoachRomanSwitch } from './settings/CoachRomanSwitch';
 import { SettingsRow } from './settings/SettingsRow';
 import { CoachMasthead } from './settings/CoachMasthead';
+import { TwoStepRow } from './settings/TwoStepRow';
+import { useTwoStep } from '../../services/secondStep/useTwoStep';
 import { useCoachBio } from './settings/useCoachBio';
 import { BioSheet } from './settings/BioSheet';
 import { ChangePasswordSheet } from './settings/ChangePasswordSheet';
@@ -83,6 +85,8 @@ export default function SettingsScreen() {
   // The server keeps no bio for a sub-coach.
   const hasBio = currentUser?.role !== 'sub_coach';
   const bio = useCoachBio(userId, hasBio, navigation);
+
+  const twoStep = useTwoStep(navigation);
 
   const loadSettings = useCallback(async () => {
     try {
@@ -329,7 +333,9 @@ export default function SettingsScreen() {
           bio={hasBio ? bio.saved : undefined}
           onOpenBio={bio.edit}
           onOpenPassword={() => setShowPasswordModal(true)}
-        />
+        >
+          {twoStep ? <TwoStepRow state={twoStep} onTurnOn={() => navigation.navigate('TwoStepSetup')} /> : null}
+        </ProfileSection>
 
         {/* M-FEATURED-123 — owner-only: the coachless banner, offer, code and Roman pitch. */}
         {currentUser?.role === 'owner' ? (

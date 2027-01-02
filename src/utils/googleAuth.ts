@@ -13,6 +13,7 @@ import * as WebBrowser from 'expo-web-browser';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 import { secureStorage } from '../services/secureStorage';
+import { afterSecondStep, isSecondStepLeft } from '../services/secondStep/ask';
 // Static import (appleAuth does the same; services/api does not import this
 // module, so there is no cycle). A dynamic import() cannot run in Jest, which
 // left the backend-failure branches below untested (#306 fix round 2).
@@ -310,28 +311,27 @@ async function googleSignIn(
       await AsyncStorage.setItem(UNFINISHED_SIGNUP_KEY, supaUser.id).catch(() => undefined);
     }
 
-    // Now call our backend to upsert the user in our DB
-
-    // Store the token in SecureStore (not AsyncStorage) so the API client can
-    // attach it to the backend request. Security: SecureStore uses Keychain /
-    // Keystore, not the plain SQLite/plist that AsyncStorage uses.
-    await secureStorage.setItem('supabase_token', accessToken);
-    if (refreshToken) {
-      await secureStorage.setItem('supabase_refresh_token', refreshToken);
-    }
-
     try {
+      // Now call our backend to upsert the user in our DB. The token goes in the body.
       const args = [accessToken, options.inviteCode, options.intendedRole, options.coachSharingNotice] as const;
       const response =
         createAccount === undefined
           ? await authApi.googleAuth(...args)
           : await authApi.googleAuth(...args, createAccount);
+      // TWO-STEP-M: the six digits first, where this account asks for them. Then this is the answer of a session that
+      // has passed them, with its own pair; otherwise the pair Google's sign-in gave stays.
+      const answer = await afterSecondStep(response.data, refreshToken);
+      const passed = answer === response.data ? { access: accessToken, refresh: refreshToken } : { access: answer.access_token as string, refresh: answer.refresh_token as string };
+      // Stored only now, so an app that is closed before the server's yes is signed out. Security: SecureStore uses
+      // Keychain / Keystore, not the plain SQLite/plist that AsyncStorage uses.
+      await secureStorage.setItem('supabase_token', passed.access);
+      if (passed.refresh) await secureStorage.setItem('supabase_refresh_token', passed.refresh);
       if (createAccount === false && response.data?.account_exists === false) {
         // No account: nothing was made. Keep the session for the role step.
         keptGoogleSession = opened;
         return { success: false, needs_role: true, ...(supaUser.id ? { provider_subject: supaUser.id } : {}) };
       }
-      const { user } = response.data;
+      const { user } = answer;
 
       // Defensive second pass: if the backend doesn't yet support the
       // invite_code arg on /auth/google but exposes the dedicated attach
@@ -345,8 +345,8 @@ async function googleSignIn(
       // The legacy second pass below runs only when the field is absent.
       let inviteAttached: boolean | undefined;
       let inviteAttachError: string | undefined;
-      if (options.inviteCode) presentJoinFrom(response.data);
-      const serverAttach = readInviteAttachOutcome(response.data);
+      if (options.inviteCode) presentJoinFrom(answer);
+      const serverAttach = readInviteAttachOutcome(answer);
       if (options.inviteCode && serverAttach.attached !== null) {
         inviteAttached = serverAttach.attached;
         if (!inviteAttached) inviteAttachError = serverAttach.reason ?? undefined;
@@ -375,9 +375,9 @@ async function googleSignIn(
 
       return {
         success: true,
-        access_token: accessToken,
+        access_token: passed.access,
         user,
-        is_new_user: response.data.is_new_user,
+        is_new_user: answer.is_new_user,
         server_confirmed: true,
         ...(supaUser.id ? { provider_subject: supaUser.id } : {}),
         ...(typeof inviteAttached === 'boolean'
@@ -386,6 +386,8 @@ async function googleSignIn(
         ...(inviteAttachError ? { invite_attach_error: inviteAttachError } : {}),
       };
     } catch (backendErr) {
+      // TWO-STEP-M: the page that asks for the six digits was left. Nothing was stored, and nothing is said.
+      if (isSecondStepLeft(backendErr)) return { success: false, error: 'Sign-in was cancelled' };
       if (isCoachSignupUnavailable(backendErr)) {
         // C13: the coach request was refused before any handler ran. Do not
         // present this as a signed-in client; drop the provider session.
