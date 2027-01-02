@@ -75,6 +75,9 @@ export interface CreateCoachCodeInput {
   label?: string;
   max_uses?: number | null;
   expires_at?: string | null;
+  /** The package whoever joins with the code is given; `grant_mode` goes with it. */
+  package_id?: string;
+  grant_mode?: 'free' | 'prepaid';
 }
 
 /** Grace choices offered when rotating: the old code keeps working this long. */

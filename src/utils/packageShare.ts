@@ -13,6 +13,11 @@ export function buildPackageShareUrl(shareToken: string): string {
   return `${PACKAGE_SHARE_HOST}${PACKAGE_SHARE_PATH}/${encodeURIComponent(shareToken)}`;
 }
 
+/** The link of a coach code: it opens the app, or the page that says how to get it. */
+export function buildJoinUrl(code: string): string {
+  return `${PACKAGE_SHARE_HOST}/join/${encodeURIComponent(code)}`;
+}
+
 // Closed format for package share tokens. The backend will mint these from a
 // constrained alphabet — UUID, base62, or short slug — so the mobile parser
 // can reject anything else *before* it reaches the network, analytics, or a

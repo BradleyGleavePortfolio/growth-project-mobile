@@ -7,6 +7,7 @@ import { Alert, Share, StyleSheet, Text, TouchableOpacity, useWindowDimensions, 
 import { Ionicons } from '@expo/vector-icons';
 import type { NavigationProp, ParamListBase } from '@react-navigation/native';
 
+import { coachCodesApi } from '../../../api/coachCodesApi';
 import { coachSetupApi } from '../../../api/coachSetupApi';
 import { coachPackagesApi, isLivePackage, type CoachPackage } from '../../../api/packagesApi';
 import { useNextWindow } from '../../../hooks/useNextWindow';
@@ -18,7 +19,7 @@ import { layout, radius } from '../../../theme/tokens';
 import { formatCurrencyCents } from '../../../utils/currency';
 import { mediumTap } from '../../../utils/haptics';
 import { isFreePackage } from '../../../utils/packagePrice';
-import { buildPackageShareUrl, isValidPackageShareToken } from '../../../utils/packageShare';
+import { buildJoinUrl, buildPackageShareUrl, isValidPackageShareToken } from '../../../utils/packageShare';
 import PackageCodePage from './PackageCodePage';
 
 /** The buyer pages answer 404 for a draft, an archived or a non-USD package. */
@@ -66,8 +67,26 @@ export function usePayGate(navigation: NavigationProp<ParamListBase>, asked: boo
   return [gate, () => { setGate('loading'); void read(); }];
 }
 
+/**
+ * The link of a free package: the one of a coach code that gives it to whoever joins. Its own link cannot, that web page takes
+ * a card. Asked for at each tap, and one code for each package: the key is made of the package's id, so the server hands the
+ * first code back. One that the coach turned off, or that lost the package when it had a price, is followed by one new code.
+ */
+async function freeLink({ id, title }: CoachPackage): Promise<string | null> {
+  const input = { label: title.length <= 60 ? title : undefined, package_id: id, grant_mode: 'free' as const };
+  for (let key = id, n = 0; n < 5; n += 1) {
+    const { code } = await coachCodesApi.create(input, `free-package-${key}`);
+    if (code.status === 'active' && code.grant_mode === 'free' && code.package?.id === id) return buildJoinUrl(code.code);
+    key = code.id;
+  }
+  return null;
+}
+/** The link that is there without asking: a package that is sold has its own. */
+const ownLink = (pkg: CoachPackage) =>
+  !isFreePackage(pkg) && isValidPackageShareToken(pkg.shareToken) ? buildPackageShareUrl(pkg.shareToken) : null;
+
 type PhoneWindow = Pick<ReturnType<typeof useNextWindow>, 'there' | 'visible' | 'close'>;
-type Code = { pkg: CoachPackage; token: string };
+type Code = { pkg: CoachPackage; url: string };
 const NO_WORD_MS = 1000;
 
 /**
@@ -93,23 +112,30 @@ export function usePackageLink({ keep, inFront, row, over }: {
   const [making, setMaking] = useState(asked.current);
   const still = useReducedMotion();
 
-  const withLink = async (tapped: CoachPackage, failed: [title: string, line: string], use: (pkg: CoachPackage, token: string) => unknown) => {
+  const make = async (pkg: CoachPackage) => {
+    if (isFreePackage(pkg)) return freeLink(pkg);
+    const token = (await coachPackagesApi.mintShareLink(pkg.id)).data.shareToken;
+    if (!isValidPackageShareToken(token)) return null;
+    latest.current.keep(pkg.id, token);
+    return buildPackageShareUrl(token);
+  };
+
+  const withLink = async (tapped: CoachPackage, failed: [title: string, line: string], use: (pkg: CoachPackage, url: string) => unknown, there?: string) => {
     const { id } = tapped;
     if (sheetIsOpen.current) return;
     newest.current = id;
     if (asked.current.includes(id)) return;
     mediumTap();
     let pkg: CoachPackage | undefined = tapped;
-    let token: unknown = tapped.shareToken;
-    if (!isValidPackageShareToken(token)) {
+    let url = there ?? ownLink(tapped);
+    if (!url) {
       setMaking((asked.current = [...asked.current, id]));
-      token = await coachPackagesApi.mintShareLink(id).then((res) => res.data.shareToken, () => null);
+      url = await make(tapped).catch(() => null);
       setMaking((asked.current = asked.current.filter((one) => one !== id)));
-      if (isValidPackageShareToken(token)) latest.current.keep(id, token);
       pkg = latest.current.row(id);
       if (newest.current !== id || !latest.current.inFront() || !pkg || !isShareable(pkg)) return;
     }
-    if (isValidPackageShareToken(token)) await use(pkg, token);
+    if (url) await use(pkg, url);
     else Alert.alert(...failed);
   };
 
@@ -131,9 +157,8 @@ export function usePackageLink({ keep, inFront, row, over }: {
     });
   };
 
-  const share = (tapped: CoachPackage) =>
-    withLink(tapped, ['Could not share', 'The share link could not be made. Tap Share to try again.'], (pkg, token) => afterWindow(pkg.id, async () => {
-      const url = buildPackageShareUrl(token);
+  const share = (tapped: CoachPackage, there?: string) =>
+    withLink(tapped, ['Could not share', 'The share link could not be made. Tap Share to try again.'], (pkg, url) => afterWindow(pkg.id, async () => {
       sheetIsOpen.current = true;
       setUnderSheet(true);
       try {
@@ -145,7 +170,7 @@ export function usePackageLink({ keep, inFront, row, over }: {
         sheetIsOpen.current = false;
         setUnderSheet(false);
       }
-    }));
+    }), there);
 
   const stands = useRef(false); // opened after that word, so nothing can have refused it
   const openCode = (code: Code) => {
@@ -160,7 +185,7 @@ export function usePackageLink({ keep, inFront, row, over }: {
     w.close();
   };
   const showCode = (tapped: CoachPackage) =>
-    withLink(tapped, ['Could not show the code', 'The QR code could not be made. Tap QR code to try again.'], (pkg, token) => openCode({ pkg, token }));
+    withLink(tapped, ['Could not show the code', 'The QR code could not be made. Tap QR code to try again.'], (pkg, url) => openCode({ pkg, url }));
 
   // The page draws the package as it is now, a new price or link too. Off sale its link opens nothing, so the page goes; not
   // under its open share sheet, though: an iPhone would take the sheet away and leave the page for good.
@@ -170,11 +195,12 @@ export function usePackageLink({ keep, inFront, row, over }: {
   useEffect(() => {
     if (offSale) closeCode();
   }, [offSale]); // eslint-disable-line react-hooks/exhaustive-deps -- closeCode is made anew on each draw
-  const drawn = code && { ...(pkg ?? code.pkg), shareToken: isValidPackageShareToken(pkg?.shareToken) ? pkg.shareToken : code.token };
+  const drawn = code && (pkg ?? code.pkg);
+  const url = drawn && (ownLink(drawn) ?? code.url);
   const words = drawn && priceWords(drawn);
-  const page = drawn && words ? (
+  const page = drawn && url && words ? (
     <PackageCodePage key={`code-${w.opening}`} visible={w.visible} onGone={w.onGone} name={drawn.title} price={words.price + words.per}
-      url={buildPackageShareUrl(drawn.shareToken)} still={still} onShare={() => void share(drawn)} onClose={closeCode} />
+      url={url} still={still} onShare={() => void share(drawn, url)} onClose={closeCode} />
   ) : null;
   return { share, showCode, isMaking: (id: string) => making.includes(id), page };
 }

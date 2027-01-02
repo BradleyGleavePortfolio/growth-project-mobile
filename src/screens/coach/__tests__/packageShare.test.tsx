@@ -254,7 +254,7 @@ describe('a free package is shared with the coach code that gives it', () => {
   const qr = (url: string) => qrPath(qrMatrix(url), 4);
   const asked = () => mockCode.mock.calls.map(([, key]) => key);
 
-  it('Share sends the link of the code and QR code shows the same one; two quick taps and the next ones ask once', async () => {
+  it('Share sends the link of the code and QR code shows the same one; two quick taps ask once, and every tap has the same key', async () => {
     mockCode.mockResolvedValue(code());
     const view = await LIST(FREE);
     await twice(await view.findByLabelText('Share First week'));
@@ -266,7 +266,7 @@ describe('a free package is shared with the coach code that gives it', () => {
     expect(drawnCode(page.getByTestId('coach-code-qr'))).toBe(qr(JOIN));
     await fireEvent.press(page.getByLabelText('Share First week'));
     expect(sheet().mock.calls.map(([m]) => m.url)).toEqual([JOIN, JOIN]);
-    expect(mockCode).toHaveBeenCalledTimes(1);
+    expect(asked()).toEqual(['free-package-p1', 'free-package-p1']);
     expect(mockApi.mintShareLink).not.toHaveBeenCalled();
   });
 
