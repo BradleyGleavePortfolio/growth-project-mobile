@@ -24,7 +24,9 @@ export const QUIET_HOURS_COPY = {
   title: 'Quiet hours',
   off: 'Quiet hours are off',
   offText: 'Messages can ring at any hour.\nQuiet hours keep your phone silent.',
-  onText: 'Every night. Messages still arrive while your phone stays silent.',
+  onNight: 'Every night. Messages still arrive while your phone stays silent.',
+  onDay: 'Every day. Messages still arrive while your phone stays silent.',
+  rings: 'A reminder an hour before a session still rings.',
   tap: 'Tap a time to change it.',
   same: 'From and To are the same. Pick two different times.',
   noun: 'quiet hours',
@@ -40,6 +42,7 @@ const readyHours = (end: QuietTime) => Array.from({ length: 9 }, (_, i) => (READ
 const SIGN = 252;
 const SIGN_TURNS_MS = 260;
 const LINE = 290; // the sentence under the sign breaks into two even lines
+const HINT_LINE = 316; // the reminder fills the first small line, Tap a time begins the second
 const SHORT = 800; // a lower window gives the door less room, so the button under it stays in sight
 const DECOR = { pointerEvents: 'none', accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' } as const;
 
@@ -56,6 +59,9 @@ export function untilWords(start: string, end: string, now: Date): string {
   const long = hours === 0 ? `${minutes} minute${minutes === 1 ? '' : 's'}` : `${hours} hr${minutes ? ` ${minutes} min` : ''}`;
   return `${ends ? 'Ends' : 'Starts'} in ${long}`;
 }
+
+/** Hours that touch the night: over midnight, from 6 PM on, or over by 9 AM. */
+const atNight = (from: number, to: number) => from > to || from >= 18 * 60 || to <= 9 * 60;
 
 /** Now, again at every full minute while the page is open. */
 function useMinute(): Date {
@@ -177,7 +183,8 @@ export function QuietHoursPage({ quiet, notice, onClose }: {
     </HapticPressable>
   );
   const head = (words: string) => <Text accessibilityRole="header" maxFontSizeMultiplier={HEAD_MAX} style={[styles.head, { color: GROUND }]}>{words}</Text>;
-  const text = (words: string) => <Text style={[styles.text, { color: palette.charcoal, maxWidth: LINE * Math.max(1, fontScale) }]}>{words}</Text>;
+  const wide = (line: number) => ({ maxWidth: line * Math.max(1, fontScale) });
+  const text = (words: string) => <Text style={[styles.text, { color: palette.charcoal }, wide(LINE)]}>{words}</Text>;
 
   return (
     <Modal visible animationType={still ? 'none' : 'slide'} presentationStyle="fullScreen" statusBarTranslucent backdropColor={GROUND}
@@ -226,12 +233,12 @@ export function QuietHoursPage({ quiet, notice, onClose }: {
               </>
             ) : (
               <>
-                <View style={styles.say}>
+                <View style={[styles.say, short && styles.sayShort]}>
                   {quiet.same ? text(QUIET_HOURS_COPY.same) : quiet.on ? (
                     <>
                       {head(untilWords(quiet.hours.startTime, quiet.hours.endTime, now))}
-                      {text(QUIET_HOURS_COPY.onText)}
-                      <Text style={[styles.hint, { color: sc.textMuted }]}>{QUIET_HOURS_COPY.tap}</Text>
+                      {text(atNight(quiet.minute('startTime'), quiet.minute('endTime')) ? QUIET_HOURS_COPY.onNight : QUIET_HOURS_COPY.onDay)}
+                      <Text style={[styles.hint, { color: sc.textMuted }, wide(HINT_LINE)]}>{`${QUIET_HOURS_COPY.rings} ${QUIET_HOURS_COPY.tap}`}</Text>
                     </>
                   ) : (
                     <>
@@ -290,9 +297,10 @@ const styles = StyleSheet.create({
   to: { ...typography.body, fontSize: 15, lineHeight: 20, letterSpacing: 0, textAlign: 'center' },
   sheet: { flexGrow: 1, marginTop: -radius.sheet, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingHorizontal: layout.gutter, backgroundColor: palette.bone },
   say: { flexGrow: 1, paddingTop: 26, paddingBottom: 20, gap: spacing.sm },
+  sayShort: { paddingTop: 18, paddingBottom: spacing.sm + spacing.xs },
   head: { ...serif, fontSize: 32, lineHeight: 40, textAlign: 'center' },
   text: { ...typography.body, lineHeight: 25, letterSpacing: 0, textAlign: 'center', alignSelf: 'center' },
-  hint: { ...typography.bodySmall, lineHeight: 20, textAlign: 'center', marginTop: spacing.xs },
+  hint: { ...typography.bodySmall, lineHeight: 20, textAlign: 'center', alignSelf: 'center', marginTop: spacing.xs },
   turnOff: { borderColor: brand[300] },
   grab: { position: 'absolute', zIndex: 1, top: 0, alignSelf: 'center', width: 88, height: layout.touchMin, alignItems: 'center', paddingTop: 9 },
   grabBar: { width: 40, height: 5, borderRadius: 3, backgroundColor: neutral[400] },
