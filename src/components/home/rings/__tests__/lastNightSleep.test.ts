@@ -1,4 +1,5 @@
 import type { WearableSamplesResponse } from '../../../../api/wearablesSamplesApi';
+import { nightStages } from '../../../../screens/client/wearables/recoveryData';
 import { lastNightSleep, sleepNight, sleepWeek } from '../homeRings';
 
 const zone = 'America/Los_Angeles';
@@ -114,5 +115,119 @@ describe('the night a page shows when there is no score (SLEEP-RING)', () => {
     const week = sleepWeek(new Date(2026, 9, 9, 8), undefined);
     expect(week).toEqual({ from: new Date(2026, 9, 2).toISOString(), to: new Date(2026, 9, 10).toISOString() });
     expect(sleepWeek(new Date(2026, 9, 9, 23, 59), undefined)).toEqual(week);
+  });
+});
+
+describe('a nap is never last night (NAP-NIGHT)', () => {
+  type Minutes = 'SLEEP_TOTAL_MIN' | 'SLEEP_REM_MIN' | 'SLEEP_DEEP_MIN' | 'SLEEP_LIGHT_MIN' | 'SLEEP_AWAKE_MIN';
+  const now = new Date('2026-10-09T17:00:00-07:00');
+  /** A sleep in Los Angeles, "08 22:50" to "09 06:40", with the whole of it asleep unless its minutes are given. */
+  const sleep = (from: string, to: string, minutes: Record<string, number> = {}) => {
+    const [start_at, end_at] = [from, to].map((at) => new Date(`2026-10-${at.replace(' ', 'T')}:00-07:00`).toISOString()) as [string, string];
+    const all: Record<string, number> = { SLEEP_TOTAL_MIN: (Date.parse(end_at) - Date.parse(start_at)) / 60_000, ...minutes };
+    return Object.entries(all).map(([metric, value]) => ({ metric: metric as Minutes, sample: { start_at, end_at, value, provider: 'HEALTH_CONNECT' as const } }));
+  };
+  /** As the server sends them: one list for each number, by the time it began. */
+  const week = (...sleeps: ReturnType<typeof sleep>[]): WearableSamplesResponse => {
+    const parts = sleeps.flat();
+    return { ...data, series: [...new Set(parts.map((p) => p.metric))].map((metric) => {
+      const samples = parts.filter((p) => p.metric === metric).map((p) => p.sample).sort((a, b) => a.start_at.localeCompare(b.start_at));
+      return { metric, unit: 'min', provider_used: 'HEALTH_CONNECT' as const, sample_count: samples.length, samples };
+    }) };
+  };
+  const night = sleep('08 22:50', '09 06:40');
+  const nap = sleep('09 14:00', '09 15:00');
+  const asleep = (...sleeps: ReturnType<typeof sleep>[]) => lastNightSleep(week(...sleeps), now, zone).asleepMin;
+
+  it('the night of 7 h 50 min stays last night after a nap of an hour', () => {
+    expect(asleep(night, nap)).toBe(470);
+    expect(sleepNight(week(night, nap), now, zone)).toEqual({ asleepMin: 470, before: null });
+  });
+
+  it('the score of a tracker keeps its place beside the night', () => {
+    const scored = { ...data, series: [data.series[0]!, ...week(night, nap).series] };
+    expect(lastNightSleep(scored, now, zone)).toEqual({ recovery: 78, asleepMin: 470 });
+  });
+
+  it('a night in two parts counts whole, also when the first part ends before midnight', () => {
+    expect(asleep(sleep('08 23:00', '09 02:30'), sleep('09 03:30', '09 06:50'), nap)).toBe(410);
+    expect(asleep(sleep('08 22:00', '08 23:30'), sleep('09 00:30', '09 06:30'), nap)).toBe(450);
+  });
+
+  it('a watch and a phone that both write the same night count it once, the longer one', () => {
+    expect(asleep(night, sleep('08 23:15', '09 07:00'), nap)).toBe(470);
+    const watch = sleep('08 22:50', '09 06:40', { SLEEP_REM_MIN: 90, SLEEP_DEEP_MIN: 70, SLEEP_LIGHT_MIN: 280, SLEEP_AWAKE_MIN: 30 });
+    expect(asleep(watch, sleep('08 23:15', '09 06:50', { SLEEP_LIGHT_MIN: 455 }), nap)).toBe(440);
+  });
+
+  const light = (minutes: number) => ({ SLEEP_LIGHT_MIN: minutes, SLEEP_AWAKE_MIN: 10 });
+
+  it('an hour with stages before the night does not hide a night without them (the watch charges, the phone writes on)', () => {
+    const charger = [sleep('08 21:30', '08 22:40', light(60)), sleep('08 23:15', '09 06:45')];
+    expect(asleep(...charger)).toBe(520);
+    expect(nightStages(week(...charger), zone)).toBeNull();
+  });
+
+  it('an hour with stages does not stand for the whole night beside it (the battery of the watch is empty)', () => {
+    expect(asleep(sleep('08 22:50', '08 23:50', light(45)), sleep('08 23:00', '09 06:45'))).toBe(465);
+  });
+
+  it.each([
+    ['second', sleep('08 23:00', '09 02:00', light(170)), sleep('09 03:00', '09 07:00')],
+    ['first', sleep('08 23:00', '09 02:00'), sleep('09 03:00', '09 07:00', light(230))],
+  ])('a night in two parts counts whole when the %s has no stages', (_which, first, second) => {
+    expect(asleep(first, second)).toBe(420);
+  });
+
+  it('a night of which only the time awake is known counts by its total, not as zero', () => {
+    expect(asleep(sleep('08 23:00', '09 06:30', { SLEEP_TOTAL_MIN: 425, SLEEP_AWAKE_MIN: 25 }))).toBe(425);
+  });
+
+  it('the stages stay when they tell most of the night', () => {
+    // The watch writes the night in two parts, the phone writes it as one.
+    const both = [sleep('08 23:00', '09 02:00', light(170)), sleep('09 03:15', '09 06:30', light(185)), sleep('08 23:00', '09 06:45')];
+    expect(asleep(...both)).toBe(355);
+    expect(nightStages(week(...both), zone)?.slices.map((s) => s.minutes)).toEqual([355, 20]);
+    // A short doze before it has none.
+    expect(asleep(sleep('08 21:30', '08 22:40'), sleep('08 22:50', '09 06:40', light(460)))).toBe(460);
+  });
+
+  it('yesterday evening\'s nap is not the night before, while last night is not in yet', () => {
+    const early = week(sleep('07 22:50', '08 06:40'), sleep('08 19:00', '08 20:00'));
+    expect(sleepNight(early, now, zone)).toEqual({ asleepMin: null, before: { asleepMin: 470, day: '2026-10-08' } });
+  });
+
+  it('who works at night and sleeps by day sees that sleep, with a nap before the shift too', () => {
+    expect(asleep(sleep('08 08:30', '08 15:40'), sleep('09 08:30', '09 15:40'))).toBe(430);
+    expect(asleep(sleep('09 08:30', '09 15:40'), sleep('09 18:30', '09 20:00'))).toBe(430);
+  });
+
+  it('the shorter sleep of somebody who turns back to sleeping at night is no nap', () => {
+    expect(asleep(sleep('08 08:00', '08 15:30'), sleep('08 22:00', '09 05:00'))).toBe(420);
+  });
+
+  it('a short night, or a nap with no night on that day, is still shown', () => {
+    expect(asleep(sleep('09 03:30', '09 06:00'))).toBe(150);
+    expect(asleep(nap)).toBe(60);
+  });
+
+  it('the total of a whole day stays what the day shows, also beside a nap with its own times', () => {
+    const daily = week(sleep('09 14:00', '09 15:00'));
+    daily.series[0]!.samples.unshift({ start_at: '2026-10-09T00:00:00.000Z', end_at: '2026-10-09T23:59:59.999Z', value: 430, provider: 'HEALTH_CONNECT' });
+    expect(lastNightSleep(daily, now, zone).asleepMin).toBe(430);
+  });
+
+  it('the stages are those of the night, not of the nap nor a mix of the two', () => {
+    const staged = week(sleep('08 22:50', '09 06:40', { SLEEP_REM_MIN: 90, SLEEP_DEEP_MIN: 70, SLEEP_LIGHT_MIN: 280, SLEEP_AWAKE_MIN: 30 }),
+      sleep('09 14:00', '09 15:00', { SLEEP_LIGHT_MIN: 50, SLEEP_AWAKE_MIN: 10 }));
+    expect(nightStages(staged, zone)?.slices.map((s) => s.minutes)).toEqual([90, 70, 280, 30]);
+    expect(lastNightSleep(staged, now, zone).asleepMin).toBe(440);
+  });
+
+  it('the newest night with stages is shown, and none without any', () => {
+    const older = week(sleep('07 22:50', '08 06:40', { SLEEP_REM_MIN: 90, SLEEP_LIGHT_MIN: 300 }), night);
+    expect(nightStages(older, zone)?.slices.map((s) => s.minutes)).toEqual([90, 300]);
+    expect(nightStages(week(night), zone)).toBeNull();
+    expect(nightStages(undefined, zone)).toBeNull();
   });
 });

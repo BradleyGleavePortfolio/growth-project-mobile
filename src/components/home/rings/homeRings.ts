@@ -4,7 +4,7 @@
  * every rule is unit tested: no invented data, and "—" while a read is pending or failed.
  */
 import { bucketDateLocal } from '../../../utils/date';
-import { recoveryScore, sleepDeficit } from '../../../screens/client/wearables/recoveryData';
+import { dayOfData, recoveryScore, sleepDeficit } from '../../../screens/client/wearables/recoveryData';
 import type { WearableSamplesResponse } from '../../../api/wearablesSamplesApi';
 
 /** value: serif number in the ring; unit: the line under it; sub: muted line under the label ('' = none). */
@@ -59,7 +59,7 @@ export function sleepWeek(now: Date, timeZone?: string): { from: string; to: str
   return { from: new Date(y, m - 1, d - 7).toISOString(), to: new Date(y, m - 1, d + 1).toISOString() };
 }
 
-/** Whole-UTC-day records keep their calendar date; other samples use the local end (wake) day. */
+/** Last night is the longest sleep that ends today. */
 export function lastNightSleep(
   data: WearableSamplesResponse | undefined,
   now: Date,
@@ -88,19 +88,6 @@ function nightOf(
   today: string,
   timeZone: string,
 ): { recovery: number | null; asleepMin: number | null } {
-  const night = data && {
-    ...data,
-    series: data.series.map((series) => ({
-      ...series,
-      samples: series.samples.filter((sample) => {
-        const day = sample.start_at.slice(0, 10);
-        if (sample.start_at === `${day}T00:00:00.000Z` && sample.end_at === `${day}T23:59:59.999Z`) {
-          return day === today;
-        }
-        const at = new Date(sample.end_at);
-        return !Number.isNaN(at.getTime()) && bucketDateLocal(at, timeZone) === today;
-      }),
-    })),
-  };
+  const night = data && dayOfData(data, today, timeZone);
   return { recovery: recoveryScore(night), asleepMin: sleepDeficit(night)?.asleepMinutes ?? null };
 }

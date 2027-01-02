@@ -45,9 +45,8 @@ import { SleepConsistencyCard } from './cards/SleepConsistencyCard';
 import { SleepRecoveryEmptyState } from './empty/SleepRecoveryEmptyState';
 import { SleepRecoveryErrorState } from './empty/SleepRecoveryErrorState';
 import {
+  nightStages,
   recoveryScore,
-  sleepStages,
-  sleepDeficit,
   deficitOf,
   trendFor,
   latestValue,
@@ -145,11 +144,11 @@ export default function SleepRecoveryScreen({ bucketParam, aiPanelSlot }: SleepR
 
   // ── Real overview ──
   const score = recoveryScore(data);
-  const stages = sleepStages(data);
-  // Without a score the banner speaks of the same night as the ring.
+  // The stages and the banner speak of the same night as the ring, with a score in it or without.
+  const stages = nightStages(data, timeZone);
   const night = sleepNight(data, now, timeZone);
   const shown = night.asleepMin ?? night.before?.asleepMin ?? null;
-  const deficit = score !== null ? sleepDeficit(data) : shown !== null ? deficitOf(shown) : null;
+  const deficit = shown !== null ? deficitOf(shown) : null;
   const hrvTrend = trendFor(data, 'HRV_MS');
   const hrvLatest = latestValue(data, 'HRV_MS');
   const resp = respiration(data);

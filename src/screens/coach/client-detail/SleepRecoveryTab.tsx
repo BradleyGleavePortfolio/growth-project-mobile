@@ -35,8 +35,8 @@ import { RECOVERY_PALETTE } from '../../client/wearables/recoveryTheme';
 import { brand, colors as palette, gold } from '../../../theme/tokens';
 import { WearableInsightPanel } from './WearableInsightPanel';
 import {
+  nightStages,
   recoveryScore,
-  sleepStages,
   trendFor,
   latestValue,
   sleepConsistency,
@@ -113,7 +113,7 @@ export function SleepRecoveryTab({ clientId, colors, styles }: SleepRecoveryTabP
 
   const data = query.data;
   const score = recoveryScore(data);
-  const stages = sleepStages(data);
+  const stages = nightStages(data, timeZone);
   const hrvTrend = trendFor(data, 'HRV_MS');
   const hrvLatest = latestValue(data, 'HRV_MS');
   const consistency = sleepConsistency(data);
