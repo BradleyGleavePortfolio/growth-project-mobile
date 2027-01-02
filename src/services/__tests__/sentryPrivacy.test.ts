@@ -194,3 +194,29 @@ describe('scrubEvent', () => {
     expect(out.contexts).toEqual({});
   });
 });
+
+describe('OK-SEND-M: a call whose route alone is health data', () => {
+  const OK = 'https://api.example.test/api/me/onboarding/physician-ok';
+  const NEXT = 'https://api.example.test/api/me/onboarding';
+  const crumb = (category: string, url: string): Breadcrumb => ({ category, type: 'http', data: { method: 'POST', url, status_code: 204 } });
+
+  it.each([['xhr', OK], ['fetch', `${OK}?a=1`], ['http', `${OK}/`]])('leaves no breadcrumb (%s %s); the next call keeps its own', (category, url) => {
+    expect(scrubBreadcrumb(crumb(category, url))).toBeNull();
+    expect(scrubBreadcrumb(crumb(category, NEXT))?.data?.url).toBe(NEXT);
+  });
+
+  it('is in no event: not among the breadcrumbs, not among the spans', () => {
+    const span = (url: string, data: Record<string, string> = { url, 'http.url': url }) => ({
+      span_id: 'a', trace_id: 't', start_timestamp: 1, op: 'http.client', description: `POST ${url}`, data,
+    });
+    const out = scrubEvent<Event>({
+      type: 'transaction',
+      user: { id: 'acct-1' },
+      breadcrumbs: [crumb('xhr', OK), crumb('xhr', NEXT)],
+      spans: [span(OK), span(OK, {}), span(NEXT)],
+    });
+    expect(JSON.stringify(out)).not.toContain('physician');
+    expect(out.breadcrumbs).toHaveLength(1);
+    expect(out.spans?.map((s) => s.description)).toEqual([`POST ${NEXT}`]);
+  });
+});
