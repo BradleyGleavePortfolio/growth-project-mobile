@@ -83,7 +83,7 @@ function Stop({ mark, name, words, button, last = false }: { mark: 'done' | 'loo
       <View style={styles.stopWords} accessible={!button} accessibilityLabel={button ? undefined : [name, words].filter(Boolean).join('. ')}>
         <View style={styles.nameRow}>
           <Text style={styles.name}>{name}</Text>
-          {button ? <LinkWords {...button} start /> : null}
+          {button ? <View style={styles.change}><LinkWords {...button} start /></View> : null}
         </View>
         {words ? <Words>{words}</Words> : null}
       </View>
@@ -102,4 +102,6 @@ const styles = StyleSheet.create({
   stopWords: { flex: 1, paddingBottom: spacing.lg },
   nameRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.md },
   name: { ...typography.bodyMd, lineHeight: 24, color: colors.ink, flex: 1 },
+  // 44 points to touch, and its words on the line of the name
+  change: { marginTop: -10, marginBottom: -10 },
 });

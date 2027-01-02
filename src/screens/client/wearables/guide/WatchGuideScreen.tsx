@@ -118,7 +118,8 @@ function TurnOn({ g, watch, another, resumed }: PageProps & { another: boolean; 
   </>);
 
   return withSheet(
-    <GuidePage testID="watch-guide" kicker={unknown ? watch.name : another ? 'Step 1 of 2, another way' : 'Step 1 of 2'} title={title} lead={lead} foot={foot} onBack={onBack}>
+    // The key: back from the maker's app the page begins at its top again, where the question stands.
+    <GuidePage key={back ? 'back' : 'steps'} testID="watch-guide" kicker={unknown ? watch.name : another ? 'Step 1 of 2, another way' : 'Step 1 of 2'} title={title} lead={lead} foot={foot} onBack={onBack}>
       <NumberedSteps steps={steps.map((words) => ({ words }))} />
       {unknown ? <Words>Then come back and tell us here.</Words> : back ? <Words>Not yet? Your steps are here. Look as often as you like.</Words> : (<>
         {settings ? <Words>{`${app} must be version 6.22.5 or later.`}</Words> : <Words>**Forgot a step?** Come back to this app. This page stays open.</Words>}
