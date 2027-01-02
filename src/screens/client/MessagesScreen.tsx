@@ -278,6 +278,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
       if (!here || !Array.isArray(rows) || rows.length === 0 || onPage.current.length > 0) return;
       onPage.current = rows; // on the page before the next read asks: a row the server no longer has goes
       setMessages(rows);
+      setHasMoreOlder(rows.length >= THREAD_PAGE); // a short chat is all of it: no Load older that goes when the server answers
       setKeptOpen(true);
     }).catch(() => undefined); // nothing that can be read: the server brings the chat
     return () => { here = false; };
