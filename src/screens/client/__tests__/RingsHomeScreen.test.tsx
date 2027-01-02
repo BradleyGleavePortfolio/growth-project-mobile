@@ -47,7 +47,6 @@ const mockDay = {
 };
 jest.mock('../../../config/featureFlags', () => {
   // A getter in the object literal would be read once by the spread helper; define it after.
-  // Pins EXPO_PUBLIC_FF_C3_STYLE_B off: this file opens Roman from Home (HomeHeaderActions.tsx:138 sends Style B to the Messages list).
   const flags = { ...jest.requireActual('../../../config/featureFlags').featureFlags, clientHomeRings: true, c3StyleB: false };
   Object.defineProperty(flags, 'romanChat', { get: () => mockRomanChat });
   return { featureFlags: flags };
@@ -221,8 +220,10 @@ it.each([
   ['Sleep, connected, Health loading', 'connected', 'loading', null, 'ok', 'Sleep, —', HEALTH],
   ['Sleep, connected, Health failed', 'connected', 'failed', null, 'ok', 'Sleep, —', HEALTH],
   ['Sleep, connected, Health failed and the check-in', 'connected', 'failed', 6.5, 'ok', 'Sleep, 6.5 h asleep', HEALTH],
-  ['Sleep, no connection', 'none', 'nothing', null, 'ok', 'Sleep, Connect', CONNECTIONS],
-  ['Sleep, only a disconnected or expired connection', 'disconnected or expired', 'nothing', null, 'ok', 'Sleep, Connect', CONNECTIONS],
+  // LEFT-CLIENT: with neither of the two one tile asks for both; with a number for one of them the other asks alone.
+  ['Sleep and steps, no connection', 'none', 'nothing', null, 'ok', 'Sleep and steps, Connect', CONNECTIONS],
+  ['Sleep and steps, only a disconnected or expired connection', 'disconnected or expired', 'nothing', null, 'ok', 'Sleep and steps, Connect', CONNECTIONS],
+  ['Sleep, no connection, steps today still in Health', 'none', 'steps today', null, 'ok', 'Sleep, Connect', CONNECTIONS],
   ['Sleep, no connection, last night still in Health', 'none', 'last night', null, 'ok', 'Sleep, 78% recovered, 7 h 20 m asleep', HEALTH],
   ['Sleep, no connection and the check-in', 'none', 'nothing', 7.5, 'ok', 'Sleep, 7.5 h asleep', CONNECTIONS],
   ['Sleep, no connection, check-in loading', 'none', 'nothing', null, 'pending', 'Sleep, —', CONNECTIONS],
@@ -237,11 +238,10 @@ it.each([
   ['Steps, connected, no steps in Health (sleep only)', 'connected', 'last night', null, 'ok', 'Steps, —', FITNESS],
   ['Steps, connected, Health loading', 'connected', 'loading', null, 'ok', 'Steps, —', FITNESS],
   ['Steps, connected, Health failed', 'connected', 'failed', null, 'ok', 'Steps, —', FITNESS],
-  ['Steps, no connection', 'none', 'nothing', null, 'ok', 'Steps, Connect', CONNECTIONS],
+  ['Steps, no connection, the check-in has the sleep', 'none', 'nothing', 7.5, 'ok', 'Steps, Connect', CONNECTIONS],
   ['Steps, no connection, steps today still in Health', 'none', 'steps today', null, 'ok', 'Steps, 6,412, Of 5,000, Apple Health', FITNESS],
   ['Steps, no connection, Health loading', 'none', 'loading', null, 'ok', 'Steps, —', CONNECTIONS],
   ['Steps, no connection, Health failed', 'none', 'failed', null, 'ok', 'Steps, —', CONNECTIONS],
-  ['Steps, only a disconnected or expired connection', 'disconnected or expired', 'nothing', null, 'ok', 'Steps, Connect', CONNECTIONS],
   ['Steps, connections loading', 'loading', 'nothing', null, 'ok', 'Steps, —', FITNESS],
   ['Steps, connections failed', 'failed', 'nothing', null, 'ok', 'Steps, —', FITNESS],
   ['Check-in', 'connected', 'nothing', null, 'ok', 'Check-in, Check in', ['Habits', { initialTab: 'checkin' }]],
@@ -280,6 +280,17 @@ it('opened from Home, Back lands on Home: the Home stack holds the same Health p
   expect(home.Health).toBe('WearablesShell');
 });
 
+it('with nothing connected "Connect" stands on Home once, in the place of Sleep, and Steps has no tile of its own', async () => {
+  mockConnections = 'none';
+  mockSleepData = NOTHING; mockFitness = NOTHING;
+  await render(<HomeScreen />);
+  await screen.findByLabelText('Sleep and steps, Connect');
+  expect(screen.getAllByText('Connect')).toHaveLength(1);
+  expect(screen.getAllByTestId(/^home-tile-[a-z]+$/).map((t) => t.props.testID)).toEqual([
+    'home-tile-carbs', 'home-tile-water', 'home-tile-connect', 'home-tile-weight', 'home-tile-fasting', 'home-tile-habits', 'home-tile-checkin',
+  ]);
+});
+
 it('Sleep with only an older night shows the existing dash, no number, never Connect', async () => {
   mockSleepData = sleepData('2020-01-01');
   await render(<HomeScreen />);
@@ -314,7 +325,7 @@ it('coachless: Roman locked in the header opens his lock screen, not a chat; Joi
   mockAssignments.mockResolvedValue([]);
   mockHistory.mockResolvedValue({ data: [OWN] });
   await render(<HomeScreen />);
-  expect(await screen.findByLabelText('Open Train')).toBeTruthy();
+  expect(await screen.findByLabelText('Log lunch')).toBeTruthy(); // noon, and no workout is left (HOME-NEXT-STEP)
   expect(screen.getByLabelText('Roman. Opens with a coach')).toBeTruthy();
   expect(screen.getByText('coachless-slot-join')).toBeTruthy();
   expect(screen.getByLabelText('Movements, 2 done. Opens Train')).toBeTruthy();
@@ -332,7 +343,7 @@ it('coachless with Roman chat off: no Roman at all, the same as a coached client
   mockAssignments.mockResolvedValue([]);
   mockHistory.mockResolvedValue({ data: [OWN] });
   await render(<HomeScreen />);
-  expect(await screen.findByLabelText('Open Train')).toBeTruthy();
+  expect(await screen.findByLabelText('Log lunch')).toBeTruthy(); // noon, and no workout is left (HOME-NEXT-STEP)
   expect(screen.queryByLabelText('Roman. Opens with a coach')).toBeNull();
   expect(screen.queryByText('Opens with a coach')).toBeNull();
   expect(screen.queryByTestId('home-roman-locked')).toBeNull();

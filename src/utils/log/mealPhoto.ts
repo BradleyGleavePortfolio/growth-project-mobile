@@ -5,6 +5,7 @@
  * FIX-992R2 (LO-992R1 B1, LS-992R1 B1, B2 and C3, one class): a photo the client took is never let go without her
  * knowing. Every online save from the sheet takes it (search, Recent, Frequent, Quick add, Repeat), it follows the
  * sheet's meal choice, and a sheet that closes with it unused says one line (`closeMealPhoto`).
+ * BOWL-PHONE: a sheet that closes for the restaurant builder hands it on (`handOnMealPhoto`); the builder lets it go.
  */
 import { useSyncExternalStore } from 'react';
 import { AccessibilityInfo, Alert, Linking, Platform } from 'react-native';
@@ -46,6 +47,8 @@ interface Kept {
   mealType: string;
   /** The upload, started at the pick: its key, or null when it failed. */
   link: Promise<MealPhotoLink | null>;
+  /** The page that opens now has it: the sheet that closes for that page leaves it, once. */
+  handedOn?: boolean;
 }
 
 let kept: Kept | null = null;
@@ -90,8 +93,17 @@ export function dropMealPhoto(): void {
   if (was) forget(was.uri);
 }
 
+/** BOWL-PHONE: the sheet closes for a page that logs the food itself; that page calls `closeMealPhoto` when it goes. */
+export function handOnMealPhoto(): void {
+  if (kept) kept.handedOn = true;
+}
+
 /** FIX-992R2 (LS-992R1 C3): the sheet closed or unmounted. A photo no food took is let go, and she is told. */
 export function closeMealPhoto(): void {
+  if (kept?.handedOn) {
+    kept.handedOn = false;
+    return;
+  }
   const unused = kept !== null;
   dropMealPhoto();
   if (unused) notKept();

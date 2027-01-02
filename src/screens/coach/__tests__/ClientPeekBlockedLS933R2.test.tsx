@@ -97,12 +97,12 @@ it('does not open a nudge composer for that blocked pair through its peek', asyn
   await openRealPeek();
   const nudge = screen.queryByTestId('peek-nudge');
   if (nudge) await fireEvent.press(nudge);
-  expect(screen.queryByLabelText('Nudge message')).toBeNull();
+  expect(screen.queryByLabelText('Write your own')).toBeNull();
 });
 
 it('control: a non-blocked pair can open the real nudge composer', async () => {
   mockBlockedIds = [];
   await openRealPeek(false);
   await fireEvent.press(screen.getByTestId('peek-nudge'));
-  expect(screen.getByLabelText('Nudge message')).toBeTruthy();
+  expect(screen.getByLabelText('Write your own')).toBeTruthy();
 });

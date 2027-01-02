@@ -6,6 +6,7 @@
  * `distance_meters` (backend #1541), `started_at` when it began. Its words stand in the name and in the exercise's note
  * too ("3.1 miles, 28 min, began 6:30 pm"): a server without the new fields keeps those, and so do the apps in people's
  * hands, which read it without "times". A run is read from the fields, and from its words where the fields are missing.
+ * Inside an own workout (OWN-WORKOUT-M) it is one exercise among others, saved and read the same way.
  */
 import { exerciseNameKey } from '../workout/exerciseSearch';
 import { dayStart, instantDay, workoutDay } from '../workout/workoutDay';
@@ -208,10 +209,11 @@ export function readRunExercise(e: LoggedRunExercise) {
   return { kind: k, seconds: e.duration_seconds ?? said.seconds, meters: e.distance_meters ?? said.meters, felt: e.rpe ?? null, beganAt: said.beganAt, note: said.note };
 }
 export interface LoggedRunRow {
-  id?: string; date?: string | null; created_at?: string | null; started_at?: string | null; notes?: string | null; exercises?: readonly LoggedRunExercise[] | null;
+  id?: string; workout_type?: string | null; date?: string | null; created_at?: string | null; started_at?: string | null; notes?: string | null; exercises?: readonly LoggedRunExercise[] | null;
 }
-/** A saved workout that is one run and nothing else; null for every other one. */
+/** A saved workout that is one run and nothing else; null for every other one, an own workout (utils/own) with one run in it too. */
 export function readRun(row: LoggedRunRow): SavedRun | null {
+  if (row.workout_type === 'own workout') return null;
   const [only, more] = row.exercises ?? [];
   const e = only && !more ? readRunExercise(only) : null;
   if (!e) return null;

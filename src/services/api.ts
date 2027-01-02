@@ -807,6 +807,23 @@ export const foodApi = {
     const config = queuedSendConfig();
     return config ? api.post('/foods', data, config) : api.post('/foods', data);
   },
+  // BOWL-PHONE: the chains a meal can be built at, and one chain's whole menu (lib/builtMeal). An older server answers the
+  // first with an empty body and the second with 404.
+  chains: () => api.get('/foods/chains'),
+  chainMenu: (key: string) => api.get(`/foods/chains/${encodeURIComponent(key)}`),
+};
+
+/**
+ * BOWL-PHONE: meals built at a restaurant counter. The phone sends the picks; the server adds them up from its own menu. `key` is the
+ * save's client key, as for POST /log/food: sent twice, it is one line in the day. A server without these answers 404.
+ */
+export const builtMealApi = {
+  usuals: () => api.get('/me/foods/built'),
+  open: (foodItemId: string) => api.get(`/me/foods/built/${encodeURIComponent(foodItemId)}`),
+  log: (data: Record<string, unknown>, key: string) => withTutorialSignal(
+    api.post('/me/foods/built', { ...data, client_uuid: key }, queuedSendConfig({ headers: { 'Idempotency-Key': key } })), 'meal_logged'),
+  change: (entryId: string, data: Record<string, unknown>) =>
+    api.put(`/me/foods/built/entries/${encodeURIComponent(entryId)}`, data),
 };
 
 export const logApi = {

@@ -11,6 +11,7 @@ import type { FoodLog } from '../../../types';
 import { clockOf, logMinutes } from '../../../utils/log/foodTimeline';
 import type { FoundPhoto } from '../../../utils/log/mealPhotoLinks';
 import type { Styles } from '../FoodDayView';
+import { builtWords } from '../../builtMeal/BuiltTile';
 import MealPhoto from './MealPhoto';
 import MealTile from './MealTile';
 
@@ -130,6 +131,7 @@ export function extraRow(s: Styles, l: FoodLog, reduced: boolean, onEdit: (l: Fo
             {l.offline === 'refused' ? null : <Text style={s.kcal}>{` ${kcalText(l.calories)}`}</Text>}
           </Text>
           <Text style={s.sansName}>{l.foodName}</Text>
+          {!mark && builtWords([l]) ? <Text style={s.meta}>{builtWords([l])}</Text> : null}
           <Text style={s.meta}>{mark ?? `Logged to ${l.mealType}`}</Text>
         </View>
         {tile ? <MealTile logs={[l]} /> : null}

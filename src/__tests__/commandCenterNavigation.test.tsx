@@ -94,15 +94,6 @@ describe('command center navigation reachability', () => {
     expect(src).toContain('name="BloodworkReviewQueue"');
   });
 
-  it('CoachNavigator still registers RiskBoard (non-regression PR #106)', () => {
-    const src = fs.readFileSync(
-      path.join(ROOT, 'navigation/CoachNavigator.tsx'),
-      'utf8',
-    );
-    expect(src).toContain("import RiskBoardScreen");
-    expect(src).toContain('name="RiskBoard"');
-  });
-
   it('CommandCenterScreen references all 5 tab keys', () => {
     const src = fs.readFileSync(
       path.join(ROOT, 'screens/coach/command-center/CommandCenterScreen.tsx'),

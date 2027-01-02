@@ -1,0 +1,500 @@
+[
+ {
+  "what": "the owner's bowl",
+  "chain": "chipotle",
+  "start": "supergreens",
+  "picks": [
+   {
+    "part": "chicken",
+    "amount": "normal"
+   },
+   {
+    "part": "steak",
+    "amount": "normal"
+   },
+   {
+    "part": "fajita-veggies",
+    "amount": "normal"
+   },
+   {
+    "part": "tomato-salsa",
+    "amount": "normal"
+   },
+   {
+    "part": "corn-salsa",
+    "amount": "normal"
+   },
+   {
+    "part": "green-salsa",
+    "amount": "normal"
+   },
+   {
+    "part": "red-salsa",
+    "amount": "normal"
+   },
+   {
+    "part": "cheese",
+    "amount": "normal"
+   },
+   {
+    "part": "sour-cream",
+    "amount": "normal"
+   },
+   {
+    "part": "guacamole",
+    "amount": "normal"
+   },
+   {
+    "part": "queso-blanco",
+    "amount": "normal"
+   }
+  ],
+  "shown": {
+   "kcal": 910,
+   "protein_g": 46,
+   "carbs_g": 50,
+   "fat_g": 56
+  },
+  "exact": {
+   "kcal": 910.0,
+   "protein_g": 45.5,
+   "carbs_g": 49.5,
+   "fat_g": 56.0
+  }
+ },
+ {
+  "what": "plain bowl",
+  "chain": "chipotle",
+  "start": "bowl",
+  "picks": [
+   {
+    "part": "chicken",
+    "amount": "normal"
+   },
+   {
+    "part": "white-rice",
+    "amount": "normal"
+   },
+   {
+    "part": "black-beans",
+    "amount": "normal"
+   },
+   {
+    "part": "fajita-veggies",
+    "amount": "normal"
+   },
+   {
+    "part": "tomato-salsa",
+    "amount": "normal"
+   },
+   {
+    "part": "cheese",
+    "amount": "normal"
+   },
+   {
+    "part": "guacamole",
+    "amount": "normal"
+   }
+  ],
+  "shown": {
+   "kcal": 905,
+   "protein_g": 53,
+   "carbs_g": 80,
+   "fat_g": 43
+  },
+  "exact": {
+   "kcal": 905.0,
+   "protein_g": 53.0,
+   "carbs_g": 80.0,
+   "fat_g": 42.5
+  }
+ },
+ {
+  "what": "two proteins, Double",
+  "chain": "chipotle",
+  "start": "bowl",
+  "picks": [
+   {
+    "part": "chicken",
+    "amount": "double"
+   },
+   {
+    "part": "steak",
+    "amount": "double"
+   },
+   {
+    "part": "white-rice",
+    "amount": "normal"
+   },
+   {
+    "part": "brown-rice",
+    "amount": "normal"
+   },
+   {
+    "part": "black-beans",
+    "amount": "half"
+   }
+  ],
+  "shown": {
+   "kcal": 605,
+   "protein_g": 61,
+   "carbs_g": 50,
+   "fat_g": 19
+  },
+  "exact": {
+   "kcal": 605.0,
+   "protein_g": 61.0,
+   "carbs_g": 50.0,
+   "fat_g": 18.75
+  }
+ },
+ {
+  "what": "burrito, one protein Double",
+  "chain": "chipotle",
+  "start": "burrito",
+  "picks": [
+   {
+    "part": "carnitas",
+    "amount": "double"
+   },
+   {
+    "part": "pinto-beans",
+    "amount": "normal"
+   },
+   {
+    "part": "sour-cream",
+    "amount": "double"
+   }
+  ],
+  "shown": {
+   "kcal": 1090,
+   "protein_g": 66,
+   "carbs_g": 75,
+   "fat_g": 53
+  },
+  "exact": {
+   "kcal": 1090.0,
+   "protein_g": 66.0,
+   "carbs_g": 75.0,
+   "fat_g": 52.5
+  }
+ },
+ {
+  "what": "three soft tacos",
+  "chain": "chipotle",
+  "start": "soft-tacos",
+  "count": 3,
+  "picks": [
+   {
+    "part": "steak",
+    "amount": "normal"
+   },
+   {
+    "part": "tomato-salsa",
+    "amount": "normal"
+   },
+   {
+    "part": "cheese",
+    "amount": "normal"
+   },
+   {
+    "part": "guacamole",
+    "amount": "normal"
+   }
+  ],
+  "shown": {
+   "kcal": 765,
+   "protein_g": 36,
+   "carbs_g": 54,
+   "fat_g": 44
+  },
+  "exact": {
+   "kcal": 765.0,
+   "protein_g": 36.0,
+   "carbs_g": 54.0,
+   "fat_g": 44.0
+  }
+ },
+ {
+  "what": "one crispy taco",
+  "chain": "chipotle",
+  "start": "crispy-tacos",
+  "count": 1,
+  "picks": [
+   {
+    "part": "barbacoa",
+    "amount": "normal"
+   },
+   {
+    "part": "white-rice",
+    "amount": "half"
+   },
+   {
+    "part": "red-salsa",
+    "amount": "normal"
+   },
+   {
+    "part": "sour-cream",
+    "amount": "normal"
+   }
+  ],
+  "shown": {
+   "kcal": 205,
+   "protein_g": 10,
+   "carbs_g": 19,
+   "fat_g": 9
+  },
+  "exact": {
+   "kcal": 205.0,
+   "protein_g": 10.3333,
+   "carbs_g": 19.0,
+   "fat_g": 9.0
+  }
+ },
+ {
+  "what": "quesadilla",
+  "chain": "chipotle",
+  "start": "quesadilla",
+  "picks": [
+   {
+    "part": "chicken",
+    "amount": "normal"
+   },
+   {
+    "part": "fajita-veggies",
+    "amount": "normal"
+   },
+   {
+    "part": "tomato-salsa",
+    "amount": "normal"
+   },
+   {
+    "part": "sour-cream",
+    "amount": "normal"
+   },
+   {
+    "part": "honey-vinaigrette",
+    "amount": "normal"
+   },
+   {
+    "part": "queso-blanco-side",
+    "amount": "normal"
+   }
+  ],
+  "shown": {
+   "kcal": 1445,
+   "protein_g": 72,
+   "carbs_g": 90,
+   "fat_g": 83
+  },
+  "exact": {
+   "kcal": 1445.0,
+   "protein_g": 72.0,
+   "carbs_g": 90.0,
+   "fat_g": 83.0
+  }
+ },
+ {
+  "what": "the sheet's footlong",
+  "chain": "subway",
+  "start": "footlong",
+  "picks": [
+   {
+    "part": "multigrain",
+    "amount": "normal"
+   },
+   {
+    "part": "grilled-chicken",
+    "amount": "normal"
+   },
+   {
+    "part": "provolone",
+    "amount": "normal"
+   },
+   {
+    "part": "lettuce",
+    "amount": "normal"
+   },
+   {
+    "part": "spinach",
+    "amount": "normal"
+   },
+   {
+    "part": "tomatoes",
+    "amount": "normal"
+   },
+   {
+    "part": "onions",
+    "amount": "normal"
+   },
+   {
+    "part": "green-peppers",
+    "amount": "normal"
+   },
+   {
+    "part": "sweet-onion-teriyaki",
+    "amount": "normal"
+   }
+  ],
+  "shown": {
+   "kcal": 810,
+   "protein_g": 62,
+   "carbs_g": 94,
+   "fat_g": 24
+  },
+  "exact": {
+   "kcal": 810.0,
+   "protein_g": 62.0,
+   "carbs_g": 94.0,
+   "fat_g": 24.0
+  }
+ },
+ {
+  "what": "6 inch",
+  "chain": "subway",
+  "start": "6-inch",
+  "picks": [
+   {
+    "part": "flatbread",
+    "amount": "normal"
+   },
+   {
+    "part": "tuna",
+    "amount": "normal"
+   },
+   {
+    "part": "american",
+    "amount": "normal"
+   },
+   {
+    "part": "pickles",
+    "amount": "double"
+   },
+   {
+    "part": "mayonnaise",
+    "amount": "half"
+   }
+  ],
+  "shown": {
+   "kcal": 600,
+   "protein_g": 22,
+   "carbs_g": 40,
+   "fat_g": 40
+  },
+  "exact": {
+   "kcal": 600.0,
+   "protein_g": 22.0,
+   "carbs_g": 40.0,
+   "fat_g": 39.5
+  }
+ },
+ {
+  "what": "wrap: meat twice, the rest once",
+  "chain": "subway",
+  "start": "wrap",
+  "picks": [
+   {
+    "part": "turkey",
+    "amount": "normal"
+   },
+   {
+    "part": "bacon",
+    "amount": "normal"
+   },
+   {
+    "part": "pepperjack",
+    "amount": "normal"
+   },
+   {
+    "part": "lettuce",
+    "amount": "normal"
+   },
+   {
+    "part": "avocado-sliced",
+    "amount": "normal"
+   },
+   {
+    "part": "peppercorn-ranch",
+    "amount": "normal"
+   }
+  ],
+  "shown": {
+   "kcal": 785,
+   "protein_g": 46,
+   "carbs_g": 58,
+   "fat_g": 40
+  },
+  "exact": {
+   "kcal": 785.0,
+   "protein_g": 46.0,
+   "carbs_g": 58.0,
+   "fat_g": 40.0
+  }
+ },
+ {
+  "what": "deluxe without bun and cheese",
+  "chain": "chick-fil-a",
+  "start": "deluxe",
+  "picks": [
+   {
+    "part": "bun-none",
+    "amount": "normal"
+   },
+   {
+    "part": "deluxe-no-cheese",
+    "amount": "normal"
+   },
+   {
+    "part": "bacon",
+    "amount": "normal"
+   },
+   {
+    "part": "honey-mustard",
+    "amount": "double"
+   }
+  ],
+  "shown": {
+   "kcal": 400,
+   "protein_g": 27,
+   "carbs_g": 35,
+   "fat_g": 14
+  },
+  "exact": {
+   "kcal": 400.0,
+   "protein_g": 27.0,
+   "carbs_g": 35.0,
+   "fat_g": 13.5
+  }
+ },
+ {
+  "what": "market salad, no chicken, no dressing",
+  "chain": "chick-fil-a",
+  "start": "market",
+  "picks": [
+   {
+    "part": "market-no-chicken",
+    "amount": "normal"
+   },
+   {
+    "part": "no-apple-cider",
+    "amount": "normal"
+   },
+   {
+    "part": "no-granola",
+    "amount": "normal"
+   }
+  ],
+  "shown": {
+   "kcal": 140,
+   "protein_g": 6,
+   "carbs_g": 14,
+   "fat_g": 8
+  },
+  "exact": {
+   "kcal": 140.0,
+   "protein_g": 6.0,
+   "carbs_g": 14.0,
+   "fat_g": 8.0
+  }
+ }
+]

@@ -130,7 +130,7 @@ describe("no workout of today is open: Home never starts another day's", () => {
     mockAssignments.mockResolvedValue(list);
     expect(featuredWorkout(list, today)).toBeNull();
     await render(<HomeScreen />);
-    await waitFor(() => expect(lastWorkout()?.label).toBe('Open Train'));
+    await waitFor(() => expect(lastWorkout()?.label).toMatch(/^(Log|Next:) /)); // homeNextStep.test.tsx says which
   });
 });
 

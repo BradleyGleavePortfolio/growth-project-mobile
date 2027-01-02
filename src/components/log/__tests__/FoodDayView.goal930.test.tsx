@@ -79,33 +79,24 @@ beforeEach(() => {
   mockDaily.mockResolvedValue({ data: { entries: [] } });
 });
 
-describe('D1 C_first: the drawn tool tiles, with the one tile whose feature is on phone main', () => {
-  it('one row, gap 8 (.c-big2 :121); Enter manually alone in it has the whole width: no empty place, no dead tile', async () => {
+describe('FOOD-FIRST: search is the large box, "Enter manually" a link under it', () => {
+  it('the box: as wide as the page, 1 pt forest border, corner 16, 60 tall, the glass and the words in it, over the links', async () => {
     await show();
-    const row = await screen.findByTestId('food-day-first-tools');
-    expect(flat(row)).toEqual(expect.objectContaining({ flexDirection: 'row', gap: 8 }));
-    expect(row.children).toHaveLength(1);
-    expect(flat(row.children[0] as never).flex).toBe(1);
-    expect(within(row).getAllByRole('button').map((b) => b.props.testID)).toEqual(['food-day-first-manual']);
+    const box = await screen.findByTestId('food-day-first-search');
+    expect(flat(box)).toMatchObject({ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.forest, borderRadius: 16, minHeight: 60 });
+    expect(within(box).getByText('Search foods...')).toBeTruthy();
+    const drawn = JSON.stringify(screen.toJSON());
+    expect(drawn.indexOf('food-day-first-search')).toBeLessThan(drawn.indexOf('food-day-first-tools'));
   });
 
-  it('the tile: 1 pt forest border, corner 16, at least 72 tall, padding 10.5 12, glyph above the label gap 6 (.c-big2 a :122)', async () => {
+  it('the link: underlined forest words alone in their row, no box around them, 44 tall', async () => {
     await show();
-    const tile = await screen.findByTestId('food-day-first-manual');
-    const s = flat(tile);
-    expect(s).toEqual(expect.objectContaining({ borderWidth: 1, borderColor: colors.forest, borderRadius: 16, minHeight: 72,
-      paddingVertical: 10.5, paddingHorizontal: 12, gap: 6, alignItems: 'flex-start' }));
-    expect(s.flexDirection ?? 'column').toBe('column');
-    // The drawn pencil at 24, above the words (C_first.html's own path; until FOOD-C2-MATCH-M the app's create-outline).
-    const glyph = tile.queryAll((x) => x.props.height === 24 && x.props.width === 24)[0];
-    expect(tile.queryAll((x) => x.props.d === 'M5 19h4l10-10-4-4L5 15z').length).toBeGreaterThan(0);
-    expect(tile.children[0]).toBe(glyph);
-    const words = within(tile).getByText('Enter manually');
-    const type = flat(words);
-    expect(type.fontFamily).toBe('Inter_500Medium');
-    expect(type.fontSize).toBe(15);
-    expect(Math.abs((type.lineHeight as number) - 18.75)).toBeLessThanOrEqual(1);
-    expect(type.color).toBe(colors.forest);
+    const row = await screen.findByTestId('food-day-first-tools');
+    expect(within(row).getAllByRole('button').map((b) => b.props.testID)).toEqual(['food-day-first-manual']);
+    const link = within(row).getByTestId('food-day-first-manual');
+    expect(flat(link).borderWidth).toBeUndefined();
+    expect(flat(link).minHeight).toBe(44);
+    expect(flat(within(link).getByText('Enter manually'))).toMatchObject({ color: colors.forest, textDecorationLine: 'underline' });
   });
 
   it('keeps main\'s label, role, testID and handler: the manual form for the next meal with nothing yet', async () => {

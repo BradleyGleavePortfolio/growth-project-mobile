@@ -6,8 +6,8 @@
  */
 import { LINE_PAGES } from '../screens/client/active-workout/line/lineSwitch';
 
-/** RUN-LOG-M: nor have the questions of a run. */
-const LINE_ROUTES = ['ActiveWorkout', 'WorkoutAssignmentDetail', 'RunLog'];
+/** RUN-LOG-M, OWN-WORKOUT-M: nor have the questions of a run and the pages of an own workout. */
+const LINE_ROUTES = ['ActiveWorkout', 'WorkoutAssignmentDetail', 'RunLog', 'OwnWorkout'];
 type StackStateLike = { index?: number; routes?: ReadonlyArray<{ name: string; params?: object }> };
 type TabRouteLike = { key?: string; name: string; state?: StackStateLike };
 type TabNavigationLike = { getState: () => { routes: ReadonlyArray<TabRouteLike> } };

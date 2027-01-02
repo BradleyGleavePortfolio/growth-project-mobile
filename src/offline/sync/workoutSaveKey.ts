@@ -53,7 +53,9 @@ export function updateWorkoutOnce(id: string, body: Record<string, unknown>) {
  */
 const PLAN_ROW_FIELDS = ['plan_assignment_id', 'plan_order'] as const;
 const RUN_FIELDS = ['duration_seconds', 'distance_meters', 'started_at'] as const;
-const GROUPS: ReadonlyArray<readonly string[]> = [PLAN_ROW_FIELDS, RUN_FIELDS];
+/** OWN-WORKOUT-M: how long something was held stands in the note too. */
+const HELD_FIELDS = ['seconds_per_set'] as const;
+const GROUPS: ReadonlyArray<readonly string[]> = [PLAN_ROW_FIELDS, RUN_FIELDS, HELD_FIELDS];
 
 /** The body without these fields, of the workout and of each exercise; the same body when it has none of them. */
 function without(body: Record<string, unknown>, fields: readonly string[]): Record<string, unknown> {

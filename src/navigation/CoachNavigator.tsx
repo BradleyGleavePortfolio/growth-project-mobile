@@ -20,7 +20,6 @@ import ProgramsStackNavigator from './ProgramsStackNavigator';
 // Codes: the b#658 Codes screen when the server has code tools on, else the legacy InviteCodesScreen.
 import CoachCodesEntry from '../screens/coach/CoachCodesEntry';
 import ClientMessagesScreen from '../screens/coach/ClientMessagesScreen';
-import RiskBoardScreen from '../screens/coach/RiskBoardScreen';
 // Payments — coach Stripe Connect onboarding/dashboard, packages CRUD,
 // per-package subscribers, and net earnings. All wired to real backend
 // endpoints; surfaces a config-required state when backend modules aren't
@@ -64,6 +63,7 @@ import CoachMacrosReviewScreen from '../screens/coach/CoachMacrosReviewScreen';
 // S-REACH: coach read of a client's consultation answers (backend #607).
 import ClientConsultationScreen from '../screens/coach/ClientConsultationScreen';
 import CoachSafetyAlertScreen from '../screens/coach/CoachSafetyAlertScreen';
+import UnpaidChoicesScreen from '../screens/coach/unpaid/UnpaidChoicesScreen';
 import ClientPaymentsScreen from '../screens/coach/ClientPaymentsScreen';
 import CoachWorkoutBuilderScreen from '../screens/coach/CoachWorkoutBuilderScreen';
 // Email Pipeline v1: bulk invite (the one invite-by-email flow, INVITE-ONE-M)
@@ -74,6 +74,7 @@ import CoachInvitesScreen from '../screens/coach/CoachInvitesScreen';
 import CoachAvailabilityEditorScreen from '../screens/coach/CoachAvailabilityEditorScreen';
 import CoachBookingInboxScreen from '../screens/coach/CoachBookingInboxScreen';
 import CoachSessionScreen from '../screens/coach/session/CoachSessionScreen';
+import CallPageScreen, { type CallPageParamList } from '../screens/coach/call-page/CallPageScreen';
 // S-SCHED — appointment types manager + time off, next to Availability.
 import CoachAppointmentTypesScreen from '../screens/coach/CoachAppointmentTypesScreen';
 import CoachTimeOffScreen from '../screens/coach/CoachTimeOffScreen';
@@ -215,8 +216,10 @@ export type ClientsStackParamList = {
   GiveWorkout: { planId: string; name: string; clientIds: string[] };
   SeveralGiven: { run: number };
   /** initialTab: opens on that tab (the daily brief opens Workouts). */
-  ClientDetail: { clientId: string; clientName: string; initialTab?: 'workouts' | 'logs' | 'timeline' };
+  ClientDetail: { clientId: string; clientName: string; initialTab?: 'workouts' | 'logs' | 'timeline' | 'progress' };
   ClientPlan: ClientPlanParamList['ClientPlan'];
+  /** CALL-PAGE: one page before the weekly call, with the coach's private notes. */
+  CallPage: CallPageParamList['CallPage'];
   /**
    * S14 round 3: the coach-only wearable coaching prompts for one client,
    * opened from the client's Health tab. Registered only behind
@@ -232,7 +235,6 @@ export type ClientsStackParamList = {
    */
   ClientMessages: { clientId: string; clientName: string; initialDraft?: string };
   InviteCodes: undefined;
-  RiskBoard: undefined;
   BloodworkReviewQueue: undefined;
   // Sprint B-2 coach surfaces — closed by this PR.
   CoachMacrosReview:    { clientId: string; clientName: string };
@@ -243,6 +245,8 @@ export type ClientsStackParamList = {
    * 57d: or by id ({ alertId }) from its push or inbox row.
    */
   CoachSafetyAlert: SafetyAlertParams | { alertId: string };
+  /** UNPAID-CHOICE-M: remove or keep a client whose plan stayed unpaid; from 'home', Back is the Home. */
+  UnpaidChoices: { from?: 'home' } | undefined;
   /** COACH-PAY-M-130: payments, refund, pause and cancel, from client detail > Summary (server flag coach_payment_actions). */
   ClientPayments:       { clientId: string; clientName?: string };
   /** AIB-FINISH-127 job 6: clientId/clientName open a client's copy with Ask AI using that client's context. */
@@ -365,7 +369,7 @@ export type TeamStackParamList = {
 /** COACHTABS — the Calendar tab: the booking inbox, Hours and rules, and today's four booking settings screens. */
 export type CalendarStackParamList = Pick<
   ClientsStackParamList,
-  'CoachBookingInbox' | 'CoachSession' | 'CoachBook' | 'CoachAvailabilityEditor' | 'CoachBookingOptions' | 'CoachAppointmentTypes' | 'CoachTimeOff'
+  'CoachBookingInbox' | 'CoachSession' | 'CallPage' | 'CoachBook' | 'CoachAvailabilityEditor' | 'CoachBookingOptions' | 'CoachAppointmentTypes' | 'CoachTimeOff'
 > & { CoachHours: undefined };
 
 const Tab = createBottomTabNavigator<CoachTabParamList>();
@@ -443,6 +447,7 @@ function ClientsStackNavigator() {
       <ClientsStack.Screen name="ClientsList"       component={ClientsListScreen} />
       <ClientsStack.Screen name="ClientDetail"      component={ClientDetailScreen} />
       <ClientsStack.Screen name="ClientPlan"        component={ClientPlanScreen} />
+      <ClientsStack.Screen name="CallPage"          component={CallPageScreen} />
       {featureFlags.communityWearablePrompts ? (
         <ClientsStack.Screen
           name="ClientWearablePrompts"
@@ -452,7 +457,6 @@ function ClientsStackNavigator() {
       ) : null}
       <ClientsStack.Screen name="ClientMessages"    component={ClientMessagesScreen} />
       <ClientsStack.Screen name="InviteCodes"       component={CoachCodesEntry} />
-      <ClientsStack.Screen name="RiskBoard"         component={RiskBoardScreen} />
       {/* Lab review: personal training only, no lab surfaces in v1.0. Registered
           only behind featureFlags.bloodwork (OFF), like the client entry. */}
       {featureFlags.bloodwork && (
@@ -475,6 +479,7 @@ function ClientsStackNavigator() {
         layout={forestBarLayout}
       />
       <ClientsStack.Screen name="CoachSafetyAlert" component={CoachSafetyAlertScreen} />
+      <ClientsStack.Screen name="UnpaidChoices" component={UnpaidChoicesScreen} />
       {/* COACH-PAY-M-130: draws its own Back; entry shown only while the server flag is on. */}
       <ClientsStack.Screen name="ClientPayments" component={ClientPaymentsScreen} />
       <ClientsStack.Screen
@@ -525,12 +530,7 @@ function ClientsStackNavigator() {
         layout={forestBarLayout}
       />
       {/* M-BCAST-123 - broadcasts; the button (Messages list, Clients) shows only when the server offers them. */}
-      <ClientsStack.Screen
-        name="CoachBroadcasts"
-        component={CoachBroadcastsScreen}
-        options={{ ...forestBar, headerShown: true, title: 'Broadcasts', headerBackTitle: 'Back' }}
-        layout={forestBarLayout}
-      />
+      <ClientsStack.Screen name="CoachBroadcasts" component={CoachBroadcastsScreen} />
       <ClientsStack.Screen name="CoachBroadcastComposer" component={BroadcastComposerScreen} />
       {/* SEVERAL-PICK-M: pick several clients, then one thing for all of them. Each draws its own green top. */}
       <ClientsStack.Screen name="SelectClients" component={SelectClientsScreen} />
@@ -765,6 +765,7 @@ function CalendarStackNavigator() {
       />
       {/* COACH-SESSION-C-M: the page brings its own green top, so no bar and no band; each session has a page of its own. */}
       <CalendarStack.Screen name="CoachSession" component={CoachSessionScreen} getId={({ params }) => params?.sessionId} options={{ headerShown: false }} layout={({ children }) => <>{children}</>} />
+      <CalendarStack.Screen name="CallPage" component={CallPageScreen} options={{ headerShown: false }} layout={({ children }) => <>{children}</>} />
       {/* COACH-BOOK-M: draws its own green top, and the strip behind the clock with it. */}
       <CalendarStack.Screen name="CoachBook" component={CoachBookScreen} options={{ headerShown: false }} layout={({ children }) => <>{children}</>} />
       <CalendarStack.Screen name="CoachHours" component={CoachHoursScreen} />
@@ -790,7 +791,7 @@ function MessagesStackNavigator() {
       <MessagesStack.Screen name="ClientMessages" component={ClientMessagesScreen} />
       <MessagesStack.Screen name="ContactView" component={ContactView} />
       <MessagesStack.Screen name="CoachSetup" component={CoachSetupScreen} />
-      <MessagesStack.Screen name="CoachBroadcasts" component={CoachBroadcastsScreen} options={header('Broadcasts')} layout={forestBarLayout} />
+      <MessagesStack.Screen name="CoachBroadcasts" component={CoachBroadcastsScreen} />
       <MessagesStack.Screen name="CoachBroadcastComposer" component={BroadcastComposerScreen} />
       <MessagesStack.Screen name="CoachCommunityModeration" component={CoachCommunityModerationScreen} options={header('Community reports')} layout={forestBarLayout} />
       <MessagesStack.Screen name="CoachCommunityPostDetail" component={CoachCommunityPostDetailScreen} options={header('Reported post')} layout={forestBarLayout} />

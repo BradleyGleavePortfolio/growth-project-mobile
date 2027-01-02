@@ -2,6 +2,7 @@
 DELETE /api/admin/exercise-catalog/:id/video
 DELETE /api/coach/clients/:id/messages/:id
 DELETE /api/coach/clients/:id/messages/:id/pin
+DELETE /api/coach/clients/:id/notes/:id
 DELETE /api/coach/clients/:id/workouts/:id/comment
 DELETE /api/coach/daily-meal-plans/:id
 DELETE /api/coach/invite-codes/:id
@@ -141,6 +142,7 @@ GET /api/coach/card
 GET /api/coach/client-tags
 GET /api/coach/clients
 GET /api/coach/clients/:id/build-week
+GET /api/coach/clients/:id/call-page
 GET /api/coach/clients/:id/check-ins
 GET /api/coach/clients/:id/consultation
 GET /api/coach/clients/:id/consultation/revisions
@@ -150,6 +152,7 @@ GET /api/coach/clients/:id/macros/current
 GET /api/coach/clients/:id/meal-plans
 GET /api/coach/clients/:id/messages
 GET /api/coach/clients/:id/messages/pins
+GET /api/coach/clients/:id/notes
 GET /api/coach/clients/:id/plan-days
 GET /api/coach/clients/:id/planned-workouts
 GET /api/coach/clients/:id/sessions/past
@@ -263,6 +266,8 @@ GET /api/exercises/search
 GET /api/fasting/history
 GET /api/foods/:id
 GET /api/foods/barcode/:id
+GET /api/foods/chains
+GET /api/foods/chains/:id
 GET /api/foods/search
 GET /api/habits
 GET /api/habits/logs
@@ -287,6 +292,8 @@ GET /api/me/delete-account/confirm
 GET /api/me/delete-account/status
 GET /api/me/feature-flags
 GET /api/me/first-win/status
+GET /api/me/foods/built
+GET /api/me/foods/built/:id
 GET /api/me/foods/favorites
 GET /api/me/foods/saved-meals
 GET /api/me/leaderboard
@@ -734,6 +741,7 @@ POST /api/me/ai-consent/roman
 POST /api/me/delete-account
 POST /api/me/delete-account/cancel
 POST /api/me/first-win/complete
+POST /api/me/foods/built
 POST /api/me/foods/favorites
 POST /api/me/foods/saved-meals
 POST /api/me/foods/saved-meals/:id/log
@@ -914,6 +922,7 @@ PUT /api/coach/brief/log/today
 PUT /api/coach/brief/preferences
 PUT /api/coach/clients/:id/messages/inbox-pin
 PUT /api/coach/clients/:id/messages/mute
+PUT /api/coach/clients/:id/notes/:id
 PUT /api/coach/clients/:id/plan-days/:id
 PUT /api/coach/clients/:id/tags
 PUT /api/coach/clients/:id/workouts/:id/comment
@@ -931,6 +940,7 @@ PUT /api/contracts/templates/:id
 PUT /api/lessons/:id
 PUT /api/log/food/:id
 PUT /api/log/food/:id/photo
+PUT /api/me/foods/built/entries/:id
 PUT /api/me/onboarding/consultation
 PUT /api/me/shopping-list/recipes/:id
 PUT /api/messages/inbox-pin

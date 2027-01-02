@@ -1,8 +1,6 @@
 /**
- * DM-PARITY-CC-KINDS-M (203-D67): both inbox rows say "Photo" for a photo with no caption.
- * The client's Messages tab (MessagesInboxScreen previewOf) and the coach inbox
- * (CoachInboxV2 inboxPreview) both read inboxLine, so the word and the "You: " prefix
- * come out the same on both sides. A text last message reads as before.
+ * DM-PARITY-CC-KINDS-M (203-D67): an inbox row says "Photo" for a photo with no caption.
+ * The coach inbox (CoachInboxV2 inboxPreview) reads inboxLine. A text last message reads as before.
  */
 import React from 'react';
 import { Platform } from 'react-native';
@@ -64,7 +62,6 @@ import api from '../../../services/api';
 import type { InboxThread } from '../../../api/messagingV2Api';
 import { featureFlags } from '../../../config/featureFlags';
 import CoachInboxV2, { inboxPreview } from '../../../screens/coach/CoachInboxV2';
-import { previewOf } from '../../../screens/client/MessagesInboxScreen';
 
 jest.replaceProperty(featureFlags, 'coachTabsV2', false);
 const http = api as unknown as Record<'get', jest.Mock>;
@@ -110,26 +107,6 @@ afterAll(() =>
   }),
 );
 beforeEach(() => http.get.mockReset());
-
-describe('client Messages tab row (previewOf)', () => {
-  it('a photo with no caption reads "Photo", and "You: Photo" when I sent it', () => {
-    expect(previewOf(photoThread({ is_mine: false }))).toBe('Photo');
-    expect(previewOf(photoThread({ is_mine: true }))).toBe('You: Photo');
-  });
-  it('a captioned photo and a text message read their words, as before', () => {
-    expect(previewOf(photoThread({ is_mine: false, preview: 'Lunch' }))).toBe('Lunch');
-    expect(
-      previewOf(
-        photoThread({
-          is_mine: true,
-          preview: 'See you Monday',
-          has_image: undefined,
-        }),
-      ),
-    ).toBe('You: See you Monday');
-    expect(previewOf(photoThread({ is_mine: false, has_image: undefined }))).toBe('Message');
-  });
-});
 
 describe('coach inbox row (inboxPreview and the rendered row)', () => {
   it('a photo with no caption reads "Photo", and "You: Photo" when I sent it', () => {

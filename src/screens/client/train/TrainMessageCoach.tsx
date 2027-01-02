@@ -1,5 +1,5 @@
 /**
- * WORKOUT-STATES-M (C1 v2 C7, frame C2_first): "Message {coach}" under Quick workout on a coached client's first day.
+ * WORKOUT-STATES-M (C1 v2 C7, frame C2_first): "Message {coach}" under the own workout on a coached client's first day.
  * WorkoutScreen mounts it only then (the switch on, a coach, the hero shown, the assignments read settled with no
  * workout), so the closed-chat read never starts for a client with no coach or on a page with a workout. It is kept
  * out of TrainToday.tsx, which the assignment page and the workout summary also import.
