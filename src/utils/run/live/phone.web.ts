@@ -3,5 +3,5 @@ import type { Phone } from './phoneTypes';
 
 export const phone: Phone = {
   listen: () => undefined, look: async () => 'missing', ask: async () => 'missing', openSettings: async () => undefined,
-  begin: async () => false, end: async () => undefined, isOn: async () => false,
+  begin: async () => false, end: async () => undefined, isOn: async () => false, tellPaused: async () => undefined,
 };
