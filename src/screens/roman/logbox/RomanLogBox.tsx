@@ -4,7 +4,7 @@
  * Confirm; then the box says it is done, with Undo.
  */
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { LogFood, LogPortion, RomanLogBox as Box } from '../../../api/romanLogBox';
 import type { RomanMessage } from '../../../api/romanApi';
@@ -13,7 +13,7 @@ import { brand, colors, gold, layout, lightTokens, radius, typography, withAlpha
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { TextLink } from '../../../ui';
 import { getTodayString } from '../../../utils/date';
-import { askedLine, capital, dayWords, listWords, mealName, namesOf, oneSource, shortName, SOURCE_WORDS, sumOf, toLog, type ShownLine } from '../../../utils/log/logBox';
+import { askedLine, capital, curly, dayWords, listWords, mealName, namesOf, oneSource, shortName, SOURCE_WORDS, sumOf, toLog, type ShownLine } from '../../../utils/log/logBox';
 import LogBoxSheet from './LogBoxSheet';
 import { useLogBox } from './useLogBox';
 
@@ -28,7 +28,7 @@ export interface RomanLogBoxProps {
   /** Roman's message menu (Reply, Copy, Report), held as on any of Roman's replies. */
   onHold?: () => void;
   /** The box stands in the chat with this height now. */
-  onPlaced?: () => void;
+  onPlaced?: (e: LayoutChangeEvent) => void;
   /** A page over the chat opened or closed: its keyboard is not the chat's. */
   onSheet?: (isOpen: boolean) => void;
   testID?: string;
@@ -41,7 +41,7 @@ const numbers = ({ kcal, protein }: { kcal: number; protein: number }) =>
 const foodsWord = (n: number) => `${n} ${n === 1 ? 'food' : 'foods'}`;
 /** "without the cake", "without Grandma's plum cake". */
 const without = (lines: ShownLine[]) =>
-  (lines.length ? `, without ${listWords(lines.map((l) => (/^(?:my|our|an?|the)\b|^\S+['’]s\b/i.test(l.asked) ? l.asked : `the ${l.asked}`)))}` : '');
+  (lines.length ? `, without ${listWords(lines.map((l) => (/^(?:my|our|an?|the)\b|^\S+['’]s\b/i.test(l.asked) ? curly(l.asked) : `the ${curly(l.asked)}`)))}` : '');
 
 export default function RomanLogBox({ box, userId, readBoxes, onSeeFood, onTouched, onHold, onPlaced, onSheet, testID = 'roman-log-box' }: RomanLogBoxProps): React.ReactElement {
   const part = useLogBox(box, userId, readBoxes);
@@ -122,7 +122,7 @@ export default function RomanLogBox({ box, userId, readBoxes, onSeeFood, onTouch
           {head(`${meal}, ${foodsWord(shown.length)}`)}
           {state === 'dismissed' ? (
             <>
-              <Text style={s.note}>{`${capital(listWords(shown.map((l) => l.asked)))} ${shown.length === 1 && !/[^s]s$/i.test(shown[0].asked) ? 'is' : 'are'} still here.`}</Text>
+              <Text style={s.note}>{`${capital(listWords(shown.map((l) => curly(l.asked))))} ${shown.length === 1 && !/[^s]s$/i.test(shown[0].asked) ? 'is' : 'are'} still here.`}</Text>
               <View style={s.links}><TextLink label="Log it after all" tone="onForest" align="start" onPress={part.logAfterAll} testID={`${testID}-after-all`} style={s.link} /></View>
             </>
           ) : <View style={s.links}><TextLink label="Open Food" tone="onForest" align="start" onPress={() => onSeeFood(box.day)} testID={`${testID}-food`} style={s.link} /></View>}
@@ -146,7 +146,7 @@ export default function RomanLogBox({ box, userId, readBoxes, onSeeFood, onTouch
       const from = food?.source ? SOURCE_WORDS[food.source].all : null;
       return (
         <>
-          {head(isWhich ? capital(asked.asked) : `How much ${asked.asked}?`)}
+          {head(isWhich ? curly(capital(asked.asked)) : `How much ${curly(asked.asked)}?`)}
           {isWhich ? null : (
             <Text style={s.note}>{[
               asked.vague && HOLDS.test(asked.vague) ? `A ${asked.vague} can be small or large.` : null, listName ? `${listName}.` : null, from,

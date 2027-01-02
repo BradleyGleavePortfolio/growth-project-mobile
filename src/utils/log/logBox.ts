@@ -102,9 +102,11 @@ export function aboutGrams(food: SearchResult | null, quantity: number | null, u
   return each ? Math.max(1, Math.round(each * quantity)) : null;
 }
 
-/** A food that waits on this phone, in the words and numbers it was saved with (the chat was closed since). */
-const queuedFood = ({ log, shown }: PendingFoodLog): LogFood | null => {
-  if (!shown) return null;
+/** A food that waits on this phone, in the words and numbers it was saved with (it was changed, and the chat closed since). */
+const queuedFood = ({ log, shown, ...item }: PendingFoodLog, line: LogBoxLine): LogFood | null => {
+  const offered = [line.food, ...line.options, ...line.measures.map((m) => line.food && { ...line.food, ...m })]
+    .find((f) => f?.save && 'foodItemId' in item && f.save.food_item_id === item.foodItemId && Math.abs(f.save.quantity_multiplier - log.quantity_multiplier) < 0.0005);
+  if (offered || !shown) return offered ?? null;
   const sum = (v: number | null) => Math.round((v ?? 0) * log.quantity_multiplier);
   const [quantity, unit] = [log.original_quantity ?? log.quantity_multiplier, log.original_unit ?? 'serving'];
   return { name: shown.name, brand: null, label: amountWords(null, quantity, unit), quantity, unit, grams: null, kcal: sum(shown.calories), protein_g: sum(shown.protein_g),
@@ -121,7 +123,7 @@ export function linesOf(box: RomanLogBox, drafts: Record<number, LineDraft>, kep
     const saved = entry_id ? 'logged' : waits && !waits.parkedAt ? 'offline' : null;
     if (saved && entry_id === line.entry_id && entry_id) return { ...line, n, saved };
     // Changed here; what waits on this phone from before; or the food of a box read while it was logged, now taken out.
-    const food = draft.food ?? (saved === 'offline' && waits ? queuedFood(waits) : null);
+    const food = draft.food ?? (saved === 'offline' && waits ? queuedFood(waits, line) : null);
     return {
       ...line, n, saved, entry_id,
       ...(food ? { food, status: 'ready' as const, options: [], measures: [] } : {}),
@@ -165,6 +167,8 @@ export const mealName = (meal: MealType) => MEAL_SECTIONS.find((m) => m.type ===
 export const dayWords = (day: string, today: string): string | null =>
   (day === today ? null : `${day === addDays(today, -1) ? 'yesterday, ' : ''}${formatDate(day, 'shortDay')}`);
 export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+/** The apostrophe of the app's own words: "Grandma’s". */
+export const curly = (text: string) => text.replace(/'/g, '’');
 /** "Eggs, toast and butter". */
 export const listWords = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
@@ -177,8 +181,8 @@ export const shortName = (name: string) =>
 const fullName = (f: LogFood) => [shortName(f.name), f.brand && !f.name.toLowerCase().includes(f.brand.toLowerCase()) ? f.brand : null].filter(Boolean).join(', ');
 /** The client's word for the food ("Eggs"), and under it the food of the list where its name says more ("Egg, whole, raw"). */
 export function namesOf({ asked, food }: Pick<ShownLine, 'asked' | 'food'>): { title: string; of: string | null } {
-  const title = capital(asked);
-  return { title, of: food && fullName(food).toLowerCase() !== asked.toLowerCase() ? fullName(food) : null };
+  const title = curly(capital(asked));
+  return { title, of: food && fullName(food).toLowerCase() !== asked.toLowerCase() ? curly(fullName(food)) : null };
 }
 
 export const SOURCE_WORDS: Record<LogSource, { all: string; one: string }> = {

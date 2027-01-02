@@ -97,7 +97,7 @@ it('the sum adds the rounded lines; one source is said once, two are said by eac
 
 it('names, days and lists in plain words', () => {
   expect(namesOf({ asked: 'eggs', food: food('eggs', 0) })).toEqual({ title: 'Eggs', of: 'Egg, whole, raw' });
-  expect(namesOf({ asked: 'Big Mac', food: food('bigmac', 0) }).of).toBe("McDonald's Big Mac");
+  expect(namesOf({ asked: 'Big Mac', food: food('bigmac', 0) }).of).toBe('McDonald’s Big Mac');
   expect(shortName('Cereals, oats, regular and quick and instant, unenriched, cooked with water (includes boiling and microwaving), with salt')).toBe('Oats, cooked with water, with salt');
   expect(shortName('Chicken, broilers or fryers, breast, meat only, cooked, roasted')).toBe('Chicken, breast, meat only, cooked, roasted');
   expect([dayWords('2027-01-02', '2027-01-02'), dayWords('2027-01-01', '2027-01-02'), dayWords('2026-12-30', '2027-01-02')]).toEqual([null, 'yesterday, Fri, Jan 1', 'Wed, Dec 30']);

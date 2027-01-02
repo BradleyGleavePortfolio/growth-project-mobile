@@ -49,18 +49,17 @@ export function useLogBox(box: RomanLogBox, userId: string | undefined, readBoxe
     setKept((now) => ({ ...now, ...Object.fromEntries(entries.map(([key, id]) => [key, { id, at }])) }));
   }, []);
 
-  // The phone's queue: what it holds of this box now. A food that went out of it is in the log: said at once, and the
-  // server's box brings its entry.
+  // The phone's queue: what it holds of this box now. A food that went out of it was sent, or taken out on Food: the server's
+  // box says which, and until it has answered the box says what it said. Not read: what was sent is in the log.
   const keys = box.lines.map((l) => l.key).join(' ');
   const waited = useRef<Queued>({});
   const look = useCallback(async () => {
     const { queue, sent } = await queuedLines(keys.split(' '));
     if (!open.current) return;
-    const gone = sent.filter((key) => waited.current[key] && !queue[key]);
+    const gone = Object.keys(waited.current).filter((key) => !queue[key]);
     waited.current = queue;
-    if (gone.length) keepEntries(gone.map((key) => [key, key]));
-    setQueued(queue);
-    if (gone.length) void readBoxes();
+    if (gone.length && !(await readBoxes())) keepEntries(sent.filter((key) => gone.includes(key)).map((key) => [key, key]));
+    if (open.current) setQueued(queue);
   }, [keys, keepEntries, readBoxes]);
   useEffect(() => {
     void look();
@@ -106,6 +105,7 @@ export function useLogBox(box: RomanLogBox, userId: string | undefined, readBoxe
     const offline = lines.filter((l) => l.saved === 'offline').map((l) => l.key);
     let entries = lines.flatMap((l): [string, string][] => (l.entry_id ? [[l.key, l.entry_id]] : []));
     const wentOut = offline.length > 0 && (await dropBoxLines(offline));
+    waited.current = {}; // taken out here, not sent
     if (offline.length) { void notifyPendingFoodLogs(); await look(); }
     // Sent from the queue, or saved by an answer without an id: the server's box knows the entry.
     if (wentOut || entries.some(([key, id]) => key === id)) {

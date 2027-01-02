@@ -662,7 +662,7 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
         onLongPress={canHold && item.role === 'assistant' ? onHold : undefined}
         box={item.logBox ? (
           <RomanLogBox box={item.logBox} userId={user?.id} readBoxes={readBoxes} onSeeFood={onSeeFood} onTouched={onTouched}
-            onPlaced={onPlaced} onSheet={onSheet} onHold={canHold ? () => onHold(item) : undefined} />
+            onPlaced={(e) => onPlaced(item.id, e.nativeEvent.layout.height)} onSheet={onSheet} onHold={canHold ? () => onHold(item) : undefined} />
         ) : undefined}
         testID={`roman-message-${item.id}`}
       />

@@ -286,8 +286,8 @@ describe('changed before Confirm', () => {
 describe('when something is not clear', () => {
   it('a food not in the list has no number and does not hold up the others; after Confirm it is added and logged from the search', async () => {
     const r = await askFor('cake');
-    expect(line(r, 1)).toBe('Grandma\'s plum cake, Not in the food list, so it has no number.');
-    for (const words of ['143 calories (kcal), 13\u00A0g\u00A0protein, without Grandma\'s plum cake', 'Add it: pick a food like it, or type its calories. Now, or after you confirm.']) expect(r.getByText(words)).toBeTruthy();
+    expect(line(r, 1)).toBe('Grandma’s plum cake, Not in the food list, so it has no number.');
+    for (const words of ['143 calories (kcal), 13\u00A0g\u00A0protein, without Grandma’s plum cake', 'Add it: pick a food like it, or type its calories. Now, or after you confirm.']) expect(r.getByText(words)).toBeTruthy();
     await act(async () => { fireEvent.press(r.getByText('Confirm 1 food')); });
     await waitFor(() => expect(r.getByText('Breakfast, 1 food')).toBeTruthy());
     expect(line(r, 1)).toContain('Not logged yet.');
@@ -381,7 +381,10 @@ describe('no signal', () => {
     await tap(r, '-change-meal');
     await tap(r, '-confirm');
     await waitFor(() => expect(r.getByText('Saved offline')).toBeTruthy());
+    expect([0, 1, 2].map((n) => line(r, n).split(', ')[1])).toEqual(['2 large', '1 slice', '1 tablespoon']); // the box keeps its words
     mockNet.isOnline = true;
+    // The day is read again once the foods are out, and settles them before the box looks.
+    mockDay.refreshShownDay.mockImplementationOnce(async () => { await queue.settleSent('2027-01-02', () => false); });
     await act(async () => { await sync.syncFoodLogQueue(); });
     await waitFor(() => expect(r.getByText('Done')).toBeTruthy());
     expect(mockServer.saves.map((s) => s.client_uuid)).toEqual(['m-box:0', 'm-box:1', 'm-box:2']);

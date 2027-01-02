@@ -12,6 +12,8 @@ import { typography } from '../../../theme/tokens';
 
 /** Under the buttons of a box that ends the list: its own padding, the row's and the list's. */
 const UNDER_BUTTONS = 44;
+/** Under the box itself: the row's padding and the list's. */
+const UNDER_BOX = 24;
 
 export function useLogBoxPlace({ list, last, toEnd, isStill }: {
   list: RefObject<FlatList<RomanMessage> | null>; last: RomanMessage | undefined; toEnd: () => void; isStill: boolean;
@@ -29,9 +31,10 @@ export function useLogBoxPlace({ list, last, toEnd, isStill }: {
   }, []);
   useEffect(look, [look, box]);
 
+  const height = useRef(0);
   const settle = useCallback(() => {
-    // viewPosition 0: the answer's top at the top of the room; a shorter one ends the list, as every other answer.
-    if (waiting.current) list.current?.scrollToItem({ item: waiting.current, viewPosition: 0, animated: !isStill });
+    // A box that fits the room ends the list, as every other answer; a taller one stands with its top at the top of the room.
+    if (waiting.current && height.current + UNDER_BOX > at.current.room) list.current?.scrollToItem({ item: waiting.current, viewPosition: 0, animated: !isStill });
     else toEnd();
   }, [list, toEnd, isStill]);
   const seen = useRef<string | undefined>(undefined);
@@ -46,7 +49,11 @@ export function useLogBoxPlace({ list, last, toEnd, isStill }: {
       if (!touched.current) settle();
     },
     /** The box has its height now: only from here on can the list go to its top. */
-    onPlaced: useCallback(() => { if (waiting.current && !touched.current) requestAnimationFrame(settle); }, [settle]),
+    onPlaced: useCallback((id: string, tall: number) => {
+      if (waiting.current?.id !== id) return;
+      height.current = tall;
+      if (!touched.current) requestAnimationFrame(settle);
+    }, [settle]),
     /** The list does not know the box's place yet: to the end, and to its top once it stands (onPlaced). */
     onNoPlace: toEnd,
     onTouched: useCallback(() => { touched.current = true; }, []),
