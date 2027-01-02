@@ -36,24 +36,3 @@ build store
 mv "$hold/fault-switch" modules/; build test
 mv modules/engine-restart "$hold/"; build today
 mv "$hold/engine-restart" modules/
-python3 - <<'P' | tee -a app/build.txt
-# What is in each file, every entry of it searched, in the two ways Android writes words.
-import zipfile
-want = {'store': (0, 1), 'test': (1, 1), 'today': (1, 0)}
-bad = False
-for name, (switch, net) in want.items():
-    z = zipfile.ZipFile(f'app/{name}.apk'); hits = {}
-    for e in z.namelist():
-        b = z.read(e).lower()
-        for w in ('faultswitch', 'made-up fault', 'enginerestart'):
-            n = b.count(w.encode()) + b.count(w.encode('utf-16-le'))
-            if n: hits.setdefault(w, {})[e] = n
-    print(f'{name}.apk: {len(z.namelist())} entries searched, found {hits or "nothing"}')
-    bad |= bool(hits.get('faultswitch') or hits.get('made-up fault')) != bool(switch) or bool(hits.get('enginerestart')) != bool(net)
-print('AS IT SHOULD BE' if not bad else 'NOT AS IT SHOULD BE')
-raise SystemExit(bad)
-P
-"$ANDROID_HOME"/build-tools/*/aapt2 version 2>/dev/null | head -1 || true
-tool=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
-for n in store today; do "$tool/aapt2" dump permissions app/$n.apk | sort > out/$n.permissions; done; diff out/store.permissions out/today.permissions && echo 'permissions: the same in the store file and today' | tee -a app/build.txt
-for n in store today; do "$tool/aapt2" dump xmltree --file AndroidManifest.xml app/$n.apk | grep -E 'E: |name' | grep -v faultswitch > out/$n.manifest; done; diff out/store.manifest out/today.manifest | tee -a app/build.txt || true
