@@ -12,6 +12,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
+import MonogramBadge from '../../components/community/coach/MonogramBadge';
 import { challengeFailure, type CoachChallenge } from '../../api/coachChallengesApi';
 import { describeCommunityFailure } from '../../api/communityErrors';
 import { memberName } from '../../api/memberName';
@@ -126,7 +127,7 @@ function Board({ challenge, board }: { challenge: CoachChallenge; board: ReturnT
         const amount = amountWords(p.progress_value, { target_value: challenge.target_value, unit: null });
         return (
           <View key={p.user_id} style={s.person} accessible accessibilityLabel={`${name}, ${amount}`}>
-            <View style={s.tile}><Text style={s.letter} maxFontSizeMultiplier={1.3}>{name.trim().charAt(0).toUpperCase()}</Text></View>
+            <MonogramBadge avatarUrl={p.avatar_url} name={name} tile={s.tile}><View style={s.tile}><Text style={s.letter} maxFontSizeMultiplier={1.3}>{name.trim().charAt(0).toUpperCase()}</Text></View></MonogramBadge>
             <Text style={s.who}>{name}</Text>
             <Text style={s.amount}>{amount}</Text>
           </View>

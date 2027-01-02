@@ -68,6 +68,8 @@ import { track } from '../../lib/analytics';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { colors as palette, gold, layout, radius, typography } from '../../theme/tokens';
 import { useTheme } from '../../theme/useTheme';
+import { OwnMark, OwnPictureSwitch, OwnPictureWords, useOwnPictureReady } from '../../components/profile/OwnPicture';
+import { nameOrNull } from '../../utils/userName';
 import { MoreStackParamList } from '../../navigation/ClientNavigator';
 import { PrimaryButton, Screen } from '../../ui';
 import { placeOnPage } from '../../ui/layout/keepInView';
@@ -352,6 +354,9 @@ const GROWS = 2;
 export default function EditProfileScreen() {
   const navigation = useNavigation<Nav>();
   const currentUser = useCurrentUser();
+  const { semanticColors: sc } = useTheme();
+  const pictures = useOwnPictureReady();
+  const name = nameOrNull(currentUser?.name, currentUser?.email) ?? '';
   const held = useCaloriesHeld();
   const saved = useMemo(() => profileToForm(currentUser?.profile), [currentUser]);
   const [page, setPage] = useState<{ id?: string; picks: Picks; also: string[] }>({ picks: {}, also: [] });
@@ -585,8 +590,16 @@ export default function EditProfileScreen() {
         />
       )}
     >
-      <StyleCYouMasthead title="Edit profile" line="Update the details used for daily targets and training preferences." />
+      <StyleCYouMasthead title="Edit profile" line="Update the details used for daily targets and training preferences."
+        mark={pictures ? (
+          <OwnMark id={currentUser?.id} name={name} tile={[s.face, { backgroundColor: sc.surface.forestBand }]}>
+            {name ? <View style={[s.face, { backgroundColor: sc.surface.forestBand }]}><Text maxFontSizeMultiplier={1.4} style={[typography.h1, { color: sc.textOnAccent }]}>{name.charAt(0).toUpperCase()}</Text></View> : null}
+          </OwnMark>
+        ) : undefined}>
+        <OwnPictureWords who="client" />
+      </StyleCYouMasthead>
       <StyleCYouBody>
+        <OwnPictureSwitch />
         <StyleCSection title="About you">
           <StyleCGroup>
             <Question label="Sex" />
@@ -793,6 +806,7 @@ function SelectRow({ label, description, selected, onPress, disabled }: ChoicePr
 }
 
 const s = StyleSheet.create({
+  face: { width: 64, height: 64, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
   small: { ...typography.bodySmall, lineHeight: 20, color: palette.graphite },
   fill: { flex: 1, minWidth: 0 },
   question: { paddingHorizontal: 16, paddingVertical: 14, gap: 4 },
