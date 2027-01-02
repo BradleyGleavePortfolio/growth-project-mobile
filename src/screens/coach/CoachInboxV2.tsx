@@ -54,9 +54,7 @@ import {
   type InboxThread,
   type MuteDuration,
 } from '../../api/messagingV2Api';
-import { BroadcastsEntry } from './broadcasts/BroadcastsEntry';
-import { CommunityReportsEntry } from './CommunityReportsEntry';
-import { CommunityEntry } from './CommunityEntry';
+import { InboxTop } from './InboxTop';
 import { InboxSkeleton, InboxTile, RomanDraftsHero, canSeeDrafts, inboxB, useRomanDrafts } from './inboxStyleB';
 
 const FALLBACK_POLL_MS = 60000;
@@ -305,24 +303,25 @@ export default function CoachInboxV2({ onFeatureDisabled, tap }: CoachInboxV2Pro
   );
 
   return (
-    <Screen edges={['top']} scroll={false} contentStyle={styles.bare} style={inboxB.page} testID="coach-inbox">
-      <View style={styles.header}>
-        <View style={inboxB.headerRow}>
-          <Text style={inboxB.title}>Messages</Text>
-          <View style={inboxB.headerEntries}>
-            <CommunityEntry />
-            <CommunityReportsEntry />
-            <BroadcastsEntry />
-          </View>
+    <Screen edges={[]} scroll={false} contentStyle={styles.bare} style={inboxB.page} testID="coach-inbox">
+      <InboxTop unread={totalUnread} filters={(
+        <View style={inboxB.filters} accessibilityRole="tablist">
+          {(['all', 'unread'] as const).map((f) => (
+            <TouchableOpacity
+              key={f}
+              style={[inboxB.chip, filter === f && inboxB.chipOn]}
+              onPress={() => setFilter(f)}
+              hitSlop={{ top: 4, bottom: 4 }}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: filter === f }}
+              accessibilityLabel={f === 'all' ? 'All conversations' : 'Unread conversations'}
+            >
+              <Text style={[inboxB.chipText, filter === f && inboxB.chipTextOn]}>{f === 'all' ? 'All' : 'Unread'}</Text>
+            </TouchableOpacity>
+          ))}
+          {busy ? <ActivityIndicator size="small" color={coachInboxB.onDeep} style={styles.busy} /> : null}
         </View>
-        {totalUnread > 0 ? (
-          <Text style={inboxB.summary}>
-            {totalUnread} unread message{totalUnread !== 1 ? 's' : ''}
-          </Text>
-        ) : null}
-      </View>
-
-      <View style={styles.searchContainer}>
+      )}>
         <View style={[inboxB.search, searchQuery.length > 0 && inboxB.searchOn]}>
           <Ionicons name="search" size={20} color={coachInboxB.muted} />
           <TextInput
@@ -339,22 +338,7 @@ export default function CoachInboxV2({ onFeatureDisabled, tap }: CoachInboxV2Pro
             </Pressable>
           ) : null}
         </View>
-        <View style={inboxB.filters} accessibilityRole="tablist">
-          {(['all', 'unread'] as const).map((f) => (
-            <TouchableOpacity
-              key={f}
-              style={[inboxB.chip, filter === f && inboxB.chipOn]}
-              onPress={() => setFilter(f)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: filter === f }}
-              accessibilityLabel={f === 'all' ? 'All conversations' : 'Unread conversations'}
-            >
-              <Text style={[inboxB.chipText, filter === f && inboxB.chipTextOn]}>{f === 'all' ? 'All' : 'Unread'}</Text>
-            </TouchableOpacity>
-          ))}
-          {busy ? <ActivityIndicator size="small" color={colors.primary} /> : null}
-        </View>
-      </View>
+      </InboxTop>
 
       <FlatList
         data={rows}
@@ -396,11 +380,10 @@ export default function CoachInboxV2({ onFeatureDisabled, tap }: CoachInboxV2Pro
 }
 
 const styles = StyleSheet.create({
-  // Screen (src/ui) owns the top: insets.top + 12; the header adds 12 like the Clients and Settings tabs (B13 B28).
+  // InboxTop owns the top: its green runs to the edge, as on Clients.
   bare: { paddingHorizontal: 0, paddingBottom: 0 },
-  header: { paddingHorizontal: layout.gutter, paddingTop: 12, marginBottom: 12 },
-  searchContainer: { paddingHorizontal: layout.gutter, marginBottom: 12, gap: 12 },
-  listContent: { paddingHorizontal: layout.gutter, paddingBottom: 100 },
-  heroWrap: { marginBottom: 12 },
+  listContent: { paddingHorizontal: layout.gutter, paddingTop: 8, paddingBottom: 100 },
+  heroWrap: { marginBottom: 8 },
   spinner: { marginTop: 24 },
+  busy: { position: 'absolute', right: '100%', marginRight: 8 }, // beside All, so nothing moves while a pin is saved
 });

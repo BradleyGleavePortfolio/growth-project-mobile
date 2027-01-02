@@ -5,6 +5,8 @@
  * ROMAN-EXTRAS-M (Style A, folded rows): on a brief that carries the check-in and new-client rows, a list row shows its
  * count and folds open in place (one at a time, 200 ms) to the newest three names and "See all {n}"; while one is
  * open the rows scroll in their own area so Roman's greeting stays on screen. An older brief keeps today's rows.
+ * REFINE-2-4: words and rows that do not fit together (a small phone, large letters) are one page that scrolls, words
+ * first, "Thank you, Roman" at its end. needsOneScroll decides it with every group folded; an open one never changes it.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -64,6 +66,14 @@ const LEAF = '#C9DC9F';
 const FOLD = LayoutAnimation.create(200, LayoutAnimation.Types.easeInEaseOut, LayoutAnimation.Properties.opacity);
 const FADE = { duration: 200, create: FOLD.create, delete: FOLD.delete };
 
+/** Between the words and the rows. */
+const ROWS_GAP = 18;
+/** How much of the light at the foot stays when words scroll over it: BONE on it is 4.5:1 or more. */
+const LIGHT_UNDER_WORDS = 0.2;
+/** True when words and rows, each at its full height, are higher than the room they share (a hair is rounding). */
+export const needsOneScroll = (room: number, words: number, rows: number): boolean =>
+  room > 0 && words > 0 && rows > 0 && words + ROWS_GAP + rows > room + 1;
+
 type LoadState =
   | { kind: 'loading' }
   | { kind: 'ready'; brief: CoachBrief }
@@ -120,18 +130,23 @@ export default function CoachBriefLightScreen() {
   const { width } = useWindowDimensions();
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
   const [revealed, setRevealed] = useState(false);
-  const [fit, setFit] = useState({ view: 0, content: 0 });
+  const [fit, setFit] = useState({ room: 0, view: 0, content: 0, rows: 0 });
+  const one = needsOneScroll(fit.room, fit.content, fit.rows);
   const [openKind, setOpenKind] = useState<BriefKind | null>(null);
   // While a fold is open the words keep Roman's greeting and the faded top of the next line; the rows scroll below.
   const [keep, setKeep] = useState(0);
   const rowsRef = useRef<ScrollView>(null);
   const rowsView = useRef(0);
+  const pageRef = useRef<ScrollView>(null);
+  /** The page as one scroll: how far it is, and where its rows begin. */
+  const page = useRef({ at: 0, rows: 0 });
   const mounted = useRef(true);
   const markedRead = useRef<string | null>(null);
   const waited = useRef(false);
   const greetingRef = useRef<Text>(null);
   const t = useRef(new Animated.Value(0)).current;
   const fade = useRef(new Animated.Value(1)).current;
+  const light = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
     mounted.current = true;
@@ -235,6 +250,15 @@ export default function CoachBriefLightScreen() {
     }
   }, [contentKey, state.kind, revealed, still, fade]);
 
+  // Other words, or a page that fits again, begin at the top: a page that does not scroll could not come back by hand.
+  useEffect(() => {
+    if (page.current.at > 0) pageRef.current?.scrollTo({ y: 0, animated: false });
+  }, [contentKey, one]);
+
+  useEffect(() => {
+    Animated.timing(light, { toValue: one ? LIGHT_UNDER_WORDS : 1, duration: still ? 150 : 300, useNativeDriver: true }).start();
+  }, [one, still, light]);
+
   const close = useCallback(
     (target?: BriefTarget) => {
       if (navigation.canGoBack()) navigation.goBack();
@@ -315,6 +339,7 @@ export default function CoachBriefLightScreen() {
       rows = [way('Continue')];
   }
   const folded = rows.some((r) => r.fold?.open);
+  const split = folded && !one;
   const paras = [greeting, words, actions.length > 0 ? 'Where would you like to start?' : ''].filter(Boolean);
   const dots = state.kind === 'loading' || (state.kind === 'preparing' && state.polling);
   const rise = (start: number, dy: number, dur = 250) => {
@@ -337,10 +362,22 @@ export default function CoachBriefLightScreen() {
       testID="brief-light"
     >
       {focused ? <StatusBar barStyle="light-content" /> : null}
-      <BriefField lit={t.interpolate({ inputRange: [0, 300], outputRange: [0, 1], extrapolate: 'clamp' })} still={still} />
-      <Animated.View style={[styles.fill, { opacity: fade }]}>
+      <BriefField lit={Animated.multiply(t.interpolate({ inputRange: [0, 300], outputRange: [0, 1], extrapolate: 'clamp' }), light)} still={still} />
+      <Animated.ScrollView
+        ref={pageRef}
+        style={[styles.fill, { opacity: fade }]}
+        scrollEnabled={one}
+        contentContainerStyle={one ? null : styles.fill}
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={(e) => (page.current.at = e.nativeEvent.contentOffset.y)}
+        onLayout={(e) => setFit((f) => ({ ...f, room: e.nativeEvent.layout.height }))}
+        testID="brief-page"
+      >
         <ScrollView
-          style={[styles.words, folded && keep ? { height: Math.min(keep, fit.content || keep), flexShrink: 0 } : null]}
+          scrollEnabled={!one}
+          testID="brief-words"
+          style={[styles.words, one && styles.whole, split && keep ? { height: Math.min(keep, fit.content || keep), flexShrink: 0 } : null]}
           contentContainerStyle={{ paddingTop: insets.top + (wide ? 60 : 40), paddingBottom: 8, paddingHorizontal: gutter }}
           showsVerticalScrollIndicator={false}
           onLayout={(e) => setFit((f) => ({ ...f, view: e.nativeEvent.layout.height }))}
@@ -405,13 +442,19 @@ export default function CoachBriefLightScreen() {
           </Svg>
         ) : null}
         <Animated.View
-          style={[styles.rows, folded ? styles.rowsOpen : null, rise(1000, 8, 300)]}
+          style={[styles.rows, split ? styles.rowsOpen : null, rise(1000, 8, 300)]}
+          onLayout={(e) => (page.current.rows = e.nativeEvent.layout.y)}
           pointerEvents={revealed ? 'auto' : 'none'}
         >
           <ScrollView
             ref={rowsRef}
-            style={styles.rowsScroll}
+            scrollEnabled={!one}
+            style={[styles.rowsScroll, one && styles.whole]}
             onLayout={(e) => (rowsView.current = e.nativeEvent.layout.height)}
+            onContentSizeChange={(_w, h) => {
+              if (!folded) setFit((f) => ({ ...f, rows: h }));
+            }}
+            testID="brief-rows"
             contentContainerStyle={{ gap: 8, paddingBottom: Math.max(insets.bottom, 16) + 16, paddingHorizontal: gutter }}
             showsVerticalScrollIndicator={false}
           >
@@ -451,6 +494,13 @@ export default function CoachBriefLightScreen() {
                   style={styles.fold}
                   onLayout={({ nativeEvent: { layout: l } }) => {
                     // Bring the whole fold into view, its top first when it is taller than the rows area.
+                    if (one) {
+                      const top = page.current.rows + l.y;
+                      const from = page.current.at;
+                      const to = Math.max(0, Math.min(Math.max(from, top + l.height + 8 - fit.room), top - insets.top - 8));
+                      if (to !== from) pageRef.current?.scrollTo({ y: to, animated: !still });
+                      return;
+                    }
                     const y = Math.max(0, Math.min(l.y, l.y + l.height + 8 - rowsView.current));
                     rowsRef.current?.scrollTo({ y, animated: !still });
                   }}
@@ -478,7 +528,7 @@ export default function CoachBriefLightScreen() {
             })}
           </ScrollView>
         </Animated.View>
-      </Animated.View>
+      </Animated.ScrollView>
     </View>
   );
 }
@@ -510,6 +560,8 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#111612' },
   fill: { flex: 1 },
   words: { flexGrow: 0, flexShrink: 1 },
+  /** Inside the one scroll nothing shrinks. */
+  whole: { flexShrink: 0 },
   more: { marginTop: -32 },
   who: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   halo: { marginLeft: -4, borderRadius: radius.chip, borderWidth: 4, borderColor: 'rgba(201,169,97,0.14)' },
@@ -527,7 +579,7 @@ const styles = StyleSheet.create({
   },
   dots: { flexDirection: 'row', gap: 6, marginTop: 18 },
   dot: { width: 7, height: 7, borderRadius: radius.chip, backgroundColor: 'rgba(251,247,240,0.7)' },
-  rows: { marginTop: 18 },
+  rows: { marginTop: ROWS_GAP },
   rowsOpen: { flexShrink: 1 },
   rowsScroll: { flexGrow: 0, flexShrink: 1 },
   row: {

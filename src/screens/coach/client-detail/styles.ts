@@ -1,12 +1,20 @@
 import { StyleSheet } from 'react-native';
 import type { ThemeColors } from '../../../theme/ThemeProvider';
-import { layout, radius } from '../../../theme/tokens';
+import { layout, lightTokens, radius } from '../../../theme/tokens';
 
 /**
  * Summary, from the next step of the text size after 130 percent (135 on an iPhone) on: two buttons, three macro cards or
  * a label and its value no longer fit beside each other on a phone, so each takes a row of its own (`wholeRow`, `wraps`).
  */
 export const LARGE_TEXT = 1.4;
+
+/** The bar of "Before the call" (call-page), the one green for calories, protein, carbs and fat. */
+const BAR = { track: lightTokens.data.trackLight, fill: lightTokens.data.moss };
+
+/** The card of "Before the call": the page's own ground with a hairline edge. */
+const cardOf = (colors: ThemeColors) => ({
+  backgroundColor: colors.background, borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border,
+});
 
 export const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
@@ -83,7 +91,7 @@ export const makeStyles = (colors: ThemeColors) =>
   wholeRow: { flexBasis: '100%' },
   // Calorie card
   calorieCard: {
-    backgroundColor: colors.surface, borderRadius: radius.card, padding: 20, marginBottom: 16, alignItems: 'center',
+    ...cardOf(colors), padding: 20, marginTop: 12, marginBottom: 12, alignItems: 'center',
   },
   calorieMain: { flexDirection: 'row', alignItems: 'baseline', gap: 4, marginBottom: 12 },
   calorieValue: {
@@ -95,12 +103,12 @@ export const makeStyles = (colors: ThemeColors) =>
     color: colors.textPrimary,
   },
   calorieTarget: { fontSize: 16, color: colors.textSecondary },
-  caloriePctBg: { width: '100%', height: 6, borderRadius: radius.chip, backgroundColor: colors.primaryPale },
-  caloriePctFill: { height: '100%', borderRadius: radius.chip, backgroundColor: colors.primary },
+  caloriePctBg: { width: '100%', height: 6, borderRadius: radius.chip, backgroundColor: BAR.track },
+  caloriePctFill: { height: '100%', borderRadius: radius.chip, backgroundColor: BAR.fill },
   caloriePctText: { fontSize: 12, color: colors.textMuted, marginTop: 6 },
   // Macro cards
   macroGrid: { flexDirection: 'row', gap: 10, marginBottom: 20 },
-  macroCard: { flex: 1, backgroundColor: colors.surface, borderRadius: radius.card, padding: 14, alignItems: 'center', gap: 4 },
+  macroCard: { flex: 1, ...cardOf(colors), padding: 14, alignItems: 'center', gap: 4 },
   macroCardValue: {
     fontFamily: 'CormorantGaramond_500Medium',
     fontSize: 22,
@@ -109,23 +117,16 @@ export const makeStyles = (colors: ThemeColors) =>
     fontWeight: '500',
     color: colors.primary,
   },
-  macroCardLabel: {
-    fontFamily: 'Inter_500Medium',
-    fontSize: 11,
-    letterSpacing: 1.5,
-    fontWeight: '500',
-    textTransform: 'uppercase',
-    color: colors.textMuted,
-  },
-  macroBarBg: { width: '100%', height: 4, borderRadius: radius.chip, backgroundColor: colors.primaryPale, marginTop: 4 },
-  macroBarFill: { height: '100%', borderRadius: radius.chip },
-  macroCardTarget: { fontSize: 10, color: colors.textMuted },
+  macroCardLabel: { fontFamily: 'Inter_400Regular', fontSize: 13, color: colors.textMuted },
+  macroBarBg: { width: '100%', height: 6, borderRadius: radius.chip, backgroundColor: BAR.track, marginTop: 4 },
+  macroBarFill: { height: '100%', borderRadius: radius.chip, backgroundColor: BAR.fill },
+  macroCardTarget: { fontSize: 12, color: colors.textMuted },
   // Profile
-  profileGrid: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 16, gap: 12, marginBottom: 20 },
+  profileGrid: { ...cardOf(colors), padding: 16, gap: 12, marginBottom: 20 },
   profileRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 16 },
   profileLabel: { fontFamily: 'Inter_400Regular', fontSize: 14, color: colors.textSecondary },
   profileValue: { flexShrink: 1, fontFamily: 'Inter_500Medium', fontSize: 14, fontWeight: '500', color: colors.textPrimary, textAlign: 'right' },
-  // Coach actions (messages + nudge)
+  // Coach actions: outlined, in normal letters
   actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 12 },
   actionPill: {
     flexGrow: 1,
@@ -136,18 +137,18 @@ export const makeStyles = (colors: ThemeColors) =>
     justifyContent: 'center',
     gap: 6,
     paddingVertical: 12,
-    paddingHorizontal: 12,
+    paddingHorizontal: 8,
     borderRadius: radius.button,
-    backgroundColor: colors.primaryPale,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    backgroundColor: 'transparent',
   },
   actionPillText: {
     flexShrink: 1,
     textAlign: 'center',
     fontFamily: 'Inter_500Medium',
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '500',
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
     color: colors.primary,
   },
   // NUDGE-GATE-M: the chat's closed line under the actions, in Send nudge's place (as m#933's peek draws it).
@@ -214,16 +215,10 @@ export const makeStyles = (colors: ThemeColors) =>
     color: colors.textOnPrimary,
   },
   // Logs
-  logItem: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 16, marginBottom: 10 },
+  // A meal stands in the card of its day, under a line.
+  logItem: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingVertical: 12 },
   logHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
-  logMeal: {
-    fontFamily: 'Inter_500Medium',
-    fontSize: 11,
-    fontWeight: '500',
-    letterSpacing: 1.98,
-    color: colors.textMuted,
-    textTransform: 'uppercase',
-  },
+  logMeal: { fontFamily: 'Inter_400Regular', fontSize: 13, color: colors.textMuted },
   logCalories: { fontFamily: 'Inter_500Medium', fontSize: 14, fontWeight: '500', color: colors.textPrimary },
   logFood: { fontFamily: 'Inter_500Medium', fontSize: 16, fontWeight: '500', color: colors.textPrimary, marginBottom: 4 },
   logMacros: { fontFamily: 'Inter_400Regular', fontSize: 13, color: colors.textSecondary },
@@ -265,7 +260,7 @@ export const makeStyles = (colors: ThemeColors) =>
   sessionExercises: { fontFamily: 'Inter_400Regular', fontSize: 12, color: colors.textMuted },
   // Progress
   progressStatsRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
-  progressStat: { flex: 1, backgroundColor: colors.surface, borderRadius: radius.card, padding: 14, alignItems: 'center', gap: 4 },
+  progressStat: { flex: 1, ...cardOf(colors), padding: 14, alignItems: 'center', gap: 4 },
   progressStatValue: {
     fontFamily: 'CormorantGaramond_400Regular',
     fontSize: 28,
@@ -274,16 +269,14 @@ export const makeStyles = (colors: ThemeColors) =>
     fontWeight: '400',
     color: colors.textPrimary,
   },
-  progressStatLabel: {
-    fontFamily: 'Inter_500Medium',
-    fontSize: 11,
-    fontWeight: '500',
-    letterSpacing: 1.5,
-    color: colors.textMuted,
-    textTransform: 'uppercase',
-  },
+  progressStatLabel: { fontFamily: 'Inter_400Regular', fontSize: 13, color: colors.textMuted },
+  weighIns: { ...cardOf(colors), paddingHorizontal: 16 },
+  weighIn: { paddingVertical: 14 },
+  weighInLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  weighInTop: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12 },
+  weighInDay: { fontFamily: 'Inter_400Regular', fontSize: 14, color: colors.textSecondary },
   // Empty
-  emptyCard: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 32, alignItems: 'center', gap: 8 },
+  emptyCard: { ...cardOf(colors), padding: 32, alignItems: 'center', gap: 8 },
   emptyText: { color: colors.textMuted, fontSize: 14, textAlign: 'center' },
   foodReviewHeader: {
     flexDirection: 'row',
@@ -301,7 +294,7 @@ export const makeStyles = (colors: ThemeColors) =>
     paddingVertical: 6,
     paddingHorizontal: 12,
     borderRadius: radius.chip,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.background,
     borderWidth: 1,
     borderColor: colors.border,
   },
@@ -311,14 +304,7 @@ export const makeStyles = (colors: ThemeColors) =>
   },
   foodReviewChipText: { fontSize: 12, fontWeight: '600', color: colors.textSecondary },
   foodReviewChipTextActive: { color: colors.textOnPrimary },
-  foodReviewDayCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.card,
-    padding: 12,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
+  foodReviewDayCard: { ...cardOf(colors), padding: 16, marginBottom: 12 },
   foodReviewDayHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',

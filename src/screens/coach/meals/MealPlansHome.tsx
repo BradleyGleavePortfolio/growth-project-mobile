@@ -13,7 +13,7 @@ import { isEffectivelyOnline, useNetworkStatus } from '../../../hooks/useNetwork
 import type { DailyMealPlan } from '../../../api/mealTemplatesApi';
 import type { ProgramsNav } from '../programs/types';
 import {
-  FirstCard, LoadFailed, Loading, Masthead, OfflineNote, ProgramsTabs, clientsOn, count, dayTotals, macroLine,
+  FirstCard, LoadFailed, Loading, Masthead, OfflineNote, ProgramsTabs, clientsOn, count, dayTotals, macroWords,
   mealStyles as ms, num, type ProgramsHalf,
 } from './mealUi';
 
@@ -36,11 +36,11 @@ export default function MealPlansHome({ tab, onTab }: { tab: 'plans' | 'meals'; 
       error={query.error} onRetry={() => void query.refetch()} retrying={query.isFetching} />;
   } else if (tab === 'meals') {
     body = meals.data?.length ? meals.data.map((m) => (
-      <HapticPressable key={m.id} accessibilityRole="button" accessibilityLabel={`${m.name}, ${macroLine(m)}`} accessibilityHint="Opens the meal"
+      <HapticPressable key={m.id} accessibilityRole="button" accessibilityLabel={`${m.name}, ${macroWords(m).replace(/\u00a0/g, ' ')}`} accessibilityHint="Opens the meal"
         onPress={() => navigation.navigate('MealEditor', { mealId: m.id })} style={[card, styles.meal]}>
         <View style={ms.fill}>
           <Text style={[typography.bodyMd, { color: sc.textPrimary }]}>{m.name}</Text>
-          <Text style={[typography.bodySmall, styles.nums, { color: sc.textMuted }]}>{macroLine(m)}</Text>
+          <Text style={[typography.bodySmall, styles.nums, { color: sc.textMuted }]}>{macroWords(m)}</Text>
         </View>
         <Ionicons name="chevron-forward" size={18} color={sc.textMuted} />
       </HapticPressable>
@@ -59,7 +59,9 @@ export default function MealPlansHome({ tab, onTab }: { tab: 'plans' | 'meals'; 
       footer={!query.data ? undefined : tab === 'meals'
         ? <PrimaryButton label="New meal" testID="meal-new" onPress={() => navigation.navigate('MealEditor')} />
         : <PrimaryButton label="New day plan" testID="plan-new" onPress={() => navigation.navigate('DayPlanBuilder')} />}>
-      <Masthead title="Your meal plans">
+      <Masthead
+        // The Workouts half's title, held as there where the one word still fits a 320 pt phone.
+        title={<Text accessibilityRole="header" maxFontSizeMultiplier={1.7} style={[ms.title, { color: sc.textOnAccent }]}>Programs</Text>}>
         <ProgramsTabs value={tab} onChange={onTab} onDark />
         {/* Under the tabs, which stand where the Workouts half has them; the line keeps its place while the counts are read. */}
         <Text style={[typography.body, styles.counts, { color: sc.textOnMastheadMuted }]} accessibilityElementsHidden={!sub}

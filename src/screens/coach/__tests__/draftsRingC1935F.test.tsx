@@ -102,27 +102,23 @@ describe('C1-935-FOLLOWUPS-M: Roman\'s ring on the coach drafts card is Roman\'s
     expect(Object.fromEntries(set)).toEqual(Object.fromEntries(set.map(([k]) => [k, colors.romanAccent])));
   });
 
-  it.each(LAYOUTS)('class (c): %s, the only bordered nodes are the ring and the kind chips; nothing else reads gold[700]', async (_n, width, fontScale) => {
+  it.each(LAYOUTS)('class (c): %s, the only bordered nodes are the ring and the line itself; nothing else reads gold[700]', async (_n, width, fontScale) => {
     const { nodes, rings } = await card(width, fontScale);
     const others = nodes.filter((n) => !rings.includes(n));
     const bordered = others.filter((n) => borderWidths(n).length > 0);
-    expect(bordered.map((n) => texts(n).join(' '))).toEqual(['2 Workouts', '1 Nudge']);
-    for (const chip of bordered) {
-      expect(borderColours(chip).map(([, v]) => v)).toEqual([B.onDeepMuted]);
-    }
+    expect(bordered.map((n) => [n.props?.testID, borderColours(n).map(([, v]) => v)])).toEqual([['inbox-drafts-open', [B.line]]]);
     const bronze = others.filter((n) => Object.values(style(n)).some((v) => typeof v === 'string' && v.toUpperCase() === gold[700]));
     expect(bronze).toEqual([]);
   });
 
-  it.each(LAYOUTS)('control (d): %s, the card, ring geometry, portrait and words are as main has them', async (_n, width, fontScale) => {
+  it.each(LAYOUTS)('control (d): %s, INBOX-LOOK: one white line, the ring, the portrait and the words', async (_n, width, fontScale) => {
     const { root, rings, view } = await card(width, fontScale);
-    expect(style(root).backgroundColor).toBe(B.deep);
     expect(style(rings[0])).toMatchObject({ borderWidth: 2, padding: 2, borderRadius: radius.chip });
     const portraits = all(rings[0]).filter(isPortrait);
-    expect(portraits.map((p) => [style(p).width, style(p).height])).toEqual([[44, 44]]);
-    expect(texts(root)).toEqual(['Roman has 3 drafts ready', '2 Workouts', '1 Nudge', "Approve Roman's drafts →"]);
+    expect(portraits.map((p) => [style(p).width, style(p).height])).toEqual([[28, 28]]);
+    expect(texts(root).filter((w) => /[a-z]/i.test(w))).toEqual(['Roman has 3 drafts ready']); // the arrow is a glyph
     const btn = view.getByTestId('inbox-drafts-open');
-    expect(StyleSheet.flatten(btn.props.style).backgroundColor).toBe(B.onDeep);
+    expect(StyleSheet.flatten(btn.props.style).backgroundColor).toBe(B.chip);
   });
 
   it('control (d): no draft waiting gives no card', async () => {
