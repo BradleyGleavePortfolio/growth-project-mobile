@@ -35,6 +35,7 @@ jest.mock('../../../hooks/useExerciseNames', () => ({ useExerciseNames: () => ({
 type Read = 'ready' | 'loading' | 'failed' | 'gone';
 let mockRead: Read = 'ready';
 let mockAssignments: Array<{ id: string }> = [];
+jest.mock('../../../hooks/useApi', () => ({ useWorkouts: () => ({ data: [] }) }));
 jest.mock('../../../hooks/useWorkoutBuilder', () => {
   const read = (data: unknown) => ({ data: mockRead === 'ready' ? data : undefined, isLoading: mockRead === 'loading',
     isError: mockRead === 'failed' || mockRead === 'gone', failureReason: mockRead === 'gone' ? { response: { status: 404 } } : null,

@@ -54,7 +54,7 @@ import { useWearableSamples } from '../../../hooks/useWearableSamples';
 import { useLast30Days } from '../../../hooks/useLast30Days';
 import { useReduceMotion } from './components/useReduceMotion';
 import { metricMeta, toneForBucket, type MetricSummaryKind } from './wearablesTheme';
-import { seriesPoints, summariseValue, deltaPct, type SparkPoint } from './seriesSummary';
+import { dayMeans, seriesPoints, summariseValue, deltaPct, type SparkPoint } from './seriesSummary';
 import { STARTER_GOALS } from './starterGoals';
 import RevolutGlowChart, {
   type GlowChartPoint,
@@ -231,7 +231,8 @@ function MetricDetailLegacy() {
     [data, metric],
   );
 
-  const points = useMemo(() => seriesPoints(series), [series]);
+  // An average (resting heart rate) by the phone's own days: an evening reading is of that evening, not of the next day.
+  const points = useMemo(() => (meta.summary === 'avg' ? dayMeans(series) : seriesPoints(series)), [meta, series]);
 
   const chartData = useMemo<GlowChartPoint[]>(
     () => points.map((p) => ({ value: p.y, label: new Date(p.x).toISOString() })),

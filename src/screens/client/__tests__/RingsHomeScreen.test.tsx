@@ -35,6 +35,8 @@ const mockConnectionReads = {
 let mockConnections: keyof typeof mockConnectionReads = 'connected';
 const mockUser: { id: string; coach_id: string; profile: Record<string, unknown> } = { id: 'u1', coach_id: 'c1', profile: {} };
 let mockUserRead = true;
+let mockOnlyFirst = false; // the page that asks first knows who is signed in, every part under it is still reading
+let mockAsked = 0;
 // One day for the whole suite: over midnight the app rightly turns to the new day, and what is worked out here is then yesterday.
 // Only the date is played, and it goes on; every timer is real.
 jest.useFakeTimers({ now: new Date('2026-11-05T12:00:00'), advanceTimers: true, doNotFake: ['nextTick', 'setImmediate',
@@ -51,7 +53,10 @@ jest.mock('../../../config/featureFlags', () => {
   Object.defineProperty(flags, 'romanChat', { get: () => mockRomanChat });
   return { featureFlags: flags };
 });
-jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => (mockUserRead ? mockUser : null) }));
+jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => {
+  const [nth] = jest.requireActual<typeof import('react')>('react').useState(() => mockAsked++);
+  return mockUserRead && !(mockOnlyFirst && nth > 0) ? mockUser : null;
+} }));
 jest.mock('../../../hooks/useMacroTargets', () => ({ useMacroTargets: () => ({ calories: 1850, protein: 150, carbs: 200, fat: 60 }) }));
 let mockBell = 0;
 jest.mock('../../../hooks/useClientUnreadCount', () => ({ useClientUnreadCount: () => mockBell }));
@@ -123,7 +128,7 @@ const OWN = { id: 'w1', date: today, exercises: [{ exercise_name: 'Squat', sets_
 beforeEach(() => {
   jest.clearAllMocks();
   queryClient.clear(); // the list of workouts Home keeps lives on between the cases
-  mockUserRead = true; mockBell = 0;
+  mockUserRead = true; mockOnlyFirst = false; mockAsked = 0; mockBell = 0;
   mockUser.coach_id = 'c1'; mockUser.profile = {};
   mockRomanChat = true; mockSleepData = undefined; mockCheckIn = null; mockFitness = undefined;
   mockSleepRead = 'ok'; mockCheckInRead = 'ok';
@@ -198,7 +203,8 @@ function sleepData(day: string): WearableSamplesResponse {
 // A bucket that names no provider and no sample, as the backend answers when the source synced only the other bucket.
 const NOTHING: WearableSamplesResponse = { ...sleepData('2020-01-01'), series: [] };
 const STEPS_TODAY = {
-  series: [{ metric: 'STEPS', provider_used: 'APPLE_HEALTHKIT', sample_count: 1, samples: [],
+  series: [{ metric: 'STEPS', provider_used: 'APPLE_HEALTHKIT', sample_count: 1,
+    samples: [{ start_at: new Date().toISOString(), end_at: new Date().toISOString(), value: 6412, provider: 'APPLE_HEALTHKIT' }],
     buckets: [{ bucket_start: `${getTodayString()}T00:00:00.000Z`, agg: 6412 }] }],
   freshness: { providers: [{ provider: 'APPLE_HEALTHKIT' }] },
 };
@@ -481,6 +487,12 @@ describe('the forest top of Style C', () => {
     expect(flat(screen.getByTestId('home-waiting-masthead', { includeHiddenElements: true })).backgroundColor).toBe(green);
     expect(flat(screen.getByTestId('status-bar-band')).backgroundColor).toBe(green);
     expect(screen.queryAllByText(/./, { includeHiddenElements: true })).toHaveLength(0); // no words
+  });
+
+  it("CALM-LOAD: Roman's line is in the first drawing of the page, so nothing under it moves down when it comes", async () => {
+    mockOnlyFirst = true;
+    await render(<HomeScreen />);
+    expect(screen.getByTestId('home-roman-line')).toBeTruthy();
   });
 
   it('gives the phone\'s top strip the same green while Home is open, and gives it back when Home closes', async () => {

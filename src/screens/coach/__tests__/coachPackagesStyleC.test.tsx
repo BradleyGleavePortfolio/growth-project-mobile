@@ -276,6 +276,14 @@ describe('the list', () => {
     expect(within(card).queryByText(/\$/)).toBeNull();
   });
 
+  it('REAL-MENDS: the package everyone who joins gets says so, and no other', async () => {
+    const free = { priceCents: 0, billingInterval: 'one_time' as const, monthlyRevenueCents: 0 };
+    mockApi.list.mockResolvedValue({ data: [pkg({ ...free, title: 'Knee start', welcome: true }), pkg({ ...free, id: 'p2', title: 'First week', welcome: false }), pkg({ ...free, id: 'p3', title: 'Old one', welcome: true, status: 'archived' })] });
+    const view = await LIST();
+    expect(within(await view.findByLabelText('Edit Knee start, For everyone who joins')).getByText('For everyone who joins')).toBeTruthy();
+    expect([view.getByLabelText('Edit First week'), view.getByLabelText('Edit Old one')]).toHaveLength(2);
+  });
+
   // On a 320 pt phone the page has 272 pt, and "Packages" at 40 pt is 138 wide.
   it('at twice the text on a small phone the title stays whole and the state stands under the name', async () => {
     phone(320, 640, 2);

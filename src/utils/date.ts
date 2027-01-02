@@ -165,6 +165,12 @@ export function addDays(dateStr: string, days: number): string {
   return bucketDateLocal(date);
 }
 
+/** Calendar days from one moment to another on this phone, not spans of 24 hours: last night is 1 day ago at breakfast. */
+export function calendarDaysBetween(from: Date, to: Date): number {
+  const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000;
+  return day(to) - day(from);
+}
+
 /**
  * Monday-anchored week start in the user's local timezone, as `YYYY-MM-DD`.
  * Anchors via the bucketed local day so the math stays correct across DST
