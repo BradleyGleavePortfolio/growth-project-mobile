@@ -52,6 +52,7 @@ import FinishJoining from '../../../components/join/FinishJoining';
 import ProfileNudge from '../../../components/home/ProfileNudge';
 import PushPermissionCard from '../../../components/home/PushPermissionCard';
 import CoachIntroductionBanner from '../../../components/home/CoachIntroductionBanner';
+import { SinceMonday, SinceRows, useSince } from '../../../components/home/SinceMonday';
 import FullMacrosIntroCard from '../../../components/home/FullMacrosIntroCard';
 import TutorialTarget from '../../../components/tutorial/TutorialTarget';
 import { featureFlags } from '../../../config/featureFlags';
@@ -140,6 +141,10 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh, o
   const now = new Date();
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const today = bucketDateLocal(now, timeZone);
+  // SINCE-MONDAY: the first day back after a week away; after the ask for alerts, as Roman's tip.
+  const lastOpen = useSince(currentUser?.id, today);
+  const since = coached && askDue ? null : lastOpen;
+  const [wrote, setWrote] = useState<string | null>(null);
   const sleepRead = useWearableSamples(
     { bucket: 'SLEEP_RECOVERY', ...sleepWeek(now, timeZone), granularity: 'day', preferredOnly: true },
     { enabled: !!currentUser },
@@ -165,7 +170,8 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh, o
   // The physician line over the button takes its own room (FIRST-WEEK-M).
   const { height, fontScale } = useWindowDimensions();
   const { top, bottom } = useScreenInsets();
-  const buttonFirst = coached && height - top - bottom < 280 + 270 * fontScale + (waits ? 40 : 0);
+  // On a day back the button comes first as well: what is next stands right under "Since ...".
+  const buttonFirst = coached && (!!since || height - top - bottom < 280 + 270 * fontScale + (waits ? 40 : 0));
   const romanLine = coached ? <HomeRomanLine /> : null;
 
   const calories = foodDial({ ready: day.ready, eaten: day.calories, target: day.calorieTarget });
@@ -197,7 +203,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh, o
         }
       >
         <HomeMasthead testID="home-masthead">
-          <View style={styles.top}><HomeHeaderActions layout="rings" ground={green} /></View>
+          <View style={styles.top}><HomeHeaderActions layout="rings" ground={green} onWrote={setWrote} /></View>
           {day.error ? (
             <View testID="home-day-data-error-card" style={[styles.error, { backgroundColor: sc.bgSurface }]}>
               <QuietError layout="inline" message={day.error} onRetry={() => void refresh(true)} retrying={day.retrying} testID="home-day-data-error" />
@@ -226,6 +232,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh, o
           {coached ? <PushPermissionCard presentation="home" onShown={setAskShown} onDue={setAskDue} style={styles.alerts} /> : null}
           {currentUser ? <TourTip id="home" page={pageArea} waits={coached && askDue} style={{ marginTop: 24 }} /> : null}
           {buttonFirst ? null : romanLine}
+          {since ? <SinceMonday since={since} /> : null}
           <View style={coached ? styles.cta : styles.ctaFirst}>
             {workout.exists === 'loading' ? (
               <QuietLoading label="Loading" rows={1} testID="cta-skeleton" />
@@ -241,6 +248,7 @@ export default function RingsHomeScreen({ day, workout, refreshing, onRefresh, o
               <PrimaryButton label="Log a meal →" accessibilityLabel="Log a meal" onPress={() => openFood(navigation)} tone={asksAlerts ? 'outline' : 'forest'} testID="home-explore-cta" />
             )}
           </View>
+          {since ? <SinceRows today={today} wrote={wrote} named={!!workout.wraps} workout={workout} /> : null}
           {buttonFirst ? romanLine : null}
           <HomeTiles day={day} sleep={sleep} checkIn={checkIn.data} refreshing={refreshing} noSource={noSource} onFasting={onFasting} />
           <CoachlessHomeSlot part="join" />

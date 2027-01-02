@@ -4,9 +4,10 @@
  */
 import React from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
-import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { addDays, getTodayString } from '../../../utils/date';
 import { prefsStorage } from '../../../storage/mmkv';
+import { drawn } from '../../../testSupport/answers';
 
 const mockNavigate = jest.fn();
 const mockHistory = jest.fn();
@@ -18,7 +19,7 @@ let mockWrote = 0;
 let mockAskOpen = false;
 const mockUser: { id: string; coach_id: string | null; profile: object } = { id: 'u1', coach_id: 'c1', profile: {} };
 const mockDay = {
-  foodLogs: [], dailyTotals: {} as Record<string, number>, waterOz: 67, selectedDate: '', hasLoadedDay: true,
+  foodLogs: [] as { mealType: string }[], dailyTotals: {} as Record<string, number>, waterOz: 67, selectedDate: '', hasLoadedDay: true,
   loadDayData: jest.fn(async () => undefined), loadProfile: jest.fn(async () => undefined), isLoading: false, loadError: null as string | null,
 };
 jest.mock('../../../config/featureFlags', () => ({
@@ -98,14 +99,18 @@ const homeSeenKey = (user: string) => `home_seen:${user}`; // where the phone ke
 const LINE = 'Nothing to make up. Just the next step.';
 /** The last time this person had Home open on this phone. */
 const lastOpen = (daysAgo: number, user = 'u1') => prefsStorage.set(homeSeenKey(user), JSON.stringify({ at: NOON - daysAgo * DAY }));
+const startOfToday = () => new Date().setHours(0, 0, 0, 0);
 const clock = (at: number) => jest.useFakeTimers({ now: at, advanceTimers: true, doNotFake: ['nextTick', 'setImmediate',
   'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'performance',
   'requestAnimationFrame', 'cancelAnimationFrame'] });
 const foreground = () => act(async () => { [...appState].forEach((h) => h('active')); });
-const home = async () => {
+/** Home as it stands once the phone's own store has answered and was told of this visit. */
+const home = async (visit = true) => {
   const view = await render(<HomeScreen />);
   await screen.findByTestId('home-continue-cta');
-  await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+  const told = async () => (JSON.parse((await prefsStorage.getStringAsync(homeSeenKey(mockUser.id))) ?? '{}') as { at?: number }).at ?? 0;
+  if (visit) await waitFor(async () => expect(await told()).toBeGreaterThanOrEqual(startOfToday()));
+  await drawn();
   return view;
 };
 const quiet = () => {
@@ -127,7 +132,7 @@ beforeEach(async () => {
   AppState.currentState = 'active';
   mockWrote = 0; mockAskOpen = false;
   mockUser.id = 'u1'; mockUser.coach_id = 'c1';
-  Object.assign(mockDay, { dailyTotals: {}, selectedDate: getTodayString(), hasLoadedDay: true, loadError: null });
+  Object.assign(mockDay, { foodLogs: [], dailyTotals: {}, selectedDate: getTodayString(), hasLoadedDay: true, loadError: null });
   mockHistory.mockResolvedValue({ data: [] });
   mockAssignments.mockResolvedValue([
     given('Old', 3, { scheduled_for: addDays(getTodayString(), -4) }), given('A', 3), given('B', 3, { scheduled_for: addDays(getTodayString(), 2) }),
@@ -143,14 +148,11 @@ describe('the first day back after a week away', () => {
     await lastOpen(8);
     mockWrote = 2;
     await home();
-    expect(screen.getByText('Since Wednesday, October 28')).toBeTruthy();
+    expect(await screen.findByText('Since Wednesday, October 28')).toBeTruthy();
     expect(screen.getByText(LINE)).toBeTruthy();
-    // Over the one button, and what waits under it.
-    const page = JSON.stringify(screen.toJSON());
-    const at = (words: string) => { expect(page).toContain(words); return page.indexOf(words); };
-    expect(at(LINE)).toBeLessThan(at('home-continue-cta'));
-    expect(at('home-continue-cta')).toBeLessThan(at('Sam wrote to you'));
-    expect(at('Sam wrote to you')).toBeLessThan(at('home-roman-line'));
+    // Over the one button, what waits under it, and then Roman's line.
+    expect(screen.getAllByTestId(/^(since-monday|home-continue-cta|since-messages|since-next|home-roman-line)$/).map((part) => part.props.testID))
+      .toEqual(['since-monday', 'home-continue-cta', 'since-messages', 'since-next', 'home-roman-line']);
     expect(screen.getByLabelText('Start Workout A')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Sam wrote to you'));
     expect(mockNavigate).toHaveBeenLastCalledWith('Messages');
@@ -162,7 +164,7 @@ describe('the first day back after a week away', () => {
   it('exactly a week is a week', async () => {
     await lastOpen(7);
     await home();
-    expect(screen.getByText('Since Thursday, October 29')).toBeTruthy();
+    expect(await screen.findByText('Since Thursday, October 29')).toBeTruthy();
   });
 
   it.each([['six days', 6], ['yesterday', 1]])('%s is not a week: Home is as ever', async (_words, days) => {
@@ -183,11 +185,11 @@ describe('the first day back after a week away', () => {
   it('stays for the day, also when the app is opened again, and is gone the next day', async () => {
     await lastOpen(8);
     const first = await home();
-    expect(screen.getByText(LINE)).toBeTruthy();
+    expect(await screen.findByText(LINE)).toBeTruthy();
     await first.unmount();
     clock(NOON + 3 * 3_600_000);
     const second = await home();
-    expect(screen.getByText('Since Wednesday, October 28')).toBeTruthy();
+    expect(await screen.findByText('Since Wednesday, October 28')).toBeTruthy();
     await second.unmount();
     clock(NOON + DAY);
     mockDay.selectedDate = getTodayString();
@@ -208,7 +210,7 @@ describe('the first day back after a week away', () => {
   it('a push that wakes the app with nobody there is no visit', async () => {
     await lastOpen(8);
     AppState.currentState = 'background';
-    await home();
+    await home(false);
     quiet();
     AppState.currentState = 'active';
     await foreground();
@@ -224,20 +226,20 @@ describe('the first day back after a week away', () => {
 
   it('the button that names the next workout is not said twice', async () => {
     await lastOpen(8);
-    jest.setSystemTime(new Date('2026-11-05T23:00:00')); // after the last meal the button names the next workout
+    // With every meal logged the button names the next workout.
+    mockDay.foodLogs = ['breakfast', 'lunch', 'dinner'].map((mealType) => ({ mealType }));
     mockAssignments.mockResolvedValue([given('B', 3, { scheduled_for: addDays(getTodayString(), 2) })]);
     await home();
-    const said = JSON.stringify(screen.toJSON()).split('Next: Saturday, Nov 7, Workout B').length - 1;
     expect(within(screen.getByTestId('home-continue-cta')).getByText('Next: Saturday, Nov 7, Workout B')).toBeTruthy();
     expect(screen.queryByTestId('since-next')).toBeNull();
-    expect(said).toBeGreaterThan(0);
+    expect(screen.getByText(LINE)).toBeTruthy();
   });
 
   it('a client with no coach gets the same calm line', async () => {
     mockUser.coach_id = null;
     await lastOpen(20);
     await home();
-    expect(screen.getByText('Since Friday, October 16')).toBeTruthy();
+    expect(await screen.findByText('Since Friday, October 16')).toBeTruthy();
     expect(screen.getByText(LINE)).toBeTruthy();
   });
 });

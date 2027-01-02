@@ -43,7 +43,7 @@ import { radius, typography } from '../../theme/tokens';
 import { logger } from '../../utils/logger';
 import { featureFlags } from '../../config/featureFlags';
 import RomanAvatar from '../roman/RomanAvatar';
-import { messageCoachLabel } from '../../utils/userName';
+import { atStart, firstNameOrNull, messageCoachLabel, YOUR_COACH } from '../../utils/userName';
 
 export { messageCoachLabel };
 
@@ -61,7 +61,11 @@ export function LockedRomanAvatar({ size = 28, onGreen }: { size?: number; /** T
   );
 }
 
-export default function HomeHeaderActions({ layout = 'classic', ground }: { layout?: 'classic' | 'rings'; /** 'rings': the green it stands on. */ ground?: string } = {}) {
+export default function HomeHeaderActions({ layout = 'classic', ground, onWrote }: {
+  layout?: 'classic' | 'rings'; /** 'rings': the green it stands on. */ ground?: string;
+  /** Hears whose messages wait unread: the coach's first name, or "Your coach"; null with none (SINCE-MONDAY). */
+  onWrote?: (coach: string | null) => void;
+} = {}) {
   const { semanticColors: sc } = useTheme();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const currentUser = useCurrentUser();
@@ -122,6 +126,9 @@ export default function HomeHeaderActions({ layout = 'classic', ground }: { layo
       sub.remove();
     };
   }, [refreshUnreadMessages]);
+
+  const wrote = unreadMessages > 0 ? firstNameOrNull(coachName) ?? atStart(YOUR_COACH) : null;
+  useEffect(() => onWrote?.(wrote), [onWrote, wrote]);
 
   const label = messageCoachLabel(coachName);
   const messageLabel =
