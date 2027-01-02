@@ -5,7 +5,7 @@
  * Every write to AsyncStorage and to the secure store in src has its line below (the last test reads the code). A new one makes that
  * test red until somebody has said what becomes of it: a line under GOES and the key in services/authActions.ts, or a line under KEPT
  * or PHONE and why. No line is needed for what is kept through storage/mmkv (prefs, cache: emptied as a whole), nor for a key that
- * stands by its name in the lists SECURE_SIGN_OUT_KEYS or ASYNC_SIGN_OUT_KEYS.
+ * authActions.ts takes out by its name: in SECURE_SIGN_OUT_KEYS or ASYNC_SIGN_OUT_KEYS, or as someKey(userId) in deletedAccountKeys.
  */
 import * as fs from 'fs';
 import * as path from 'path';
@@ -96,7 +96,6 @@ const KEPT: Keys = {
   'lib/profileOnboarding.ts AsyncStorage onboardingDoneKey(id)': ['onboarding_done:ann'],
   'macros/macroDisplayStore.ts AsyncStorage macroDisplayStorageKey(s.userId)': ['tgp.macroDisplay.v1:ann'],
   'screens/client/WorkoutScreen.tsx AsyncStorage key': ['roman.p3.completion-consumed:ann:workout-1'],
-  'screens/coach/brief/briefOpened.ts AsyncStorage briefOpenedKey(coachId)': [], // BRIEF-OPENS 2 brings it, and its own test
   'screens/coach/ed/firstPaymentGate.ts AsyncStorage firstPaymentSeenKey(coachId)': ['roman.ed3.first-payment-seen.ann'],
   'tour/tourStore.ts AsyncStorage tourCopyKey(userId)': ['tgp.tour.v1:ann'],
   'tutorial/tutorialStorage.ts AsyncStorage tutorialStorageKey(userId)': ['tgp.clientTutorial.v1:ann'],
@@ -188,7 +187,10 @@ it('every write to this phone has its line above', () => {
     if (entry.isDirectory()) return /^(__|testSupport|screenshots)/.test(entry.name) ? [] : files(at);
     return /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name) ? [at] : [];
   });
-  const lists = fs.readFileSync(path.join(src, 'services', 'authActions.ts'), 'utf8').match(/const SECURE_SIGN_OUT_KEYS[\s\S]*?\n\];\nconst ASYNC_SIGN_OUT_KEYS[\s\S]*?\n\];/)![0];
+  const signOutCode = fs.readFileSync(path.join(src, 'services', 'authActions.ts'), 'utf8');
+  const lists = signOutCode.match(/const SECURE_SIGN_OUT_KEYS[\s\S]*?\n\];\nconst ASYNC_SIGN_OUT_KEYS[\s\S]*?\n\];/)![0];
+  const deleted = signOutCode.match(/function deletedAccountKeys[\s\S]*?\n\}/)![0].match(/\b\w+\(userId\)/g)!.map((call) => call.replace('(userId)', ''));
+  const takenOut = (key: string) => lists.includes(`\n  ${key},`) || deleted.some((name) => key.startsWith(`${name}(`));
   const writes = new Set<string>();
   for (const file of files(src)) {
     const text = fs.readFileSync(file, 'utf8');
@@ -196,13 +198,13 @@ it('every write to this phone has its line above', () => {
     const walk = (node: ts.Node): void => {
       if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && /^(setItem|setItemAsync|mergeItem|setMany|multiSet|multiMerge)$/.test(node.expression.name.text)) {
         const key = node.arguments[0].getText().replace(/\s+/g, ' ');
-        if (!lists.includes(`\n  ${key},`)) writes.add(`${path.relative(src, file).split(path.sep).join('/')} ${node.expression.expression.getText()} ${key}`);
+        if (!takenOut(key)) writes.add(`${path.relative(src, file).split(path.sep).join('/')} ${node.expression.expression.getText()} ${key}`);
       }
       ts.forEachChild(node, walk);
     };
     walk(ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX));
   }
-  expect(writes.size).toBeGreaterThan(50);
+  expect(writes.size).toBeGreaterThan(40);
   const known = { ...GOES, ...KEPT, ...PHONE };
   expect([...writes].filter((site) => !(site in known))).toEqual([]);
 });
