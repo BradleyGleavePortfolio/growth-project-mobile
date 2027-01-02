@@ -1,0 +1,7 @@
+src/screens/client/__tests__/clientMends.test.tsx
+src/screens/client/__tests__/workoutPagesStyleC.test.tsx
+src/screens/client/__tests__/workoutPagesBack.test.tsx
+src/__tests__/assignmentSnapshot151.test.tsx
+src/__tests__/assignedWorkoutEntry127.test.tsx
+src/__tests__/assignedWorkoutRedo133.test.tsx
+src/screens/client/active-workout/__tests__/assignedWork.test.ts
