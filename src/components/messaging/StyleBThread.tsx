@@ -20,7 +20,8 @@ import { RomanDraftFrame, romanMarked, romanMarkedBubble, type RomanDraftContext
 import { SharedCard, sharedCardLabel } from '../share/shareCards';
 import { ChatPhotos, type PhotoGone } from './ChatPhotos';
 
-export type SendState = 'sent' | 'failed' | 'waiting';
+/** `sending`: a message with photos, which takes its time. */
+export type SendState = 'sent' | 'failed' | 'waiting' | 'sending';
 
 /** Style B time marks read "6:03 pm". */
 export function timeB(iso: string): string {
@@ -179,9 +180,10 @@ export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent,
   const meta = failed || waiting ? '' : `${message.pinned ? 'Pinned  ' : ''}${message.edited ? 'Edited  ' : ''}${time}`.trim();
   const metaInside = !!meta && !photos && !card && !checkIn;
   const shape = isMe ? s.mine : s.theirs;
+  const edge = failed ? [s.edge, { borderColor: c.warmEdge }] : waiting ? [s.edge, s.dashed, { borderColor: c.muted }] : undefined;
 
   const pictures = photos ? (
-    <ChatPhotos id={message.id} photos={photos} said={photos.words ? undefined : `${photosSaid}${marks}`} onLongPress={longPress} onGone={onPhotoGone} />
+    <ChatPhotos id={message.id} photos={photos} said={photos.words ? undefined : `${photosSaid}${marks}`} edge={edge} onSendAgain={failed ? onRetry : undefined} onLongPress={longPress} onGone={onPhotoGone} />
   ) : null;
   const bubble = (
     <Pressable
@@ -199,8 +201,7 @@ export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent,
         shape,
         filled ? { backgroundColor: c.mine } : !checkIn && s.edge,
         card && s.card,
-        failed && { borderColor: c.warmEdge },
-        waiting && [s.dashed, { borderColor: c.muted }],
+        edge,
         marked && !checkIn && romanMarkedBubble,
         pressed && s.pressed,
       ]}
@@ -238,7 +239,9 @@ export function StyleBBubble({ message, isMe, state, groupEnd, readAt, showSent,
         </View>
       )}
       </RomanDraftFrame>
-      {meta && !metaInside ? <Text style={[s.meta, { color: c.muted }]}>{meta}</Text> : null}
+      {(meta || state === 'sending') && !metaInside ? (
+        <Text style={[s.meta, { color: c.muted }]}>{state === 'sending' ? [meta, 'Sending…'].filter(Boolean).join(' · ') : meta}</Text>
+      ) : null}
       {waiting ? (
         <View style={s.status}>
           <Ionicons name="time-outline" size={14} color={c.muted} />

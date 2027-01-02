@@ -416,7 +416,7 @@ describe('the box and its button', () => {
       await fireEvent.changeText(u.getByLabelText('Message text'), Array.from({ length: lines }, (_, i) => `line ${i}`).join('\n'));
       const laid = onPhone(page(u), { width, height: 844, fontScale: text });
       const [box, send] = ['Message text', 'Send message'].map((label) => laid.find(({ part }) => part.props?.accessibilityLabel === label) as Placed);
-      expect([box.x, right(box) < send.x, right(send) <= width - 10, Math.abs(end(box) - end(send)) < 1]).toEqual([16, true, true, true]);
+      expect([box.x, right(box) < send.x, right(send) <= width - 10, Math.abs(end(box) - end(send)) < 1]).toEqual([16 + 44 + 8, true, true, true]); // after the plus (CHAT-PHOTO-M)
       return box.height;
     };
     const line = 22 * text;

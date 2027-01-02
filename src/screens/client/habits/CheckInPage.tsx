@@ -29,7 +29,7 @@ const mast = { ground: lightTokens.surface.masthead, ink: lightTokens.textOnAcce
 const MAST_SCALE = 1.3;
 /** On the narrowest phones a little less, so "Good morning," stays on one line beside the coach's initial. */
 const mastScale = (width: number) => (width < 360 ? 1.1 : MAST_SCALE);
-/** How far in the phone's own bar starts its left button; the web bar starts at the edge. */
+/** How far in the phone's own bar starts its left button and ends its right one (react-native-screens: the same on both sides); the web bar goes to the edge. */
 const barInset = (width: number) => (Platform.OS === 'web' ? 0 : Platform.OS === 'ios' && width >= 414 ? 20 : 16);
 
 /** Back on the phone's bar, the same on both tabs: the sign of the phone it is on, on the page's left margin (C_checkin). */
@@ -47,10 +47,16 @@ export function BackArrow({ onBack, testID }: { onBack: () => void; testID: stri
   );
 }
 
+/** The row of the two tabs at the right of the phone's bar, on the page's right margin: the same on both pages. */
+export function BarTabs({ children }: { children: React.ReactNode }) {
+  const { width } = useWindowDimensions();
+  return <View style={[s.tabs, { marginRight: layout.gutter - barInset(width) }]} accessibilityRole="tablist" testID="habits-bar-tabs">{children}</View>;
+}
+
 /** The Habits and Check-in tabs, as the Habits tab draws them on the same bar. `daily`: the longer label, under a title. */
 function CheckInTabs({ onHabits, daily }: { onHabits: () => void; daily?: boolean }) {
   return (
-    <View style={s.tabs} accessibilityRole="tablist">
+    <BarTabs>
       <HapticPressable
         intent="light" disableAnimation onPress={onHabits} accessibilityRole="tab" accessibilityState={{ selected: false }} testID="habits-tab-habits"
         style={({ pressed }) => [s.tab, pressed && s.pressed]}
@@ -61,7 +67,7 @@ function CheckInTabs({ onHabits, daily }: { onHabits: () => void; daily?: boolea
         <Text style={[s.tabText, s.light]} maxFontSizeMultiplier={MAST_SCALE}>{daily ? 'Daily check-in' : RING_COPY.checkIn}</Text>
         <View style={s.underline} />
       </View>
-    </View>
+    </BarTabs>
   );
 }
 

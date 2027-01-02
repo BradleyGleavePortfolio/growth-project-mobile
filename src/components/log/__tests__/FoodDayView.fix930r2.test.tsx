@@ -112,6 +112,7 @@ describe('FIX-930R2 the first day is in clock order', () => {
       workout_plan: { name: 'Upper body' } }];
     await show([food('breakfast', '08:05')], 13 * 60, true);
     await screen.findByTestId('food-day-workout');
+    await screen.findByTestId('food-day-first-lunch'); // FOOD-DAYS: the week before has answered
     expect(order()).toEqual(['breakfast', 'now', 'lunch', 'dinner', 'workout']);
     expect(screen.getByTestId('food-day-workout')).toHaveTextContent(/Upper body/);
   });

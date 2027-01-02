@@ -1,7 +1,6 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   FlatList,
   RefreshControl,
@@ -24,9 +23,7 @@ import { useFeatureFlags } from '../../hooks/useFeatureFlags';
 import CoachInboxV2 from './CoachInboxV2';
 import { openInboxChat, useInboxTap, type InboxTap } from '../../navigation/coachInbox';
 import { UUID } from '../../navigation/incomingLinks';
-import { BroadcastsEntry } from './broadcasts/BroadcastsEntry';
-import { CommunityReportsEntry } from './CommunityReportsEntry';
-import { CommunityEntry } from './CommunityEntry';
+import { InboxTop } from './InboxTop';
 import { InboxTile, RomanDraftsHero, canSeeDrafts, inboxB } from './inboxStyleB';
 
 // Backstop poll — Realtime broadcasts drive most refreshes now. Was 30s.
@@ -147,24 +144,8 @@ function LegacyCoachMessages({ tap }: { tap?: InboxTap }) {
     .sort((a, b) => b.unread - a.unread);
 
   return (
-    <Screen edges={['top']} scroll={false} contentStyle={styles.bare} style={inboxB.page} testID="coach-messages">
-      <View style={styles.header}>
-        <View style={inboxB.headerRow}>
-          <Text style={inboxB.title}>Messages</Text>
-          <View style={inboxB.headerEntries}>
-            <CommunityEntry />
-            <CommunityReportsEntry />
-            <BroadcastsEntry />
-          </View>
-        </View>
-        {totalUnread > 0 && (
-          <Text style={inboxB.summary}>
-            {totalUnread} unread message{totalUnread !== 1 ? 's' : ''}
-          </Text>
-        )}
-      </View>
-
-      <View style={styles.searchContainer}>
+    <Screen edges={[]} scroll={false} contentStyle={styles.bare} style={inboxB.page} testID="coach-messages">
+      <InboxTop unread={totalUnread}>
         <View style={[inboxB.search, searchQuery.length > 0 && inboxB.searchOn]}>
           <Ionicons name="search" size={20} color={coachInboxB.muted} />
           <TextInput
@@ -181,7 +162,7 @@ function LegacyCoachMessages({ tap }: { tap?: InboxTap }) {
             </Pressable>
           ) : null}
         </View>
-      </View>
+      </InboxTop>
 
       <FlatList
         data={list}
@@ -229,10 +210,8 @@ function LegacyCoachMessages({ tap }: { tap?: InboxTap }) {
 }
 
 const styles = StyleSheet.create({
-  // Screen (src/ui) owns the top: insets.top + 12; the header adds 12 like the Clients and Settings tabs (B13 B28).
+  // InboxTop owns the top: its green runs to the edge, as on Clients.
   bare: { paddingHorizontal: 0, paddingBottom: 0 },
-  header: { paddingHorizontal: layout.gutter, paddingTop: 12, marginBottom: 12 },
-  searchContainer: { paddingHorizontal: layout.gutter, marginBottom: 12, gap: 12 },
-  listContent: { paddingHorizontal: layout.gutter, paddingBottom: 100 },
-  heroWrap: { marginBottom: 12 },
+  listContent: { paddingHorizontal: layout.gutter, paddingTop: 8, paddingBottom: 100 },
+  heroWrap: { marginBottom: 8 },
 });

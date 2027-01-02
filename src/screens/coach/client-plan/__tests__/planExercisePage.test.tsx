@@ -107,6 +107,31 @@ describe('one visit is one step', () => {
     await type('Reps', '1', '12');
     expect([day.rows[0].reps_or_duration_seconds, stepBack(day) === start]).toEqual([12, true]);
   });
+  const unit = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
+  it('COACH-BUILDS: Seconds begins at 30, not at the reps; Reps gives the reps back, and Seconds the seconds the coach had set; a tap on the chosen one does nothing', async () => {
+    const start = five({ reps_or_duration_seconds: 12 });
+    const counts = () => [day.rows[0].unit, day.rows[0].reps_or_duration_seconds];
+    await open(start);
+    await unit('Reps');
+    expect([day === start, told.mock.calls.length]).toEqual([true, 0]);
+    await unit('Seconds');
+    expect([counts(), sees()]).toEqual([['seconds', 30], expect.stringContaining('3 sets of 30 seconds')]);
+    await unit('Seconds');
+    expect([counts(), told.mock.calls.length]).toEqual([['seconds', 30], 1]);
+    await tap('Increase seconds', 3);
+    await unit('Reps'); expect([counts(), day === start]).toEqual([['reps', 12], true]);
+    await unit('Seconds'); expect(counts()).toEqual(['seconds', 45]);
+    await unit('Reps'); await fast(screen.getByText('Seconds'), 2); await unit('Reps');
+    expect(day).toBe(start);
+  });
+  it('COACH-BUILDS: a row saved in seconds is not changed by opening it, and a wrong 3 by 10 seconds goes back to 10 reps', async () => {
+    const start = five({ unit: 'seconds' });
+    await open(start);
+    await unit('Seconds');
+    expect([day === start, told.mock.calls.length]).toEqual([true, 0]);
+    await unit('Reps');
+    expect([day.rows[0].unit, day.rows[0].reps_or_duration_seconds]).toEqual(['reps', 10]);
+  });
   it.each([['with nothing', false], ['with a change', true]])('Swap, an arrow and Remove are steps of their own, %s before', async (_w, before) => {
     const swap = async () => { await press('Swap exercise'); await find('leg', 'Leg Press'); await press('Leg Press'); };
     for (const [go, closes] of [[swap, 1], [() => tap('Move down'), 0], [() => press('Remove from this day'), 1]] as const) {
