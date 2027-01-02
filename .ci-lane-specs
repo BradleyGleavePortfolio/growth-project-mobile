@@ -1,0 +1,17 @@
+src/__tests__/skeleton.test.tsx
+src/screens/client/copilot/__tests__/copilotFixRound4.test.tsx
+src/screens/roman/__tests__/romanA11yR3.test.tsx
+src/screens/client/copilot/__tests__/copilot.test.tsx
+src/screens/client/copilot/__tests__/copilotCoachName.clientName.test.tsx
+src/screens/client/copilot/__tests__/copilotEarlierRetryLs953.test.tsx
+src/screens/client/copilot/__tests__/copilotFixRound4.test.tsx
+src/screens/client/copilot/__tests__/copilotFixRound5.test.tsx
+src/screens/client/copilot/__tests__/copilotGoal.test.tsx
+src/screens/client/copilot/__tests__/copilotPast.test.tsx
+src/screens/client/copilot/__tests__/copilotPendingWords.test.tsx
+src/screens/client/copilot/__tests__/copilotSendOnce.test.tsx
+src/screens/client/copilot/__tests__/copilotTurn.test.tsx
+src/screens/client/copilot/__tests__/copilotYouEntry.test.tsx
+src/screens/client/copilot/__tests__/copilotYouPlanPlace.test.tsx
+src/screens/client/copilot/__tests__/copilotYouRow.test.tsx
+src/screens/client/copilot/__tests__/pathCrisisInSight.phone.test.tsx
