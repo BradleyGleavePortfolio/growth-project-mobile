@@ -534,6 +534,11 @@ export function isLivePackage(p: CoachPackage): boolean {
   return typeof p.publishedAt === 'string' && p.publishedAt.length > 0;
 }
 
+/** START-SELF: the one package this coach gives to everyone who joins without paying, as the server gives it: live and free. */
+export function isWelcomePackage(p: CoachPackage): boolean {
+  return p.welcome === true && p.priceCents === 0 && isLivePackage(p);
+}
+
 /** Raw mutation replies have no statistics; keep the last measured values. */
 export function preservePackageStats(next: CoachPackage, saved: CoachPackage): CoachPackage {
   if (next.statsAvailable !== false) return next;
