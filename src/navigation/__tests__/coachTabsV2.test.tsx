@@ -37,7 +37,7 @@ jest.mock('../../hooks/useFeatureFlags', () => ({ useFeatureFlags: () => ({ flag
 jest.mock('../../hooks/useMacros', () => ({ useCurrentMacrosForClient: () => ({ isSuccess: false }) }));
 jest.mock('../../services/notificationsApi', () => ({ fetchUnreadCount: async () => 0 }));
 const mockCommandCenter = { __USING_MOCK_DATA: true };
-jest.mock('../../services/commandCenterApi', () => mockCommandCenter);
+jest.mock('../../services/commandCenterApi', () => Object.assign(mockCommandCenter, { isPinnedAlert: jest.requireActual('../../services/commandCenterApi').isPinnedAlert }));
 jest.mock('../../components/NotificationBadge', () => () => null);
 jest.mock('../../components/purchases/withNonP2PPurchaseGate', () => ({
   withNonP2PPurchaseGate: (screen: unknown) => screen,

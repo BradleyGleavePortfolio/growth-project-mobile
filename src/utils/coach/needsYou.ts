@@ -4,9 +4,9 @@
  *
  * Attention: Safety (Roman's and the community's safety alerts, pinned first), Alerts (every other open alert), Gone quiet (Nudge)
  * and New this week (Say hello). Routine: check-ins to review and messages to answer, then who was read and not answered
- * (NEEDS-ANSWER-M), the longest wait first. Each open alert is one item;
- * each client is one item in the group of their most urgent reason, so a client with an alert and a message counts
- * once in each area. Workout-change approvals are not here: they are tiles in Roman's drafts, counted there once.
+ * (NEEDS-ANSWER-M), the longest wait first. Each open alert is one row, and each client is one row in the group of their
+ * most urgent reason. The numbers are clients (COACH-MENDS-M): a client with an alert and a message counts once in each
+ * area and once in `total`, which is the number the Clients page says too. Workout-change approvals are not here: they are tiles in Roman's drafts, counted there once.
  */
 import { isPinnedAlert, type ActionQueueItem } from '../../services/commandCenterApi';
 import { dateText } from '../date';
@@ -85,8 +85,17 @@ export function needsYouAreas(
   // GOAL N1: Gone quiet reads longest quiet first (8, 6, then 4 days); the sort is stable for equal days.
   quiet.sort((a, b) => (a.client.activity?.lastActiveOn ?? '').localeCompare(b.client.activity?.lastActiveOn ?? ''));
   routine.sort((a, b) => waitedSince(a) - waitedSince(b)); // stable: the rows without a time keep their order, first
-  const attention = safety.length + others.length + quiet.length + fresh.length;
-  return { safety, alerts: others, quiet, fresh, routine, attention, routineCount: routine.length, total: attention + routine.length };
+  const clientsIn = (...more: NeedsClientRow[][]) => new Set([...all.map((i) => i.client_id), ...more.flat().map((r) => r.client.id)]).size;
+  return {
+    safety, alerts: others, quiet, fresh, routine,
+    attention: clientsIn(quiet, fresh), routineCount: routine.length, total: clientsIn(quiet, fresh, routine),
+  };
+}
+
+/** What a client's most urgent open alert says on their own row of Clients: a safety alert never its message. Null: none is open. */
+export function alertLine(alerts: ReadonlyArray<ActionQueueItem> | null, clientId: string): string | null {
+  const first = openAlerts(alerts).find((i) => i.client_id === clientId);
+  return first ? (isPinnedAlert(first) ? 'Safety alert' : alertLeadText(first)) : null;
 }
 
 export type NeedsLead =

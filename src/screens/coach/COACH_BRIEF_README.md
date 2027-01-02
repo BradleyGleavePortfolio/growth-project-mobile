@@ -65,7 +65,7 @@ Screen (`brief/CoachBriefLightScreen.tsx`, `BriefField.tsx`): with the gate on, 
 light": Roman's face, the day and hour the brief was written (`generated_at`), the greeting, his words, up to two rows, then "Thank you, Roman" (closes onto the coach's
 landing tab, `coachLandingTab`). The tab bar steps aside while it is open (`EntryTabBar` passes the open route's `tabBarStyle`).
 States: preparing (checks every 5 s for 60 s), could not load, could not be prepared, prepared too often; each has "Continue".
-Marked read once. Motion: 1.3 s reveal (a tap completes it), 6 s glow; Reduce Motion and screen readers get everything at once.
+Marked read once. The greeting goes by the hour on the phone (`getGreeting`). Motion: 1.3 s reveal (a tap completes it), 6 s glow; Reduce Motion and screen readers get everything at once.
 Haptics: `softImpact` on every row; one `error` when a retry fails again. A "See ..." list row keeps the brief; other rows close it.
 
 `CoachBriefList` (`brief/CoachBriefListScreen.tsx`) lists exactly the items the row counted (passed as route params, never

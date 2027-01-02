@@ -237,7 +237,7 @@ describe("coach Settings Featured coach row (M-FEATURED-123)", () => {
     const r = await render(<CoachSettings />);
     expect(r.getAllByTestId("settings-featured-coach")).toHaveLength(1);
     await fireEvent.press(r.getByTestId("settings-featured-coach"));
-    expect(mockNavigate).toHaveBeenCalledWith("ClientsStack", { screen: "FeaturedCoachEditor" });
+    expect(mockNavigate).toHaveBeenCalledWith("ClientsStack", { screen: "FeaturedCoachEditor", params: { from: "settings" } });
   });
 
   it.each(["coach", "sub_coach"])("a %s account never sees it", async (role) => {

@@ -56,6 +56,7 @@ import { ROMAN_JOIN_OFFER_KEY_PREFIX } from '../lib/romanJoinOffer';
 import { onboardingDoneKey } from '../lib/profileOnboarding';
 import { tutorialStorageKey } from '../tutorial/tutorialStorage';
 import { useTutorialStore } from '../tutorial/tutorialStore';
+import { communityTermsKey } from '../components/community/communityTerms';
 import { tourCopyKey, useTourStore } from '../tour/tourStore';
 import { briefOpenedKey } from '../screens/coach/brief/briefOpened';
 import { deletionScheduledThisSession } from './deletionSchedule';
@@ -543,7 +544,7 @@ export interface SignOutOptions {
 
 /**
  * The signing-out account's keys that an ordinary sign-out keeps on purpose
- * (the first-payment shown mark, firstPaymentGate; the Roman join-offer mark,
+ * (community/communityTerms; the first-payment shown mark, firstPaymentGate; the Roman join-offer mark,
  * lib/romanJoinOffer; PROFILE-CACHE-M: the setup done mark, lib/profileOnboarding;
  * NAME-LEFTOVERS-M: the saved app tour, tutorial/tutorialStorage; TOUR-KEEP-M: what the account remembers of it, tour/tourStore;
  * BRIEF-OPENS: the day the brief last opened, coach/brief/briefOpened)
@@ -552,6 +553,7 @@ export interface SignOutOptions {
  */
 function deletedAccountKeys(userId: string): string[] {
   return [
+    communityTermsKey(userId),
     firstPaymentSeenKey(userId), `${ROMAN_JOIN_OFFER_KEY_PREFIX}${userId}`, onboardingDoneKey(userId), tutorialStorageKey(userId), tourCopyKey(userId),
     briefOpenedKey(userId),
   ];
