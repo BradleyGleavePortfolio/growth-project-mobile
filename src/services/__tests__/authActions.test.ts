@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { signOut, SIGN_OUT_KEYS, clearUserScopedKeys } from '../authActions';
-import { lastPhysicianAnswer, physicianKeeper } from '../../storage/physicianOk';
+import { lastPhysicianAnswer, PHYSICIAN_SENT_KEY, physicianKeeper, sentKeeper } from '../../storage/physicianOk';
+import { secureStorage } from '../secureStorage';
 import { authEvents } from '../../utils/authEvents';
 import { createSessionFence, OnDeviceSessionChangedError } from '../health/sessionFence';
 import { prefsStorage, cacheStorage } from '../../storage/mmkv';
@@ -159,6 +160,17 @@ describe('signOut', () => {
     expect(await lastPhysicianAnswer('user-A')).toBeUndefined();
     await physicianKeeper('user-A')(false); // signed in again
     expect(await lastPhysicianAnswer('user-A')).toBe(false);
+  });
+
+  // OK-SEND: whose OK the server has tells of a yes among the health questions too.
+  it("takes the mark that the physician's OK was sent, and a send that is answered late leaves none", async () => {
+    const early = sentKeeper('user-A');
+    await early();
+    expect(await secureStorage.getItem(PHYSICIAN_SENT_KEY)).toBe('user-A');
+    await signOut();
+    expect(await secureStorage.getItem(PHYSICIAN_SENT_KEY)).toBeNull();
+    await early();
+    expect(await secureStorage.getItem(PHYSICIAN_SENT_KEY)).toBeNull();
   });
 
   // S14 (A-317-1 / B-317-1) — on-device health Connect authorizations and

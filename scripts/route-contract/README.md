@@ -71,7 +71,8 @@ silent baselines or permanently ignored directories are permitted. The check pri
 every exception, and fails when an entry no longer corresponds to a missing caller,
 so the removal PR must delete its allowlist rows too. The eight community exceptions
 belong to mobile PR 868. The 14 ROUTE-GAP-1 exceptions are unused helpers, screens
-without navigation entries, or Team Mode callers hidden for launch. Any newly live
+without navigation entries, or Team Mode callers hidden for launch. OK-SEND's row names
+backend PR 1566, which brings its route: it goes with the next snapshot after that. Any newly live
 caller must not use the dead-caller exception without resolving the route.
 
 The guard covers route registration only. Guards, rollout switches, payload schemas,

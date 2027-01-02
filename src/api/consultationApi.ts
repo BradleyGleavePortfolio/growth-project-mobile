@@ -5,6 +5,7 @@
  *   PUT  /me/onboarding/consultation  idempotent save of partial or full answers
  *   GET  /me/onboarding               saved answers, completion state, result
  *   POST /me/onboarding/complete      idempotent; 409 with a machine code
+ *   POST /me/onboarding/physician-ok  idempotent; OK-SEND, 404 on a server that does not keep it
  *
  * Box 1 of the P0 agreement (waiver, collection and use for coaching) is the
  * P0 answer saved through PUT /me/onboarding/consultation (backend #607
@@ -16,7 +17,7 @@
  * start at `/me`. Every call goes through the shared axios instance, so auth
  * and refresh behave like the rest of the app.
  */
-import api from '../services/api';
+import api, { type BoundRequestConfig } from '../services/api';
 import type { Answers } from '../lib/consultation/types';
 import { supportReferenceOf } from '../utils/correlation';
 
@@ -165,6 +166,11 @@ export const consultationApi = {
       if (httpStatusOf(err) === 404) return null;
       throw err;
     }
+  },
+
+  /** OK-SEND: this client says that the physician's OK is there. The server keeps the day of the first time. */
+  sayPhysicianOk: async (by: BoundRequestConfig): Promise<void> => {
+    await api.post('/me/onboarding/physician-ok', {}, by);
   },
 
   complete: async (): Promise<CompleteOutcome> => {

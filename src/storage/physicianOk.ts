@@ -9,6 +9,9 @@ export const PHYSICIAN_OK_KEY = 'physician_ok_by';
 
 /** PHYSICIAN-OFFLINE: the last answer known of this client, waits or does not wait, for a start without a signal. */
 export const PHYSICIAN_LAST_KEY = 'physician_last';
+
+/** OK-SEND: the client whose OK the server has, so it is not sent again (services/physicianOkSend.ts). */
+export const PHYSICIAN_SENT_KEY = 'physician_ok_sent';
 const mark = (id: string, waits: boolean) => `${waits ? 'waits' : 'free'}:${id}`;
 
 /** None: nothing is kept of this client, or it cannot be read. */
@@ -21,17 +24,29 @@ let signOuts = 0;
 /** signOut() calls this before it removes the keys above: an answer that was asked for earlier is not kept any more. */
 export function stopKeepingPhysicianAnswer(): void { signOuts += 1; }
 
-/** Take it before the server is asked: what it keeps belongs to the sign-in of that moment. */
-export function physicianKeeper(id: string): (waits: boolean) => Promise<void> {
+/** What `key` keeps belongs to the sign-in of this moment. */
+function keeper(key: string): (value: string) => Promise<void> {
   const mine = signOuts;
-  return async (waits) => {
+  return async (value) => {
     if (mine !== signOuts) return;
     try {
-      await secureStorage.setItem(PHYSICIAN_LAST_KEY, mark(id, waits));
+      await secureStorage.setItem(key, value);
       // The sign-out came while it was written.
-      if (mine !== signOuts) await secureStorage.removeItem(PHYSICIAN_LAST_KEY);
+      if (mine !== signOuts) await secureStorage.removeItem(key);
     } catch {
-      // Not kept (a full phone): the next start without a signal knows nothing, as before.
+      // Not kept (a full phone): the next start without a signal knows nothing, as before, and an OK is sent once more.
     }
   };
+}
+
+/** Take it before the server is asked: what it keeps belongs to the sign-in of that moment. */
+export function physicianKeeper(id: string): (waits: boolean) => Promise<void> {
+  const keep = keeper(PHYSICIAN_LAST_KEY);
+  return (waits) => keep(mark(id, waits));
+}
+
+/** The same for the OK that the server has. */
+export function sentKeeper(id: string): () => Promise<void> {
+  const keep = keeper(PHYSICIAN_SENT_KEY);
+  return () => keep(id);
 }

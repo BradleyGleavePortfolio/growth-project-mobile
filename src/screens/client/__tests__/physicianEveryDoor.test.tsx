@@ -27,9 +27,10 @@ jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUs
 jest.mock('../../../hooks/useCoachlessClient', () => ({ useCoachlessClient: () => false }));
 jest.mock('../../../hooks/useCalendar', () => ({ useMyCoaches: () => ({ data: [{ coach_id: 'sam', name: 'Sam Rivera' }] }) }));
 const mockState = jest.fn();
+const mockPost = jest.fn();
 jest.mock('../../../services/api', () => ({
   __esModule: true,
-  default: { get: async (url: string) => (url === '/me/onboarding' ? { data: await mockState() } : { data: {} }) },
+  default: { get: async (url: string) => (url === '/me/onboarding' ? { data: await mockState() } : { data: {} }), post: async (url: string) => mockPost(url) },
   workoutApi: { getRoutines: async () => ({ data: [] }), getAll: async () => ({ data: [] }), getVolume: async () => ({ data: [] }) },
 }));
 const mockRows = jest.fn();
@@ -44,6 +45,7 @@ jest.mock('../../../ui/haptics/haptics.service', () => ({ HapticService: { selec
 jest.mock('@expo-google-fonts/cormorant-garamond', () => ({ CormorantGaramond_400Regular_Italic: 1, CormorantGaramond_500Medium_Italic: 2, useFonts: () => [true] }));
 
 import { QueryClientProvider } from '@tanstack/react-query';
+import { clearUserCache, setUserCache } from '../../../lib/userCache';
 import { queryClient } from '../../../services/queryClient';
 import { saveActiveWorkoutSession } from '../../../storage/activeWorkoutSession';
 import { lightTokens } from '../../../theme/tokens';
@@ -179,6 +181,45 @@ it('the health answers did not load: in outline without the line, asked for agai
   expect(fill('train-start')).toBe('transparent');
   await act(async () => { await jest.advanceTimersByTimeAsync(5_100); });
   expect(asks()).toEqual([1, 1]);
+});
+
+// OK-SEND: the OK goes to the server too. Whatever comes of it, every page is drawn as by the version that sent nothing.
+it('the OK on its way to the server changes no page: the same picture when it is sent, refused, unanswered or not sent at all', async () => {
+  const pictures = async (sends: boolean, server: () => Promise<unknown>) => {
+    await cleanup();
+    secure.clear();
+    await clearUserCache();
+    mockPost.mockReset().mockImplementation(server);
+    if (sends) {
+      await setUserCache({ id: 'client-a', email: 'a@example.test' });
+      secure.set('supabase_token', 'made-up');
+    }
+    mockRows.mockReturnValue([MISSED, TODAY]);
+    mockParams = { assignmentId: 'wed' };
+    const seen: string[] = [];
+    // All of every element that can differ in the picture or for a screen reader; not React's own objects (an icon's context).
+    const look = () => seen.push(JSON.stringify(screen.toJSON(), (key, value) => (key === 'Provider' || key === 'Consumer' || key.startsWith('_') ? undefined : value)));
+    jest.setSystemTime(new Date('2026-11-25T12:00:00'));
+    await open(<WorkoutScreen />, <WorkoutAssignmentDetailScreen />);
+    look();
+    await press('line-physician-ok');
+    look();
+    await cleanup();
+    await open(<WorkoutScreen />, <WorkoutAssignmentDetailScreen />);
+    look();
+    return { seen, sent: mockPost.mock.calls.map(([url]) => url) };
+  };
+  const nobody = { sends: false, server: async () => ({ data: {} }) };
+  const before = await pictures(nobody.sends, nobody.server);
+  expect(before.sent).toEqual([]);
+  expect(before.seen[0]).toContain(LINE);
+  expect(before.seen[1]).not.toContain(LINE);
+  const URL = '/me/onboarding/physician-ok';
+  const sent = await pictures(true, async () => ({ data: { physician_ok_at: '2026-11-25T12:00:00.000Z' } }));
+  const noRoute = await pictures(true, async () => { throw Object.assign(new Error('404'), { response: { status: 404 } }); });
+  const noSignal = await pictures(true, async () => { throw new Error('Network Error'); });
+  expect([sent.sent, noRoute.sent, noSignal.sent]).toEqual([[URL], [URL], [URL, URL]]);
+  for (const other of [sent, noRoute, noSignal]) expect(other.seen).toEqual(before.seen);
 });
 
 // PHYSICIAN-OFFLINE: a workout starts without a signal too. The phone keeps the last known answer, waits or does not wait, and nothing else.

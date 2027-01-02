@@ -9,11 +9,13 @@
  * the OK" on one page is known on the others at once. It is held while one of these pages is there, so no longer than a sign-in.
  * PHYSICIAN-OFFLINE: the last answer, waits or does not wait, stays on the phone beside it (storage/physicianOk.ts) and stands
  * from the start, so without a signal too; the server is asked on until it answers, and its answer takes the place.
+ * OK-SEND: the client's word is told to the server too (services/physicianOkSend.ts). Nothing here waits for it or reads it back.
  */
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { consultationApi } from '../api/consultationApi';
 import type { WorkoutsToday } from '../components/home/rings/useWorkoutsToday';
 import { anyScreeningYes } from '../lib/consultation/engine';
+import { sendPhysicianOk } from '../services/physicianOkSend';
 import { secureStorage } from '../services/secureStorage';
 import { lastPhysicianAnswer, PHYSICIAN_LAST_KEY, PHYSICIAN_OK_KEY, physicianKeeper } from '../storage/physicianOk';
 import { useCurrentUser } from './useCurrentUser';
@@ -52,6 +54,7 @@ async function read(id: string): Promise<void> {
   try {
     if ((await secureStorage.getItem(PHYSICIAN_OK_KEY)) === id) {
       if (open()) tell({ ...shared, answer: { id, waits: false } });
+      void sendPhysicianOk(id);
       return;
     }
     const last = await lastPhysicianAnswer(id);
@@ -79,7 +82,10 @@ export function usePhysicianOk({ history, assignments }: Partial<Pick<WorkoutsTo
   const ask = useCallback(async () => { if (id && !sure) await read(id); }, [sure, id]);
   // The workouts are new: with them the button that starts one. One question at a time is enough here.
   useEffect(() => { if (id && !sure && onItsWay !== id) void read(id); }, [sure, id, history, assignments]);
-  useRefreshOnOpen(() => { void ask(); });
+  useRefreshOnOpen(() => {
+    void ask();
+    if (id) void sendPhysicianOk(id);
+  });
   useEffect(() => {
     if (!id || sure || !failed) return undefined;
     const again = setTimeout(() => { if (onItsWay !== id) void read(id); }, againIn(failed));
@@ -89,7 +95,7 @@ export function usePhysicianOk({ history, assignments }: Partial<Pick<WorkoutsTo
     if (!id) return;
     tell({ ...shared, answer: { id, waits: false } });
     // Not kept (a full phone): asked once more after the next start.
-    secureStorage.setItem(PHYSICIAN_OK_KEY, id).catch(() => undefined);
+    secureStorage.setItem(PHYSICIAN_OK_KEY, id).then(() => sendPhysicianOk(id, true)).catch(() => undefined);
     secureStorage.removeItem(PHYSICIAN_LAST_KEY).catch(() => undefined);
   }, [id]);
   return { known, waits: !!mine?.waits, haveIt, ask };
