@@ -61,6 +61,11 @@ describe('REFINE-985: each shared piece with every new prop unset draws as at f9
     expect(css(coach.getByText('Client'))).toMatchObject({ fontSize: 14, lineHeight: 19 });
   });
 
+  it('ThreadHeader on the white page (Community safety): its title names the app\'s own face, never the phone\'s', async () => {
+    const { getByText } = await render(<ThreadHeader title="Community safety" />);
+    expect(StyleSheet.flatten(getByText('Community safety').props.style)).toMatchObject({ fontFamily: 'Inter_600SemiBold', fontWeight: '600', fontSize: 20 });
+  });
+
   it('MessageBubble (the coaching chat, the coach\'s DM thread): today\'s bubble and time', async () => {
     const theirs = await render(<MessageBubble message={message(OTHER)} myUserId={ME} showTime testID="b" />);
     const [bubble] = theirs.container.queryAll((n) => typeof n.type === 'string' && css(n).maxWidth !== undefined);

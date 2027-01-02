@@ -4,7 +4,7 @@
  */
 import { SUPPORT_EMAIL } from '../../../constants/support';
 import React from 'react';
-import { Alert, Linking, type AlertButton } from 'react-native';
+import { Alert, Linking, StyleSheet, type AlertButton } from 'react-native';
 import { render, fireEvent, waitFor, act, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider, dehydrate, hydrate } from '@tanstack/react-query';
 import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
@@ -113,6 +113,18 @@ describe('CommunitySafetyScreen', () => {
     await fireEvent.press(getByTestId('community-safety-email'));
     expect(open).toHaveBeenCalledWith(SAFETY_MAILTO);
     open.mockRestore();
+  });
+
+  it('names one of the app\'s own faces on every line, so a phone never draws this page in its own letters', async () => {
+    mockGetInfo.mockRejectedValue(new Error('offline'));
+    mockListBlocks.mockResolvedValue([{ user_id: 'u-2', name: 'Alex Kim', blocked_at: '2026-12-01T00:00:00.000Z' }]);
+    mockListNotices.mockResolvedValue({ notices: [{ id: 'n1', action: 'hide', message: 'A post was removed.', created_at: '2026-12-01T00:00:00.000Z', read_at: null }], unread_count: 1 });
+    const screen = await renderScreen();
+    await screen.findByText('Unblock');
+    const title = screen.getByText('Community safety'); // ThreadHeader is a stand-in here; its own test is sharedLook985
+    const lines = screen.container.queryAll((n) => n.type === 'Text' && n !== title && (n.parent as { type?: unknown } | null)?.type !== 'Text');
+    expect(lines.length).toBeGreaterThan(14);
+    expect(lines.filter((n) => !/^Inter_/.test(String(StyleSheet.flatten(n.props.style)?.fontFamily))).length).toBe(0);
   });
 
   it('falls back to the published email when safety info fails', async () => {

@@ -137,6 +137,18 @@ describe('PUBLIC-SPACE-JOIN-M: a public space link opens its preview, then sign-
     expect(drawn(ui)).not.toMatch(/Priya|example\.invalid/);
   });
 
+  it('a space with one person in it says "1 member", on its preview and in the list of a client with no coach', async () => {
+    const { default: PublicSpacePreviewScreen } = require(SCREEN);
+    mockApi.get.mockResolvedValueOnce({ data: { ...SIGNED_IN, space: { ...SIGNED_IN.space, member_count: 1 } } });
+    const ui = await renderWith(<PublicSpacePreviewScreen navigation={screenNav()} route={{ params: { token: TOKEN } }} />);
+    expect(await ui.findByText('1 member')).toBeTruthy();
+    await ui.unmount();
+    const { CoachlessSpacesScreen } = require(COACHLESS);
+    mockNeedsCoach = true;
+    mockCohorts = { data: { cohorts: [{ id: COHORT, workspace_id: JOINED.workspace_id, name: 'Open walks', is_default: false, kind: 'chat', member_count: 1, my_role: 'student', left_at: null }] } };
+    expect((await render(<CoachlessSpacesScreen navigation={screenNav()} />)).getByText('1 member')).toBeTruthy();
+  });
+
   it('c2 a malformed token, an unknown one and the 404 at Join draw one F10', async () => {
     const { default: PublicSpacePreviewScreen } = require(SCREEN);
     const F10 = 'This link doesn’t work';

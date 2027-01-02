@@ -15,7 +15,7 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import MonogramBadge from './coach/MonogramBadge';
 import { useTheme } from '../../theme/useTheme';
-import { brand, forestPop as fp, radius, spacing } from '../../theme/tokens';
+import { brand, forestPop as fp, radius, spacing, voiceFaces } from '../../theme/tokens';
 import AckSignalChip, { type AckSignal } from './AckSignalChip';
 
 export interface ThreadHeaderProps {
@@ -123,6 +123,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   title: {
+    fontFamily: voiceFaces.semibold,
     fontSize: 20,
     fontWeight: '600',
   },
