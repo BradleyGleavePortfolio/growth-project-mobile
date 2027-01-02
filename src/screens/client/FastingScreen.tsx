@@ -15,6 +15,8 @@ import { logger } from '../../utils/logger';
 
 import FadeInView from '../../components/FadeInView';
 import HapticPressable from '../../components/HapticPressable';
+import { PhysicianStart } from '../../components/workout/PhysicianStart';
+import { usePhysicianOk } from '../../hooks/usePhysicianOk';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import Svg, { Circle } from 'react-native-svg';
 import { scheduleFastEndAlert, cancelFastEndAlert } from '../../utils/fastingAlert';
@@ -60,6 +62,9 @@ export default function FastingScreen() {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const currentUser = useCurrentUser();
   const userId = currentUser?.id;
+  // FAST-OK (#CABO-E86): who waits for the physician's OK starts no fast; one that runs is shown and ended as ever.
+  const physician = usePhysicianOk();
+  const { ask: askPhysician } = physician;
 
   const [activeFast, setActiveFast] = useState<FastSession | null>(null);
   const [selectedProtocol, setSelectedProtocol] = useState(16);
@@ -164,9 +169,10 @@ export default function FastingScreen() {
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
+    void askPhysician();
     await loadAll();
     setRefreshing(false);
-  }, [loadAll]);
+  }, [loadAll, askPhysician]);
 
   // Timer tick
   useEffect(() => {
@@ -187,6 +193,7 @@ export default function FastingScreen() {
 
   const handleStart = async () => {
     if (!currentUser || submitting) return;
+    if (physician.waits) return;
     // Lock the button BEFORE awaiting anything so a rapid double-tap (haptic
     // queued + render not flushed) can't fire two POST /fasting/start calls
     // (P0-3). There's no server-side idempotency key on this endpoint yet,
@@ -454,18 +461,22 @@ export default function FastingScreen() {
             </Text>
           </TouchableOpacity>
         ) : (
-          <TouchableOpacity
-            style={[styles.startBtn, submitting && styles.btnDisabled]}
-            onPress={handleStart}
-            disabled={submitting}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: submitting }}
-            accessibilityLabel="Start fast"
-          >
-            <Text style={styles.actionBtnText}>
-              {submitting && !removingId ? 'Starting…' : 'Start fast'}
-            </Text>
-          </TouchableOpacity>
+          <PhysicianStart physician={physician} on="fast">
+            {() => (
+              <TouchableOpacity
+                style={[styles.startBtn, (submitting || physician.waits) && styles.btnDisabled]}
+                onPress={handleStart}
+                disabled={submitting || physician.waits}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: submitting || physician.waits }}
+                accessibilityLabel="Start fast"
+              >
+                <Text style={styles.actionBtnText}>
+                  {submitting && !removingId ? 'Starting…' : 'Start fast'}
+                </Text>
+              </TouchableOpacity>
+            )}
+          </PhysicianStart>
         )}
         {/* The running fast keeps its remove control, under its End fast. */}
         {activeFast ? <View style={styles.runRemove}>{removeFastControl(activeFast)}</View> : null}
