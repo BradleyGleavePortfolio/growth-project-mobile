@@ -106,6 +106,17 @@ describe('ClientConsultationScreen', () => {
     expect(screen.getByTestId('consultation-loading')).toBeTruthy();
   });
 
+  it.each([
+    ['said', '2027-01-02T18:00:00.000Z', 'They said on Jan 2, 2027 that their physician gave the OK.'],
+    ['not said', null, null],
+    ['not sent by the server', undefined, null],
+  ])("OK-KEPT: the client's word on the physician's OK, %s", async (_case, physician_ok_at, line) => {
+    mockGet.mockResolvedValueOnce({ data: { ...VIEW, physician_ok_at } });
+    await mount();
+    await screen.findByTestId('consultation-answers');
+    expect(screen.queryByTestId('consultation-physician-ok')?.props.children ?? null).toBe(line);
+  });
+
   it('shows the readiness yes answers first, then every chapter, from the coach route', async () => {
     mockGet.mockResolvedValueOnce({ data: VIEW });
     await mount();
