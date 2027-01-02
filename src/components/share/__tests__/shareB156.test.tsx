@@ -75,7 +75,7 @@ it('boards 5 and 6: the card draws under "Shared progress" on the coach\'s side 
   await coach.unmount();
   const client = await styleB('sent');
   words.forEach((w) => expect(client.getByText(w)).toBeTruthy());
-  expect([client.getByLabelText(SPOKEN), client.getByText('Sent')]).toBeTruthy();
+  expect([client.getByLabelText(`You. ${SPOKEN}`), client.getByText('Sent')]).toBeTruthy();
   await client.unmount();
   const best = bestCard('Back squat', 225, '2026-10-17').snapshot;
   expect(sharedCardLabel(best)).toBe('Shared progress: Back squat, 225 lb, recent best, Saturday, October 17.');
@@ -85,7 +85,7 @@ it('boards 5 and 6: the card draws under "Shared progress" on the coach\'s side 
 
 it('board 8: a card that waits has "Waiting to send"; one that failed is a tap to send again; it has no text to copy', async () => {
   const waiting = await styleB('waiting');
-  expect([waiting.getByText('Waiting to send'), waiting.getByLabelText(SPOKEN)]).toBeTruthy();
+  expect([waiting.getByText('Waiting to send'), waiting.getByLabelText(`You. ${SPOKEN}`)]).toBeTruthy();
   await waiting.unmount();
   const onRetry = jest.fn();
   const failed = await styleB('failed', onRetry);

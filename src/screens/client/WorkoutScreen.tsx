@@ -896,6 +896,9 @@ export default function WorkoutScreen() {
                 intent="medium"
                 style={[styles.routineCard, index > 0 && styles.rowDivider]}
                 onPress={() => startRoutine(routine)}
+                // VoiceOver does not reach the pencil inside the row (SPEAK-13).
+                accessibilityActions={routine.is_template ? undefined : [{ name: 'edit', label: `Edit routine ${routine.name}` }]}
+                onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'edit') navigation.navigate('RoutineBuilder', { routineId: routine.id }); }}
               >
                 <View style={styles.routineTop}>
                   <Text style={styles.routineName}>{routine.name}</Text>

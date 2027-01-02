@@ -262,7 +262,7 @@ describe('the messages', () => {
     mockServer.blocks = () => gate;
     const u = await chat();
     await settle();
-    const drawn = () => [!!u.queryByTestId('c3b-loading'), u.queryAllByLabelText(/^Message: /).length, !!u.queryByLabelText('Message text')];
+    const drawn = () => [!!u.queryByTestId('c3b-loading'), u.queryAllByLabelText(/^(You\. )?Message: /).length, !!u.queryByLabelText('Message text')];
     expect(drawn()).toEqual([true, 0, false]);
     open();
     await settle();
@@ -318,7 +318,7 @@ describe('the quiet states', () => {
     const u = await chat();
     await settle();
     expect(within(u.getByTestId('client-messages-closed')) && proof(u)).toBeTruthy();
-    expect([u.queryAllByLabelText(/^Message: /).length, u.queryByLabelText('Message text'), u.queryByLabelText('Send message'), u.queryByText(/^Start a conversation/)]).toEqual([0, null, null, null]);
+    expect([u.queryAllByLabelText(/^(You\. )?Message: /).length, u.queryByLabelText('Message text'), u.queryByLabelText('Send message'), u.queryByText(/^Start a conversation/)]).toEqual([0, null, null, null]);
   });
 
   it('"every page white" (#DYN-E101): no cream on the page, with a photo, a shared card and a question for a check-in in the chat', async () => {

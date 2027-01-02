@@ -352,7 +352,7 @@ it('SPEAK-13: a screen reader hears the rest and the set that opens, each once, 
   expect(said()).toEqual([]);
   await tap('line-button');
   expect(said()).toEqual(['Rest 60 seconds. Goblet Squat, 35 pounds, 10 times']);
-  await tap('line-more');
+  await tap('line-dots');
   await act(async () => { back.at(-1)?.(); });
   expect([page(), said().length]).toEqual(['rest', 1]);
   await tap('line-button');
