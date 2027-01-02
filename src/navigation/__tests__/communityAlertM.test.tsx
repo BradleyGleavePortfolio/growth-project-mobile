@@ -219,10 +219,12 @@ describe('where a tap on Actions leads', () => {
     expect(view.queryByText('Action Queue')).toBeNull();
     await act(async () => ref.navigate('CommandCenter', { tab: 'action-queue' }));
     await waitFor(() => expect(view.getByText('Action Queue')).toBeTruthy());
-    await act(async () => ref.navigate('ClientsStack'));
-    await home();
-    expect(where()[0]).toBe('CommandCenter');
-    expect(view.queryByText('Action Queue')).toBeNull();
+    for (let twice = 0; twice < 2; twice += 1) {
+      await act(async () => ref.navigate('ClientsStack'));
+      await home();
+      expect(where()[0]).toBe('CommandCenter');
+      expect(view.queryByText('Action Queue')).toBeNull();
+    }
   });
 
   it.each(KINDS)('the look (%s): safety gold with the name, the Safety tag and the server\'s line in full, never a quote', async (kind) => {

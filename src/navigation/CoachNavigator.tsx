@@ -878,8 +878,9 @@ export function useCoachUnreadPolling(): number | undefined {
     };
     refresh();
     // The spaces home came to the front or was pulled (readUnreadAgain); two within a second are one read.
-    const again = () => {
-      if (Math.abs(Date.now() - wanted) < 1000) return;
+    // `now`: a chat was read (chatWasRead), which an answer already on its way does not know yet.
+    const again = (now = false) => {
+      if (!now && Math.abs(Date.now() - wanted) < 1000) return;
       wanted = Date.now();
       refresh();
     };
