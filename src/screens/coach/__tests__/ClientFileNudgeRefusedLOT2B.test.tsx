@@ -47,7 +47,6 @@ jest.mock('../../../hooks/useCoachRoleType', () => ({ useCoachTeamStatus: () => 
 jest.mock('../../../lib/money/headCoachRole', () => ({ useHeadCoachHandlesMoney: () => false }));
 jest.mock('../../../components/coach/CoachAiSection', () => ({ __esModule: true, default: () => null }));
 jest.mock('../../../components/coach/ai-entry/AdjustForClient', () => ({ AdjustForClientEntry: () => null }));
-jest.mock('../client-detail/FoodLogReviewSection', () => ({ FoodLogReviewSection: () => null }));
 jest.mock('../client-detail/ProgressTab', () => ({ ProgressTab: () => null }));
 jest.mock('../client-detail/HealthFitnessTab', () => ({ HealthFitnessTab: () => null }));
 jest.mock('../client-detail/SleepRecoveryTab', () => ({ SleepRecoveryTab: () => null }));

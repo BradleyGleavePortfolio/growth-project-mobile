@@ -36,7 +36,7 @@ jest.mock('../../../../components/coach/useDraftLook', () => ({ useDraftLook: ()
 jest.mock('../useNudgeGate', () => ({ useNudgeGate: () => ({ open: true, closed: false, by: null, reload: async () => undefined, close: () => false }) }));
 jest.mock('../SummaryTab', () => ({ SummaryTab: ({ onOpenNudge }: { onOpenNudge?: () => void }) =>
   jest.requireActual('react').createElement(jest.requireActual('react-native').Text, { onPress: onOpenNudge }, 'open-nudge') }));
-for (const tab of ['FoodLogReviewSection', 'WorkoutsTab', 'TimelineTab', 'ProgressTab', 'HealthFitnessTab', 'SleepRecoveryTab', 'WeeklySummaryTab']) {
+for (const tab of ['WorkoutsTab', 'TimelineTab', 'ProgressTab', 'HealthFitnessTab', 'SleepRecoveryTab', 'WeeklySummaryTab']) {
   jest.doMock(`../${tab}`, () => ({ [tab]: () => null }));
 }
 jest.mock('../../../../components/coach/ai-execution/AskAiActionSheet', () => ({ AskAiActionSheet: () => null }));

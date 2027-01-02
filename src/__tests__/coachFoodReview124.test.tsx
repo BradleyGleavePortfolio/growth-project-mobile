@@ -1,8 +1,9 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import api, { coachApi } from '../services/api';
-import { FoodLogReviewSection } from '../screens/coach/client-detail/FoodLogReviewSection';
+import ClientFoodScreen from '../screens/coach/client-food/ClientFoodScreen';
 import { SummaryTab } from '../screens/coach/client-detail/SummaryTab';
 import { makeStyles } from '../screens/coach/client-detail/styles';
 import type { ThemeColors } from '../theme/ThemeProvider';
@@ -13,7 +14,14 @@ import { layout } from '../theme/tokens';
 jest.mock('../services/api', () => ({
   __esModule: true,
   default: { get: jest.fn() },
-  coachApi: { getClientFoodLogs: jest.fn() },
+  coachApi: { getClientFoodLogs: jest.fn(), getClientSummary: jest.fn(async () => ({ data: {} })) },
+}));
+// The client's food as the coach opens it on the client's Monday, October 5 (its own suite: client-food/__tests__).
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useNavigation: () => ({ goBack: jest.fn(), navigate: jest.fn() }),
+  useRoute: () => ({ params: { clientId: 'client-a', clientName: 'Client', today: '2026-10-05' } }),
+  useFocusEffect: (run: () => void) => jest.requireActual('react').useEffect(run, [run]),
 }));
 jest.mock('../hooks/useMacros', () => ({
   useCurrentMacrosForClient: jest.fn(),
@@ -24,7 +32,7 @@ jest.mock('../screens/coach/client-detail/ConsultationSummaryCard', () => ({
   ConsultationSummaryCard: () => null,
 }));
 jest.mock('../theme/ThemeProvider', () => ({
-  useTheme: () => ({ colors: {} }),
+  useTheme: () => ({ colors: {}, semanticColors: jest.requireActual('../theme/tokens').lightTokens }),
 }));
 
 const colors = {} as ThemeColors;
@@ -42,7 +50,10 @@ function meal(id: string, date = '2026-10-05') {
   };
 }
 
-const reviewProps = { clientId: 'client-a', today: '2026-10-05', colors, styles };
+let cache: QueryClient;
+const openFood = () => render(<QueryClientProvider client={cache}><ClientFoodScreen /></QueryClientProvider>);
+const sum = () => screen.getByText(/kcal, .*protein$/).props.children.replace(/\u00A0/g, ' ');
+const openDate = (name: string) => fireEvent.press(screen.getAllByRole('button', { name })[0]);
 const summaryProps = {
   clientId: 'client-a', clientName: 'Client', profile: null, answer: 'read' as const, weightLogs: [],
   totals: { calories: 1100, protein: 80, carbs: 100, fat: 30 },
@@ -53,8 +64,10 @@ const summaryProps = {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  macroQuery.mockReturnValue({ data: target, isLoading: false, isError: false, refetch: jest.fn() });
+  macroQuery.mockReturnValue({ data: target, isLoading: false, isSuccess: true, isError: false, refetch: jest.fn() });
+  cache = new QueryClient({ defaultOptions: { queries: { retryDelay: 1, gcTime: Infinity } } });
 });
+afterEach(() => cache.clear());
 
 function respondWithPages(pages: ReturnType<typeof meal>[][]) {
   const read = async (url: string) => ({
@@ -70,9 +83,11 @@ describe('FOOD-COACH-124 normal-day regressions', () => {
       Array.from({ length: 100 }, (_, i) => meal(`new-${i}`)),
       [meal('older-meal', '2026-10-04')],
     ]);
-    await render(<FoodLogReviewSection {...reviewProps} />);
-    await waitFor(() => expect(screen.getByText('Food older-meal')).toBeTruthy());
+    await openFood();
+    await waitFor(() => expect(screen.getByText(/food new-99/)).toBeTruthy());
     expect(api.get).toHaveBeenLastCalledWith('/coach/clients/client-a/timeline?days=7&mealsCursor=new-99');
+    await openDate('Sunday, October 4, food logged');
+    expect(screen.getByText('33.3 g food older-meal')).toBeTruthy();
   });
 
   it('B-404-O1: counts each entry once when the next page repeats the boundary day', async () => {
@@ -90,33 +105,29 @@ describe('FOOD-COACH-124 normal-day regressions', () => {
         whole('c-0', '2026-10-03'),
       ],
     ]);
-    await render(<FoodLogReviewSection {...reviewProps} />);
-    await waitFor(() => expect(screen.getByText('Food c-0')).toBeTruthy());
+    await openFood();
+    await waitFor(() => expect(screen.getByText(/food a-96/)).toBeTruthy());
     expect(api.get).toHaveBeenLastCalledWith('/coach/clients/client-a/timeline?days=7&mealsCursor=b-2');
-    expect(screen.getAllByText('Food b-1')).toHaveLength(1);
-    expect(screen.getAllByText('Food b-2')).toHaveLength(1);
     // Day totals equal what the client logged: 97, 5 and 1 entries of 100 kcal.
-    expect(screen.getByText('9,700 kcal')).toBeTruthy();
-    expect(screen.getByText('500 kcal')).toBeTruthy();
-    expect(screen.queryByText('700 kcal')).toBeNull();
-    expect(screen.getByText('Logged 3 of 7 days. Average 3,433 kcal and 343 g protein.')).toBeTruthy();
-  });
-
-  it('shows macro totals and averages only over recorded days', async () => {
-    respondWithPages([[meal('one'), meal('two', '2026-10-04')]]);
-    await render(<FoodLogReviewSection {...reviewProps} />);
-    await waitFor(() => expect(screen.getByText('Logged 2 of 7 days. Average 33 kcal and 3 g protein.')).toBeTruthy());
-    expect(screen.getAllByText('3 g protein, 7 g carbs, 2 g fat')).toHaveLength(2);
+    expect(sum()).toBe('9,700 of 2,200 kcal, 970 of 160 g protein');
+    await openDate('Sunday, October 4, food logged');
+    expect(screen.getByText('33.3 g food b-0, 33.3 g food b-1, 33.3 g food b-2, 33.3 g food b-3, 33.3 g food b-4')).toBeTruthy();
+    expect(sum()).toBe('500 of 2,200 kcal, 50 of 160 g protein');
+    await openDate('Saturday, October 3, food logged');
+    expect(sum()).toBe('100 of 2,200 kcal, 10 of 160 g protein');
   });
 
   it('shows the selected eat date, original portion and client notes', async () => {
     (api.get as jest.Mock).mockResolvedValue({
       data: { meals: [{ ...meal('one'), logged_at: '2026-10-06T18:00:00Z', notes: 'Before training' }] },
     });
-    await render(<FoodLogReviewSection {...reviewProps} />);
-    await waitFor(() => expect(screen.getByText('Monday, October 5')).toBeTruthy());
-    expect(screen.getByText('33.3 g · 3.3 g protein, 6.7 g carbs, 1.7 g fat')).toBeTruthy();
+    await openFood();
+    await waitFor(() => expect(screen.getByText('33.3 g food one')).toBeTruthy());
+    expect(screen.getByRole('header', { name: 'Monday, October 5' })).toBeTruthy();
+    expect(screen.queryByText('2026-10-05')).toBeNull();
     expect(screen.getByText('Client note: Before training')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: /^Lunch, / }));
+    expect(screen.getByText('3.3 g protein, 6.7 g carbs, 1.7 g fat')).toBeTruthy();
   });
 
   it('REAL-MENDS-1: a day reads breakfast, lunch, dinner, snacks, each in the order of its time, however the server lists them', async () => {
@@ -125,96 +136,58 @@ describe('FOOD-COACH-124 normal-day regressions', () => {
       at('soup', 'lunch', '16:10'), at('fish', 'dinner', '23:30'), at('nuts', 'snack', '14:00'), at('rice', 'dinner', '23:05'),
       at('oats', 'breakfast', '11:00'), at('other', 'brunch', '10:00'), at('milk', 'breakfast', '10:55'),
     ]]);
-    await render(<FoodLogReviewSection {...reviewProps} />);
-    await waitFor(() => expect(screen.getByText('Food oats')).toBeTruthy());
-    expect(screen.getAllByText(/^Food (?!log)/).map((n) => n.props.children)).toEqual(['milk', 'oats', 'soup', 'rice', 'fish', 'nuts', 'other'].map((id) => `Food ${id}`));
+    await openFood();
+    await waitFor(() => expect(screen.getByText(/food oats/)).toBeTruthy());
+    expect(screen.getAllByText(/^33\.3.g food/).map((n) => n.props.children.match(/food \w+/g))).toEqual([['food milk', 'food oats'], ['food soup'], ['food rice', 'food fish'], ['food nuts'], ['food other']]);
   });
 
-  it('names the goal in whole words, and counts the last seven days of the client, not the eighth the server sends with them', async () => {
-    respondWithPages([['05', '04', '03', '02', '01'].map((d) => meal(`oct-${d}`, `2026-10-${d}`)).concat(
-      meal('sep-30', '2026-09-30'), meal('sep-29', '2026-09-29'), meal('sep-28', '2026-09-28'))]);
-    await render(<FoodLogReviewSection {...reviewProps} />);
-    await waitFor(() => expect(screen.getByText('Goal: 2,200 kcal and 160 g protein a day')).toBeTruthy());
-    expect(screen.getByText(/^Logged 7 of 7 days\./)).toBeTruthy();
-    expect(screen.getByText('Food sep-29')).toBeTruthy();
-    expect(screen.queryByText('Food sep-28')).toBeNull();
-  });
-
-  it('labels current-target comparisons and does not clamp over-target intake to 100%', async () => {
-    macroQuery.mockReturnValue({ data: { ...target, calories_kcal: 20 }, isLoading: false, isError: false, refetch: jest.fn() });
+  it('says what was eaten of the current goal, also above it', async () => {
+    macroQuery.mockReturnValue({ data: { ...target, calories_kcal: 20 }, isLoading: false, isSuccess: true, isError: false, refetch: jest.fn() });
     respondWithPages([[meal('one')]]);
-    await render(<FoodLogReviewSection {...reviewProps} />);
-    await waitFor(() => expect(screen.getByText('167% of the goal')).toBeTruthy());
-  });
-
-  it('offers the existing message action and no retired meal-plan action', async () => {
-    respondWithPages([[meal('one')]]);
-    const onOpenMessages = jest.fn();
-    await render(<FoodLogReviewSection {...reviewProps} onOpenMessages={onOpenMessages} />);
-    await fireEvent.press(screen.getByText('Send feedback'));
-    expect(onOpenMessages).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText('Meal plans')).toBeNull();
+    await openFood();
+    await waitFor(() => expect(sum()).toBe('33 of 20 kcal, 3 of 160 g protein'));
+    expect(screen.queryByText(/%/)).toBeNull();
   });
 
   // Owner rule: 44 pt minimum tap targets. These are the client-file actions
   // that are not the shared pills or chips walked in clientFileLayout152.
   it.each([
-    ['Send feedback', 'ready'],
     ['Retry', 'error'],
     ['Retry target', 'target-error'],
   ] as const)('44 pt: %s is a full-size target that still does its job', async (name, state) => {
     const refetch = jest.fn();
-    const onOpenMessages = jest.fn();
-    const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
-    macroQuery.mockReturnValue({ data: target, isLoading: false, isError: state === 'target-error', refetch });
+    macroQuery.mockReturnValue({ data: target, isLoading: false, isSuccess: state === 'error', isError: state === 'target-error', refetch });
     respondWithPages([[meal('one')]]);
-    if (state === 'error') (api.get as jest.Mock).mockRejectedValueOnce(new Error('Network Error'));
-    if (state === 'target-error') {
-      await render(<SummaryTab {...summaryProps} />);
-    } else {
-      await render(<FoodLogReviewSection {...reviewProps} onOpenMessages={onOpenMessages} />);
-      await waitFor(() => expect(screen.getByText(state === 'error' ? /could not be loaded/ : 'Food one')).toBeTruthy());
-    }
-    const button = screen.getByRole('button', { name });
-    expect(StyleSheet.flatten(button.props.style).minHeight).toBe(layout.touchMin);
-    const reads = (api.get as jest.Mock).mock.calls.length;
+    if (state === 'error') (api.get as jest.Mock).mockRejectedValue(new Error('Network Error'));
+    if (state === 'target-error') await render(<SummaryTab {...summaryProps} />);
+    else await openFood();
+    const button = await screen.findByRole('button', { name });
+    expect(StyleSheet.flatten(button.props.style)).toMatchObject({ minHeight: layout.touchMin, minWidth: layout.touchMin });
+    respondWithPages([[meal('one')]]);
     await fireEvent.press(button);
-    if (name === 'Send feedback') expect(onOpenMessages).toHaveBeenCalledTimes(1);
-    if (name === 'Retry target') expect(refetch).toHaveBeenCalledTimes(1);
-    if (name === 'Retry') {
-      expect((api.get as jest.Mock).mock.calls.length).toBeGreaterThan(reads);
-      await waitFor(() => expect(screen.getByText('Food one')).toBeTruthy());
-    }
-    spy.mockRestore();
+    expect(refetch).toHaveBeenCalledTimes(1);
+    if (name === 'Retry') await waitFor(() => expect(screen.getByText('33.3 g food one')).toBeTruthy());
   });
 
-  it('an empty week reads as no meals logged; there is no "not shared" card (SHARE-UNWIND)', async () => {
+  it('a day without food has its date and no number; there is no "not shared" card (SHARE-UNWIND)', async () => {
     (api.get as jest.Mock).mockResolvedValue({ data: { meals: [] } });
-    await render(<FoodLogReviewSection {...reviewProps} />);
-    await waitFor(() => expect(screen.getByText('No meals logged in the last 7 days.')).toBeTruthy());
-    expect(screen.queryByText(/not shared/)).toBeNull();
+    await openFood();
+    await waitFor(() => expect(screen.queryByText('Loading meals\u2026')).toBeNull());
+    expect(screen.getByText('October 5')).toBeTruthy();
+    expect(screen.queryByText(/not shared|kcal/)).toBeNull();
   });
 
   it('does not display partial totals when a later page fails, and can retry', async () => {
-    (api.get as jest.Mock)
-      .mockResolvedValueOnce({ data: { meals: Array.from({ length: 100 }, (_, i) => meal(String(i))) } })
-      .mockRejectedValueOnce(new Error('Network Error'));
-    const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
-    await render(<FoodLogReviewSection {...reviewProps} />);
+    (api.get as jest.Mock).mockImplementation(async (url: string) => {
+      if (url.includes('mealsCursor=')) throw new Error('Network Error');
+      return { data: { meals: Array.from({ length: 100 }, (_, i) => meal(String(i))) } };
+    });
+    await openFood();
     await waitFor(() => expect(screen.getByText(/Food logs could not be loaded/)).toBeTruthy());
-    expect(screen.queryByText('Food 0')).toBeNull();
+    expect(screen.queryByText(/food 0\b|kcal/)).toBeNull();
     respondWithPages([[meal('retry')]]);
     await fireEvent.press(screen.getByText('Retry'));
-    await waitFor(() => expect(screen.getByText('Food retry')).toBeTruthy());
-    spy.mockRestore();
-  });
-
-  it('changing the review period sends the selected days to the backend', async () => {
-    respondWithPages([[meal('one')]]);
-    await render(<FoodLogReviewSection {...reviewProps} />);
-    await waitFor(() => expect(screen.getByText('Food one')).toBeTruthy());
-    await fireEvent.press(screen.getByText('30d'));
-    await waitFor(() => expect(api.get).toHaveBeenLastCalledWith('/coach/clients/client-a/timeline?days=30'));
+    await waitFor(() => expect(screen.getByText('33.3 g food retry')).toBeTruthy());
   });
 
   it('summary never claims 0% of an unset target', async () => {
@@ -225,20 +198,20 @@ describe('FOOD-COACH-124 normal-day regressions', () => {
   });
 
   it('target errors leave food visible without falling back to an outdated prescription', async () => {
-    macroQuery.mockReturnValue({ data: null, isLoading: false, isError: true, refetch: jest.fn() });
+    macroQuery.mockReturnValue({ data: null, isLoading: false, isSuccess: false, isError: true, refetch: jest.fn() });
     respondWithPages([[meal('one')]]);
-    await render(<FoodLogReviewSection {...reviewProps} />);
-    await waitFor(() => expect(screen.getByText('Food one')).toBeTruthy());
+    await openFood();
+    await waitFor(() => expect(screen.getByText('33.3 g food one')).toBeTruthy());
     expect(screen.getByText('Target unavailable. Pull down to try again.')).toBeTruthy();
-    expect(screen.queryByText(/% of the goal/)).toBeNull();
+    expect(sum()).toBe('33 kcal, 3 g protein');
   });
 
   it('B2: sums unrounded portions before rounding the daily total', async () => {
     respondWithPages([[meal('one'), meal('two')]]);
-    await render(<FoodLogReviewSection {...reviewProps} />);
+    await openFood();
     // Client daily endpoint: round(100 * .333 + 100 * .333) = 67,
     // not round(33.3) + round(33.3) = 66.
-    await waitFor(() => expect(screen.getByText('67 kcal')).toBeTruthy());
+    await waitFor(() => expect(sum()).toMatch(/^67 of/));
   });
 
   it('B3: summary uses the live prescription rather than missing camel-case profile targets', async () => {
