@@ -35,12 +35,12 @@ module.exports = async ({ cmd, wait, phone, step, signIn, restart, tipsAway, rea
     await events(); await phone.picture(path.join(OUT, 'now.png')); if ((await cmd('end')).gone) return white(name + ', to its end'); await quiet(5000, 400); await events(); await phone.picture(path.join(OUT, 'now.png')); note(name + ' stands');
   };
   // The places of a Pixel 6, 1080 by 2400, normal letters. What a tap did is read from the app afterwards.
-  const T = { Home: [88, 2253], Programs: [270, 2253], Calendar: [631, 2253], Messages: [810, 2253], Clients: [989, 2253], needs: [593, 1810], first: [402, 769], second: [402, 948], Summary: [420, 965], back: [94, 197], actions: [886, 217], saved: [534, 543], row: [499, 1106] };
-  const roads = [['Home', 'needs', 'back'], ['Home', 'Clients', 'first', 'back'], ['Clients', 'first', 'Summary', 'back'], ['Home', 'Programs', 'saved', 'row', 'back'], ['Clients', 'second', 'back', 'first', 'Home'], ['Programs', 'Clients', 'Home', 'Clients', 'first', 'Home']];
+  const T = { Home: [88, 2253], Programs: [270, 2253], Calendar: [631, 2253], Messages: [810, 2253], Clients: [989, 2253], needs: [593, 1810], first: [402, 769], second: [402, 948], Summary: [420, 965], back: [94, 197], bell: [822, 195], saved: [534, 543], row: [499, 1106] };
+  const roads = [['Home', 'needs', 'back'], ['Home', 'Clients', 'first', 'back'], ['Home', 'bell', 'back'], ['Clients', 'first', 'Summary', 'back'], ['Home', 'Programs', 'saved', 'row', 'back'], ['Clients', 'second', 'back', 'first', 'Home'], ['Programs', 'Clients', 'Home', 'Clients', 'first', 'Home']];
   let told = 0;
   const taps = async (road) => {
     for (const k of road) { await pace(); note('tap ' + k); const [x, y] = T[k]; adb('shell', 'input', 'tap', String(x), String(y)); await pace(); const r = await alive(); count(k); if (!r) return white('tap ' + k + ' of ' + road.join(', ')); note('stands on ' + r.route.join(' > ')); if (told++ < 40) log('tap', k, '->', r.route.join(' > '), '|', r.words.slice(0, 5).join(' / ').slice(0, 120)); if (!person) await quiet(4000, 300); if (k === 'back' && (told % 10) === 0) await events(); }
   };
-  for (let i = 0; Date.now() < end; i++) { const list = by === 'taps' ? roads : rows; await (by === 'taps' ? taps : driver)(list[i % list.length]); save(); if (i % 20 === 19) log(`${state.openings} openings, ${state.white.length} white pages`); }
+  for (let i = 0; Date.now() < end && state.white.length < Number(process.env.LOOP_STOP || 99); i++) { const list = by === 'taps' ? roads : rows; await (by === 'taps' ? taps : driver)(list[i % list.length]); save(); if (i % 20 === 19) log(`${state.openings} openings, ${state.white.length} white pages`); }
   const line = `LOOP ${by} ${state.pace}: ${state.white.length} white pages in ${state.openings} openings. ${JSON.stringify(state.per)}${Object.keys(state.missed).length ? ' missed ' + JSON.stringify(state.missed) : ''}`; log(line); fs.writeFileSync(path.join(OUT, 'opened.txt'), line + '\n'); save(); await wait(300); process.exit(0);
 };

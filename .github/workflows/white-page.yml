@@ -30,7 +30,7 @@ jobs:
       fail-fast: false
       matrix:
         part:
-          - { name: walk, laps: 'driver-fast:driver:fast:16:moving' }
+          - { name: walk, laps: 'driver-fast:driver:fast:16:moving', stop: '3' }
           - { name: finger, laps: 'taps-person:taps:person:12:moving taps-fast:taps:fast:8:moving' }
           - { name: slow-and-still, laps: 'driver-person:driver:person:12:moving driver-still:driver:fast:8:still' }
           - { name: twelve, laps: 'twelve-driver-fast:driver:fast:16:moving', code: 3d1a36f2f3fc00ce3fea87a973e979b0ac43c121 }
@@ -90,6 +90,7 @@ jobs:
         env:
           WALK_PEOPLE: scripts/every-page/standin/people.json
           LOOP_LAPS: ${{ matrix.part.laps }}
+          LOOP_STOP: ${{ matrix.part.stop }}
         run: bash scripts/every-page/white.sh app/walk.apk
       - name: The whole log of the phone
         if: always()
