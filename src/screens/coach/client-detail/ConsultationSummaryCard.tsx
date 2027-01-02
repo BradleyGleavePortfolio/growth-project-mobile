@@ -26,6 +26,7 @@ import {
   type ConsultationResult,
 } from '../../../api/coachConsultationApi';
 import type { ThemeColors } from '../../../theme/ThemeProvider';
+import { cardOf } from './styles';
 
 export function consultationCardLine(
   data: ConsultationResult | undefined,
@@ -84,10 +85,8 @@ export function ConsultationSummaryCard({
           paddingVertical: 12,
           paddingHorizontal: 16,
           marginTop: 12,
-          borderRadius: 12,
-          backgroundColor: colors.surface,
-          borderWidth: flagged ? 1 : 0,
-          borderColor: flagged ? colors.primary : 'transparent',
+          ...cardOf(colors),
+          ...(flagged ? { borderWidth: 1, borderColor: colors.primary } : null),
         },
         pressed && { opacity: 0.8 },
       ]}

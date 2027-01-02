@@ -1,5 +1,5 @@
 /**
- * BUILDER-ASKS-M, fix round 1. Settings, "Workout builder" opens a new workout in the Programs tab, where new workouts live. In
+ * BUILDER-ASKS-M, fix round 1. Settings, "New workout plan" opens a new workout in the Programs tab, where new workouts live. In
  * the Clients tab Home's rows "All N clients" and "Needs you" took it away with everything in it: they went to that tab's list
  * by a nested navigate with `pop`, which the library applies while it draws, so no page under it heard that it goes. Since
  * DRAFT-JUMP-M a page with something unsaved is asked there too (openClientsList).
@@ -106,10 +106,10 @@ async function start(): Promise<View> {
   await pass(500);
   return v;
 }
-/** Home's gear (its own call), Settings, Coach tools, "Workout builder". */
+/** Home's gear (its own call), Settings, Coach tools, "New workout plan". */
 async function tapRow(v: View) {
   await go('SettingsStack', { screen: 'SettingsHome', pop: true });
-  await press(v.getByLabelText('Workout builder'));
+  await press(v.getByLabelText('New workout plan'));
   expect(nav.getCurrentRoute()?.name).toBe('CoachWorkoutBuilder');
 }
 /** A new workout from that row, with a name and an exercise in it. */
@@ -137,7 +137,7 @@ beforeEach(async () => {
 });
 afterEach(() => { client.clear(); jest.useRealTimers(); jest.restoreAllMocks(); });
 
-describe('a new workout from Settings, "Workout builder"', () => {
+describe('a new workout from Settings, "New workout plan"', () => {
   it.each([
     ['All 45 clients', undefined],
     ['Needs you', { view: 'needs' }],

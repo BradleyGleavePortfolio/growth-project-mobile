@@ -194,9 +194,10 @@ const rowStyles = StyleSheet.create({
 
 // Only kinds with a backend switch are offered; a toggle for any other kind
 // would not change what is delivered. No build_week: the app has no Build week
-// yet, so its notice can come to nobody. A saved answer is still read and kept.
+// yet, so its notice can come to nobody. No milestone: the server sends none.
+// A saved answer to either is still read and kept.
 const ORDERED_KINDS: NotificationKind[] = (
-  ['coach', 'message', 'milestone', 'check_in', 'reminder', 'tip', 'system'] as NotificationKind[]
+  ['coach', 'message', 'check_in', 'reminder', 'tip', 'system'] as NotificationKind[]
 ).filter((kind) => KIND_PREFS_PREFIX[kind] !== undefined);
 
 export const QUIET_HOURS_COPY = {

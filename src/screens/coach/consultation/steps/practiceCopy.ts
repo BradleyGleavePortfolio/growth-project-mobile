@@ -40,7 +40,7 @@ export const K8_COPY = {
   specialtiesLabel: 'You specialize in',
   linkLabel: 'Your link',
   linkReady: 'Your link is ready to share.',
-  linkInSettings: 'Your link is in Settings > Invite Codes.',
+  linkInSettings: 'Your link is in Settings > Invite codes.',
   linkStop: FINISH_GET_PAID,
   linkMember: INVITE_WITH_A_CODE,
 } as const;

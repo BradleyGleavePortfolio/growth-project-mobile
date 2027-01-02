@@ -55,10 +55,10 @@ describe('a timed row in the live workout', () => {
       onUpdate={() => undefined} onToggleComplete={() => undefined} colors={colors} styles={styles} {...extra} />,
   );
 
-  it('the set row reads "0 lb × 60 sec" and speaks "Set 1, 0 pounds, 60 seconds. Change the numbers"', async () => {
+  it('the set row reads "0 lb × 1 min" and speaks "Set 1, 0 pounds, 1 minute. Change the numbers"', async () => {
     const view = await row(true);
-    expect(view.getByText('0 lb × 60 sec')).toBeTruthy();
-    expect(view.getByLabelText('Set 1, 0 pounds, 60 seconds. Change the numbers')).toBeTruthy();
+    expect(view.getByText('0 lb × 1 min')).toBeTruthy();
+    expect(view.getByLabelText('Set 1, 0 pounds, 1 minute. Change the numbers')).toBeTruthy();
   });
 
   it('a reps row speaks the 917-W9 words, as on main', async () => {

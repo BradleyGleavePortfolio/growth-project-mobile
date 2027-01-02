@@ -7,7 +7,9 @@
  * field's own button reads "Enter an amount" and stays disabled until a valid
  * amount is typed. A tile tap closes the field and brings both buttons back.
  * The existing head-coach gate supplies the pace; this view never calculates a
- * pace or changes checkout. Without a suggestion, keep the original row. The
+ * pace or changes checkout. Without a suggestion (REFINE-3-3) nothing is chosen
+ * at first: the three tiles and Custom choose, the amount box stands there only
+ * for Custom, and one button, quiet until there is a sum, says it and pays. The
  * screen owns the choice, so a cancelled or failed checkout comes back to the
  * same tile or the same open custom amount.
  */
@@ -17,15 +19,14 @@ import { useTheme } from '../../../theme/ThemeProvider';
 import { radius, spacing, typography } from '../../../theme/tokens';
 import { PrimaryButton } from '../../../ui/buttons/PrimaryButton';
 import { formatCents } from '../../../api/types/coachAIBudget';
-import { CREDIT_PACK_NON_REFUNDABLE } from '../../../config/purchaseSurfaces';
+import { CREDIT_PACK_NON_REFUNDABLE, creditPacksHidden } from '../../../config/purchaseSurfaces';
 import { renewalDay } from '../../../screens/coach/settings/AICreditsRow';
-import { PackOptionsRow } from '../ai-budget/PackOptionsRow';
 import { useCoachCredits } from './useCoachCredits';
 import { paceOf } from './creditPace';
 import CreditPackTiles from './CreditPackTiles';
-import { buyAmountLabel, CREDIT_MOMENT_COPY } from './creditCopy';
+import { buyAmountLabel, CREDIT_CHOICE_COPY, CREDIT_MOMENT_COPY } from './creditCopy';
 
-/** The chosen tile (null = the suggestion) and whether Other amounts is open. */
+/** The chosen tile (null = the suggestion, or nothing yet where there is none) and whether Other amounts is open. */
 export type PackChoice = { cents: number | null; custom: boolean };
 
 export default function CreditPackSelection({
@@ -50,12 +51,29 @@ export default function CreditPackSelection({
   const renews = credits ? renewalDay(credits.budget.period_end) : null;
   const packs = useMemo(() => [...options].sort((x, y) => x - y), [options]);
   const { custom } = choice;
+  const fine = (
+    <Text style={[styles.fine, { color: sc.textMuted }]} testID="ai-pack-non-refundable">
+      {CREDIT_PACK_NON_REFUNDABLE}
+    </Text>
+  );
+  const pick = (cents: number) => onChoice({ cents, custom: false });
   if (suggestion == null || !renews) {
+    if (creditPacksHidden()) return null; // as PackOptionsRow: no price where the build sells none
+    const chosen = choice.cents != null && packs.includes(choice.cents) ? choice.cents : null;
+    const sum = custom ? customCents : chosen;
     return (
-      <>
-        <PackOptionsRow options={options} onSelect={onSelect} selected={9900} />
-        {customField}
-      </>
+      <View style={styles.stack}>
+        <CreditPackTiles packs={packs} selected={custom ? null : chosen} onSelect={pick}
+          custom={{ on: custom, onPress: () => onChoice({ ...choice, custom: true }) }} />
+        {custom ? customField : null}
+        <PrimaryButton
+          label={sum != null ? CREDIT_CHOICE_COPY.buy(sum) : custom ? CREDIT_MOMENT_COPY.enterAmount : CREDIT_CHOICE_COPY.pickFirst}
+          disabled={sum == null}
+          onPress={() => { if (sum != null) onSelect(custom ? 'custom' : sum); }}
+          testID="credit-pack-buy"
+        />
+        {fine}
+      </View>
     );
   }
   const pack = choice.cents ?? suggestion;
@@ -67,7 +85,7 @@ export default function CreditPackSelection({
         <Text style={[styles.amount, { color: sc.bgPrimary }]}>{formatCents(suggestion)}</Text>
         <Text style={[styles.roman, { color: sc.bgPrimary }]}>{roman}</Text>
         <View style={styles.tiles}>
-          <CreditPackTiles packs={packs} selected={custom ? null : pack} onSelect={(cents) => onChoice({ cents, custom: false })} onInk />
+          <CreditPackTiles packs={packs} selected={custom ? null : pack} onSelect={pick} onInk />
         </View>
       </View>
       {custom ? (
@@ -91,9 +109,7 @@ export default function CreditPackSelection({
           />
         </>
       )}
-      <Text style={[styles.fine, { color: sc.textMuted }]} testID="ai-pack-non-refundable">
-        {CREDIT_PACK_NON_REFUNDABLE}
-      </Text>
+      {fine}
     </View>
   );
 }

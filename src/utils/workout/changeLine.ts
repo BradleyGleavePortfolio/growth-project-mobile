@@ -5,7 +5,7 @@
  * whose change it is. The client's pages use it too, so it stands here: no React, no import from a screen.
  */
 import { atStart, YOUR_COACH } from '../userName';
-import { unitOf, type ExerciseUnit } from './exerciseUnit';
+import { timeSpoken, timeText, unitOf, type ExerciseUnit } from './exerciseUnit';
 
 /** What an exercise was before. A field the server sends beside these is ignored. */
 export interface Was {
@@ -39,11 +39,11 @@ export function restSpoken(seconds: Maybe<number>): string {
   return `rest${s >= 60 ? ` ${many(Math.floor(s / 60), 'minute')}` : ''}${s % 60 ? ` ${many(s % 60, 'second')}` : ''}`;
 }
 
-/** Sets and count as they stand: "3 × 10", "3 × 60 sec"; read aloud "3 sets of 10". `named` says "10 reps" too. */
+/** Sets and count as they stand: "3 × 10", "1 × 20 min"; read aloud "3 sets of 10". `named` says "10 reps" too. */
 export function setsWords({ sets, reps_or_duration_seconds: count, unit }: Pick<Row, 'sets' | 'reps_or_duration_seconds' | 'unit'>, named = false): Words {
   const timed = unitOf({ unit }) === 'seconds';
   const reps = named ? many(count, 'rep') : count;
-  return { shown: `${sets} × ${timed ? `${count} sec` : reps}`, spoken: `${many(sets, 'set')} of ${timed ? many(count, 'second') : reps}` };
+  return { shown: `${sets} × ${timed ? timeText(count) : reps}`, spoken: `${many(sets, 'set')} of ${timed ? timeSpoken(count) : reps}` };
 }
 /** A weight as it stands: "185 lb", read aloud "185 pounds". 0 is body weight: for a reader neither 0 nor none is a weight. */
 export const weightWords = (lb: Maybe<number>): Words => (lb ? { shown: `${lb} lb`, spoken: many(lb, 'pound') } : both('no weight'));

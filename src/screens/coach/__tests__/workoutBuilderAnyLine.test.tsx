@@ -306,7 +306,7 @@ async function open(id = 'w1', wait = 1_500) {
     write: (t: string, i = 0) => noteOn(v, t, i),
     field: (l: string) => v.getByLabelText(l),
     put: async (l: string, t: string, i = 0) => {
-      if (/^(Sets|Reps|Seconds)$/.test(l)) return typeOn(v, l, t, i);
+      if (/^(Sets|Reps|Time)$/.test(l)) return typeOn(v, l, t, i);
       await act(async () => { await fireEvent.changeText(v.getByLabelText(l), t); });
     },
     minutes: async (t?: string) => {
@@ -898,25 +898,26 @@ describe('with the line up, an exercise taken out while it is being saved', () =
 });
 
 describe('reps and seconds are never under 1', () => {
-  it.each([['Reps', 'reps', 'reps'], ['Seconds', 'seconds', 'seconds']])('%s: the minus stops at 1, and the note is saved', async (label, spoken, unit) => {
+  it.each([['Reps', 'reps', 'reps'], ['Time', 'time', 'seconds']])('%s: the minus stops at 1, and the note is saved', async (label, spoken, unit) => {
     mockEnv.world.plan('w1', [{ reps: 2, unit }]);
     const p = await open();
     await p.press(`Decrease ${spoken}`);
-    expect(p.field(label).props.value).toBe('1');
+    expect(label === 'Time' ? p.field('Time, 1 second').props.children : p.field(label).props.value).toBe(label === 'Time' ? '1 sec' : '1');
     expect(p.field(`Decrease ${spoken}`).props.accessibilityState).toEqual({ disabled: true });
     await p.press(`Decrease ${spoken}`);
     await p.write(NOTE); await pass(5_000);
     expect(brief()).toEqual([`bench|3x1|60|${NOTE}`]);
   });
-  it.each([['Reps', 'reps', ''], ['Seconds', 'seconds', ''], ['Sets', 'reps', ''], ['Reps', 'reps', '0']])('%s (%s): the box with "%s" typed keeps it while the coach thinks, notes are saved, and it is 1 when the box is left', async (label, unit, typed) => {
+  it.each([['Reps', 'reps', ''], ['Time', 'seconds', ''], ['Sets', 'reps', ''], ['Reps', 'reps', '0']])('%s (%s): the box with "%s" typed keeps it while the coach thinks, notes are saved, and it is 1 when the box is left', async (label, unit, typed) => {
     mockEnv.world.plan('w1', [{ unit }]);
     const p = await open();
     await p.put(label, typed);
     await p.write(NOTE); await pass(5_000);
-    expect(p.field(label).props.value).toBe(typed);
+    const box = label === 'Time' ? 'Time in seconds' : label;
+    expect(p.field(box).props.value).toBe(typed);
     expect(brief()).toEqual([`bench|3x10|60|${NOTE}`]);
-    await p.leaveBox(label); await pass(5_000);
-    expect(p.field(label).props.value).toBe('1');
+    await p.leaveBox(box); await pass(5_000);
+    expect(label === 'Time' ? p.field('Time, 1 second').props.children : p.field(label).props.value).toBe(label === 'Time' ? '1 sec' : '1');
     expect(brief()).toEqual([label === 'Sets' ? `bench|1x10|60|${NOTE}` : `bench|3x1|60|${NOTE}`]);
   });
   it('a number typed over an emptied box is the number, and leaving the box changes nothing', async () => {
@@ -1010,7 +1011,7 @@ const CONTROLS: [string, (p: Page) => any, string?, Where?, boolean?][] = [
   ['a row', (p) => p.v.getByTestId('row-1-header')],
   ['the sets box', part('Sets'), '9', 0], ['the reps box', part('Reps'), '9', 0], ['the load box', part('Load in pounds'), '9', 0], ['the note', (p) => p.v.getByTestId('row-0-note'), 'late', 0],
   ['the words of the rest', (p) => within(p.v.getByTestId('row-0-steppers')).getByRole('button', { name: /^Rest, / }), undefined, 0], ['the rest box', part('Rest in seconds'), '9', 0, true],
-  ['plus', part('Increase sets'), undefined, 0], ['minus', part('Decrease rest'), undefined, 0], ['Seconds', (p) => p.v.getByTestId('row-0-count-seconds'), undefined, 0],
+  ['plus', part('Increase sets'), undefined, 0], ['minus', part('Decrease rest'), undefined, 0], ['Time', (p) => p.v.getByTestId('row-0-count-seconds'), undefined, 0],
   ['the six dots', (p) => p.v.getAllByTestId(/^dots-/)[1]], ['Reorder', (p) => p.v.getByTestId('builder-reorder')], ['up', (p) => p.v.getByTestId('move-up-1'), undefined, 'arrows'], ['down', (p) => p.v.getByTestId('move-down-0'), undefined, 'arrows'],
   ['the bin', part('Remove exercise'), undefined, 0], ['swap', part('Swap exercise'), undefined, 0],
   ['Add exercise', (p) => p.v.getByTestId('builder-add')],
