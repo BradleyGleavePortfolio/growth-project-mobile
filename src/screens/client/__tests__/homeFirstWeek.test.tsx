@@ -167,6 +167,21 @@ describe("4: before the doctor's OK", () => {
     expect(mockNavigate).toHaveBeenCalledWith('WorkoutAssignmentDetail', { assignmentId: 'a1' });
   });
 
+  it('FAST-OK: the Fasting tile says it too and offers no start until the OK is there; the tile still opens the page', async () => {
+    mockState.mockResolvedValue(YES);
+    await render(<HomeScreen />);
+    await screen.findByTestId('home-physician-line');
+    const tile = () => screen.getByTestId('home-tile-fasting');
+    expect(tile().props.accessibilityLabel).toBe(`Fasting, ${LINE}`);
+    expect(screen.queryByTestId('home-tile-fasting-start')).toBeNull();
+    await fireEvent.press(tile());
+    expect(mockNavigate).toHaveBeenCalledWith('Fast');
+    await fireEvent.press(screen.getByLabelText(OK));
+    await settle();
+    expect(tile().props.accessibilityLabel).toBe('Fasting');
+    expect(screen.getByTestId('home-tile-fasting-start')).toBeTruthy();
+  });
+
   it('goes with "I have the OK": the button is the green one, and it stays so when Home is opened again', async () => {
     mockState.mockResolvedValue(YES);
     const page = await render(<HomeScreen />);
