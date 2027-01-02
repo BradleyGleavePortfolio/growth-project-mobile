@@ -11,7 +11,7 @@ import React from 'react';
 import { processColor, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { gold } from '../../../../theme/tokens';
+import { gold, layout } from '../../../../theme/tokens';
 
 let mockDims = { width: 390, height: 844, scale: 2, fontScale: 1 };
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockDims }));
@@ -305,6 +305,24 @@ describe('7. S6: an earlier range', () => {
     await fireEvent.press(screen.getByLabelText('Next week'));
     expect(await screen.findByRole('header', { name: 'This week' })).toBeTruthy();
     expect(screen.queryByLabelText('Next week', HIDDEN)).toBeNull();
+  });
+});
+
+describe('7b. REFINE-2-2: the week arrows', () => {
+  it('stand together at the right of the dates, 44 points each, and do not move from week to week', async () => {
+    await mount();
+    await screen.findByText('1,860 kcal and 138 g protein a day, on average.');
+    /** The row of the dates, left to right: the dates, then the two places of the arrows. */
+    const row = () => {
+      const all = (screen.getByText(/ to /).parent?.parent?.children ?? []) as unknown as Array<{ props: { style?: unknown; testID?: string } }>;
+      return all.map((el) => ({ id: el.props.testID ?? null, ...flat(el) }));
+    };
+    const arrow = { width: layout.touchMin, height: layout.touchMin };
+    expect(row()).toEqual([expect.objectContaining({ flex: 1 }), expect.objectContaining({ id: 'food-week-previous', ...arrow }), expect.objectContaining({ id: null, ...arrow })]);
+    await fireEvent.press(screen.getByLabelText('Previous week'));
+    await screen.findByText('September 30 to October 6');
+    expect(row().map((el) => el.id)).toEqual([null, 'food-week-previous', 'food-week-next']);
+    expect(row()[2]).toMatchObject(arrow);
   });
 });
 

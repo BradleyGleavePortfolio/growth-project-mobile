@@ -19,8 +19,16 @@ function upcomingLockDate(status: ClientDunningStatus, now: number): string | nu
   return formatDunningDate(status.lockout_at);
 }
 
-/** Banner copy for Days 0-9, and for a plan that closed on day 10 beside a free package. Never invents an amount or a date. */
+/** Banner copy for Days 0-9, for a plan that closed on day 10 beside a free package, and for one that ended unpaid. Never invents an amount or a date. */
 export function bannerCopy(status: ClientDunningStatus, now: number = Date.now()): { title: string; body: string } {
+  if (status.ended_unpaid) {
+    const { plan_name, amount_cents, currency, failed_at, kept_plan_name } = status.ended_unpaid;
+    const [paid, day] = [formatPlainAmount(amount_cents, currency), formatPlainDay(failed_at)];
+    return {
+      title: `${plan_name ?? 'Your plan'} has ended`,
+      body: `Your payment${paid ? ` of ${paid}` : ''}${day ? ` on ${day}` : ''} did not go through.${kept_plan_name ? ` ${kept_plan_name} stays open.` : ''}`,
+    };
+  }
   const amount = formatDunningAmount(status.amount_cents, status.currency);
   const lockOn = upcomingLockDate(status, now);
   if (isRefundCycle(status)) {
@@ -72,7 +80,8 @@ function lockedCopy(status: ClientDunningStatus): { title: string; body: null } 
 /**
  * Inline (in-screen, not floating) past-due notice for Days 0-9 of a failed
  * payment (S-DUNNING). Renders nothing unless the backend reports an active,
- * unlocked v2 cycle, so it is invisible while FEATURE_DUNNING_V2 is off.
+ * unlocked v2 cycle, so it is invisible while FEATURE_DUNNING_V2 is off. On
+ * Home also for a plan that ended unpaid (`ended_unpaid`, state 'none').
  */
 export function DunningBanner({
   surface,
@@ -100,9 +109,11 @@ export function DunningBanner({
   const status = dunning?.status;
   const lockedHere = presentation === 'locked';
   if (!dunning || !status || !status.enabled) return null;
-  if (lockedHere ? !dunning.locked : status.state !== 'past_due') return null;
+  const ended = presentation === 'section' && !!status.ended_unpaid;
+  if (lockedHere ? !dunning.locked : status.state !== 'past_due' && !ended) return null;
   const copy = lockedHere ? lockedCopy(status) : bannerCopy(status);
   const dispute = isDisputeCycle(status);
+  const noCard = dispute || ended;
 
   if (presentation === 'section' || lockedHere) {
     return (
@@ -111,7 +122,7 @@ export function DunningBanner({
         <Text style={[styles.sectionTitle, { color: semanticColors.textPrimary }]}>{copy.title}</Text>
         {copy.body ? <Text style={[styles.sectionBody, { color: semanticColors.textPrimary }]}>{copy.body}</Text> : null}
         <View style={quietActions.row}>
-          {dispute ? null : (
+          {noCard ? null : (
             <TouchableOpacity
               style={quietActions.action}
               onPress={onUpdate}
@@ -127,7 +138,7 @@ export function DunningBanner({
             accessibilityRole="button"
             testID="dunning-banner-message-coach"
           >
-            <Text style={[quietActions.label, { color: dispute ? semanticColors.accentText : semanticColors.textMuted }]}>
+            <Text style={[quietActions.label, { color: noCard ? semanticColors.accentText : semanticColors.textMuted }]}>
               Message coach
             </Text>
           </TouchableOpacity>
