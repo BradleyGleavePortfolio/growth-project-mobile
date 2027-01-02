@@ -34,7 +34,7 @@ import type { ClientDetailStyles } from './styles';
 import { useWearableSamples } from '../../../hooks/useWearableSamples';
 import { useLast30Days } from '../../../hooks/useLast30Days';
 import { metricMeta, toneTokens } from '../../client/wearables/wearablesTheme';
-import { seriesPoints, deltaPct } from '../../client/wearables/seriesSummary';
+import { dayTotals, seriesPoints, deltaPct } from '../../client/wearables/seriesSummary';
 import type {
   SamplesResponse,
   WearableMetricType,
@@ -68,9 +68,14 @@ interface Anomaly {
 function computeAnomalies(data: SamplesResponse | undefined): Anomaly[] {
   if (!data) return [];
   const out: Anomaly[] = [];
+  const today = new Date(new Date().setHours(0, 0, 0, 0));
   for (const watch of WATCHED) {
     const series = data.series.find((s) => s.metric === watch.metric);
-    const delta = deltaPct(seriesPoints(series));
+    // The sum of a day that is not over is no fall: sums are of the phone's days before today.
+    const points = metricMeta(watch.metric).summary === 'sum'
+      ? dayTotals(series).filter(({ date }) => date < today).map(({ date, total }) => ({ x: date.getTime(), y: total }))
+      : seriesPoints(series);
+    const delta = deltaPct(points);
     if (delta === null) continue;
     const flagged =
       watch.flagWhen === 'rise'
