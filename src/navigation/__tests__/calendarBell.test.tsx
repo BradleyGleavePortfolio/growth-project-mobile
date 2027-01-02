@@ -84,3 +84,17 @@ it.each(([['3', 3], ['48', 48], ['99+', 150]] as const).flatMap(([words, unread]
   const [bell, gear] = parts.filter((p) => p.part.props.accessibilityRole === 'button');
   expect([bell.width, bell.height, gear.width, gear.height, gear.x - bell.x]).toEqual([44, 44, 44, 44, 44]);
 });
+
+// iOS 26 with plain bars (mobile#1512): the bar shows about 16 pt above its buttons' middle; what stands higher is cut flat.
+it.each([['3', 3], ['33', 33], ['99+', 150]] as const)('"%s" on the bell stands under the top of a plain bar, and the bell stays in the middle', async (words, unread) => {
+  const { right } = await calendar(unread);
+  for (const fontScale of [1, 1.3, 2]) {
+    const parts = onPhone([right as unknown as Part], { width: 390, height: 844, fontScale });
+    const bell = parts.find((p) => p.part.props.accessibilityRole === 'button')!;
+    const middle = bell.y + bell.height / 2;
+    const count = parts.find((p) => p.part.props.accessibilityLabel === `${words} unread notifications`)!;
+    const glyph = parts.find((p) => p.part.props.testID === 'notifications-outline')!;
+    expect(middle - count.y).toBeLessThanOrEqual(15);
+    expect(glyph.y + glyph.height / 2).toBeCloseTo(middle, 1);
+  }
+});

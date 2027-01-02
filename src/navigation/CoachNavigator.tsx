@@ -1204,7 +1204,8 @@ const styles = StyleSheet.create({
     // A row: in a column the phone gives the count no more room than these 28 pt, and "99+" loses its end.
     flexDirection: 'row',
     width: 28,
-    height: 28,
+    // Lower than the 24 pt bell in it, so the count starts 15 pt above the bell's middle: a plain iOS bar shows 16, and cut it flat.
+    height: 22,
     justifyContent: 'center',
     alignItems: 'center',
   },
