@@ -143,6 +143,25 @@ describe('3. the page of a finished workout shows what was done', () => {
     expect(view.getByText('41 min · 3 exercises')).toBeTruthy();
   });
 
+  it('an exercise of the plan done a second time stands once for each time, by its row first and then by its name', async () => {
+    const again = finish(
+      { exerciseName: 'Back Squat', plan_order: 1, asked_sets: 3, sets: [set(35, 10), set(35, 10), set(35, 10)] },
+      { exerciseName: 'Back Squat', instead_of: 2, asked_sets: 3, sets: [set(40, 8), set(40, 8), set(40, 8)] },
+      { exerciseName: 'Pull Up', plan_order: 3, asked_sets: 2, sets: [set(0, 8), set(0, 8)] },
+      { exerciseName: 'Back Squat', sets: [set(30, 10), set(30, 10), set(30, 10)] },
+    );
+    const sets = (weight: number, reps: number, n = 3) => ({ sets_completed: n, weight_per_set: Array(n).fill(weight), reps_per_set: Array(n).fill(reps) });
+    const saved = [{ id: 'w1', duration_minutes: 41, notes: '', exercises: [
+      { exercise_name: 'Back Squat', plan_assignment_id: 'wed', plan_order: 1, asked_sets: 3, ...sets(35, 10) },
+      { exercise_name: 'Back Squat', ...sets(40, 8) },
+      { exercise_name: 'Pull Up', plan_assignment_id: 'wed', plan_order: 3, asked_sets: 2, ...sets(0, 8, 2) },
+      { exercise_name: 'Back Squat', ...sets(30, 10) },
+    ] }];
+    const view = await show(<WorkoutAssignmentDetailScreen />, [workout({ ...finished, ...planned, ...again })], saved);
+    expect(view.getByText('41 min · 4 exercises')).toBeTruthy();
+    expect(text(view).match(/3 sets · \d+ lb/g)).toEqual(['3 sets · 35 lb', '3 sets · 40 lb', '3 sets · 30 lb']);
+  });
+
   it.each([['none', {}], ['one that cannot be read', { completion_payload: { exercises: [null, { sets: 'x' }] } }]])('an old workout without its sets keeps the plan: %s', async (_what, extra) => {
     const view = await show(<WorkoutAssignmentDetailScreen />, [workout({ ...finished, ...extra })]);
     expect(view.getAllByText('3 sets × 10 reps · 35 lb · rest 1:00')).toHaveLength(2);
