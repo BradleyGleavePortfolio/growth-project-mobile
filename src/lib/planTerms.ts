@@ -25,6 +25,9 @@ import { formatCurrencyCents } from "../utils/currency";
 
 export type PlanInterval = "week" | "month" | "year";
 
+/** PAUSE-TRUE: the one line of a plan whose billing is paused (You, Your plans, Membership). Only the server's mark says it. */
+export const BILLING_PAUSED = "Billing is paused. Nothing is charged.";
+
 export interface PurchasablePackage {
   id: string;
   name: string;
