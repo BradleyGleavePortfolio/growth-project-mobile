@@ -1,0 +1,3 @@
+src/services/__tests__/whatSignOutLeaves.test.ts
+src/services/__tests__/authActions.test.ts
+src/services/__tests__/pickedPhotos.test.tsx
