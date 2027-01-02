@@ -18,7 +18,7 @@ const ios = {
 const android = {
   start: () => adb('shell', 'monkey', '-p', APP, '-c', 'android.intent.category.LAUNCHER', '1'),
   stop: () => quiet(() => adb('shell', 'am', 'force-stop', APP)),
-  clean: () => quiet(() => adb('shell', 'pm', 'clear', APP)),
+  clean: () => { quiet(() => adb('shell', 'pm', 'clear', APP)); if (process.env.WALK_MIC) quiet(() => adb('shell', 'pm', 'grant', APP, 'android.permission.RECORD_AUDIO')); }, // the phone's own question cannot be answered from inside the app
   picture: (f) => quiet(() => fs.writeFileSync(f, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 27, timeout: 60000 }))),
   letters: (big) => adb('shell', 'settings', 'put', 'system', 'font_scale', big ? '1.3' : '1.0'),
 };

@@ -56,7 +56,10 @@ jobs:
           EXPO_PUBLIC_WALK_CTRL: https://localhost:8443/__walk
         run: |
           set -a; eval "$(node .github/every-page/env.js | sed "s/=\(.*\)/='\1'/")"; set +a
+          [ "$(openssl x509 -in app/certs/ca.pem -noout -text | grep -c 'Basic Constraints')" = 1 ] || { echo 'the root certificate says one thing twice: no phone trusts it'; exit 1; }
           bash scripts/every-page/bundle.sh app app/walk.apk
+          git apply scripts/every-page/pr1493.patch
+          bash scripts/every-page/bundle.sh app app/walk-1493.apk
           rm app/app.apk
       - name: Hand it to the walks
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -73,9 +76,9 @@ jobs:
       fail-fast: false
       matrix:
         part:
-          - { name: client, who: client }
-          - { name: coach, who: coach }
-          - { name: others, who: 'newclient,nocoach,quiet,noname,noage,welcome,new-client,new-coach' }
+          - { name: voice note, who: client, lists: pages-voice, mic: '1', two: app/walk-1493.apk }
+          - { name: client large letters, who: client, lists: pages-client, letters: '1', crawl: client }
+          - { name: coach large letters, who: coach, lists: pages-coach, letters: '1', crawl: coach }
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -113,12 +116,17 @@ jobs:
         env:
           WALK_PEOPLE: scripts/every-page/standin/people.json
           WALK_WHO: ${{ matrix.part.who }}
-        run: bash scripts/every-page/android.sh app/walk.apk scripts/every-page/pages-client.jsonl scripts/every-page/pages-coach.jsonl scripts/every-page/pages-new.jsonl
+          WALK_LETTERS: ${{ matrix.part.letters }}
+          WALK_CRAWL: ${{ matrix.part.crawl }}
+          WALK_CRAWL_MIN: '12'
+          WALK_MIC: ${{ matrix.part.mic }}
+          WALK_TWO: ${{ matrix.part.two }}
+        run: bash scripts/every-page/android.sh app/walk.apk scripts/every-page/${{ matrix.part.lists }}.jsonl
       - name: Pictures and lists
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: every-page-android-${{ matrix.part.name }}
+          name: every-page-android-${{ strategy.job-index }}
           path: |
             walk
             !walk/log-all.txt

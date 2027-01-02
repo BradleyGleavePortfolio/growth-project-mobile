@@ -31,7 +31,11 @@ done
 say 'fence: shut'
 adb reverse tcp:8443 tcp:8443; adb install -r "$APK" || { say 'INSTALL FAILED'; exit 1; }
 adb logcat -G 16M; adb logcat -c; adb logcat -v time > "$OUT/log-all.txt" & log=$!
-PHONE=android timeout "${WALK_SECONDS:-5400}" node "$HERE/walk.js" "$@" 2>&1 | tee -a "$OUT/console.log"
+if [ -n "${WALK_TWO:-}" ]; then # the same pages in the file as main is, then in the one with a pull request joined in
+  PHONE=android WALK_OUT=$OUT/as-main timeout 1500 node "$HERE/walk.js" "$@" 2>&1 | tee -a "$OUT/console.log"
+  adb logcat -d -t 4000 > "$OUT/as-main/logcat.txt"; adb install -r "$WALK_TWO" || say 'SECOND INSTALL FAILED'
+  PHONE=android WALK_OUT=$OUT/joined timeout 1500 node "$HERE/walk.js" "$@" 2>&1 | tee -a "$OUT/console.log"
+else PHONE=android timeout "${WALK_SECONDS:-5400}" node "$HERE/walk.js" "$@" 2>&1 | tee -a "$OUT/console.log"; fi
 kill $log; adb logcat -d -b crash > "$OUT/log-crash.txt"
 { echo "crashes of the app: $(grep -cE "Process: $APP|>>> $APP <<<" "$OUT/log-crash.txt")"; echo "app did not answer: $(grep -c "ANR in $APP" "$OUT/log-all.txt")"; head -c 200000 "$OUT/log-crash.txt"; echo '--- errors the phone wrote'
   grep -E "FATAL EXCEPTION|Fatal signal|ANR in|E/ReactNativeJS|W/ReactNativeJS|JavascriptException|UnsatisfiedLinkError|NoClassDefFound|ExpoModules" "$OUT/log-all.txt" | cut -c1-500 | sort -k5 -u | head -400; } > "$OUT/crash.txt"
