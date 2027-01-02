@@ -32,12 +32,6 @@ jest.mock('../utils/date', () => ({
 jest.mock('../components/coach/ai-entry/AdjustForClient', () => ({
   AdjustForClientEntry: () => null,
 }));
-const mockRefetch = jest.fn();
-jest.mock('../hooks/useMacros', () => ({
-  useCurrentMacrosForClient: () => ({
-    data: null, isLoading: false, isError: false, refetch: mockRefetch,
-  }),
-}));
 
 const styles = makeStyles(testColors);
 const meals = [
