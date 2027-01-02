@@ -67,14 +67,10 @@ export function whenOf(iso: string, now = new Date()): string {
     return Date.UTC(y, m - 1, dd) / 86_400_000;
   };
   const back = dayNo(now) - dayNo(d);
-  const part = (o: Intl.DateTimeFormatOptions, type: Intl.DateTimeFormatPartTypes) =>
-    new Intl.DateTimeFormat('en-US', { timeZone: tz, ...o }).formatToParts(d).find((p) => p.type === type)?.value ?? '';
-  if (back <= 0) {
-    const clock = { hour: 'numeric', minute: '2-digit', hour12: true } as const;
-    return `${part(clock, 'hour')}:${part(clock, 'minute')}`;
-  }
-  if (back < 7) return part({ weekday: 'short' }, 'weekday');
-  return `${part({ month: 'short' }, 'month')} ${part({ day: 'numeric' }, 'day')}`;
+  // Whole words, not formatToParts: an iPhone does not say which part a weekday or a month alone is.
+  const words = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-US', { timeZone: tz, ...o }).format(d);
+  if (back <= 0) return words({ hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/, '');
+  return words(back < 7 ? { weekday: 'short' } : { month: 'short', day: 'numeric' });
 }
 
 /** The words with each range the server matched marked (bold on the pale green fill), as c10 marks the match. Ranges
