@@ -124,11 +124,14 @@ async function newPerson(who, role) {
     else { let done = false; for (const w of ['Skip tips', 'Skip', 'Continue', 'Start', 'Not now', 'Do this later', 'Maybe later', 'Next', 'Done', 'Got it']) if (has(w)) { await go(['tap', w]); done = true; break; } if (!done) await wait(2500); }
   }
 }
+/** Roman's first pages over Home may come after the sign-in is called done: away with them before a page is looked at. */
+async function tipsAway() { for (let i = 0; i < 3; i++) { const r = await read(); const b = (r?.buttons || []).map((x) => x.label || x.text); const w = b.includes('Skip tips') ? 'Skip tips' : b.includes('Skip') && r.ids?.includes('tour-story-next') ? 'Skip' : null; if (!w) return; await step(['tap', w]); await quiet(5000); } }
 async function open(who, want) {
   if (want.way) { await newPerson(who, want.way); return; }
   const t0 = Date.now();
   if (want.needs && !fill(want.needs).replace(/^\$.*/, '')) { results.push({ who, want: want.route, n: want.n, name: want.name, ok: null, why: ['not opened: nothing to open it with (' + want.needs + ')'], silent: [], pics: [] }); save(); return; }
   await cmd('fresh'); await quiet(10000, 400); await events();
+  await tipsAway();
   for (const s of want.how || []) {
     let a = await step(s); if (!a.ok && !a.gone) { await quiet(8000); a = await step(s); }
     if (!a.ok) { const r = await read(); const ev = await events(); keep(who, want.route, ev); const pic = await snap(`${who}-${want.route}-STOPPED`); results.push({ who, want: want.route, n: want.n, name: want.name, ok: false, why: [`stopped at ${JSON.stringify(s)}: ${a.error}`], silent: verdict(r || { words: [], route: [] }, {}, ev).silent, stands: r?.route, pics: [pic], how: want.how, words: r?.words.slice(0, 80), buttons: r?.buttons.map((b) => b.label || b.text || '#' + b.id).slice(0, 60) }); save(); log('NO ', who, want.route, results.at(-1).why[0]); if (!r) await restart(); return; }
