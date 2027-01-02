@@ -19,7 +19,7 @@ import { groupRecordedMeals } from '../../../utils/coach/foodReview';
 import { bucketDateLocal, formatDate, getTodayString } from '../../../utils/date';
 import { plusDays, weekdayName } from '../../client/habits/ring/ringModel';
 import { firstOf } from '../client-detail/StyleCFile';
-import { daySum, mealsOfDay, weeksBack, windowFor, WEEKS } from './clientFood';
+import { daySum, mealsOfDay, SOFT, weeksBack, windowFor, WEEKS } from './clientFood';
 import { FastCard } from './FastCard';
 import { MealSheet } from './MealSheet';
 import { MealStop } from './MealStop';
@@ -31,6 +31,7 @@ export type ClientFoodParamList = { ClientFood: { clientId: string; clientName: 
 type Params = ClientFoodParamList['ClientFood'];
 
 const CAP = 1.3;
+const EDGE = 20;
 
 export default function ClientFoodScreen() {
   const { params } = useRoute<RouteProp<ClientFoodParamList, 'ClientFood'>>();
@@ -87,13 +88,15 @@ function ClientFood({ clientId, clientName, today: known }: Params) {
         </>
       )}
       footer={weeksBack(before, today) < WEEKS ? (
-        <PrimaryButton testID="food-day-before" icon="chevron-back" label={formatDate(before)} onPress={() => go(before)} />
+        <View style={[s.foot, { borderTopColor: sc.border }]}>
+          <PrimaryButton testID="food-day-before" icon="chevron-back" label={formatDate(before)} onPress={() => go(before)} />
+        </View>
       ) : undefined}
     >
       <View accessible accessibilityRole="header" accessibilityLabel={formatDate(day)}>
         <Text maxFontSizeMultiplier={CAP} style={[s.weekday, { color: sc.textPrimary }]}>{weekdayName(day)}</Text>
       </View>
-      <Text maxFontSizeMultiplier={CAP} style={[s.sum, soft]}>{meals.length ? daySum(byDay.get(day) ?? [], goal) : formatDate(day, 'long')}</Text>
+      <Text maxFontSizeMultiplier={CAP} style={[s.sum, SOFT, { color: sc.textPrimary }]}>{meals.length ? daySum(byDay.get(day) ?? [], goal) : formatDate(day, 'long')}</Text>
       {meals.length && goalFailed ? <Text maxFontSizeMultiplier={CAP} style={[s.small, soft]}>Target unavailable. Pull down to try again.</Text> : null}
 
       {error ? (
@@ -131,9 +134,10 @@ function ClientFood({ clientId, clientName, today: known }: Params) {
 }
 
 const s = StyleSheet.create({
-  page: { paddingHorizontal: 20, paddingTop: 10 },
+  page: { paddingHorizontal: EDGE, paddingTop: 10 },
+  foot: { marginHorizontal: -layout.gutter, marginTop: -layout.footerTopGap, paddingHorizontal: EDGE, paddingTop: layout.footerTopGap, borderTopWidth: 1 },
   client: { ...typography.bodyMd, fontSize: 15, lineHeight: 21, letterSpacing: 0, textAlign: 'center' },
-  chat: { width: layout.touchMin, height: layout.touchMin, alignItems: 'center', justifyContent: 'center' },
+  chat: { width: layout.touchMin, height: layout.touchMin, alignItems: 'flex-end', justifyContent: 'center', paddingRight: 6, marginRight: -8 }, // as far in as Back
   weekday: { fontFamily: 'CormorantGaramond_500Medium', fontSize: 40, lineHeight: 50 },
   sum: { ...typography.body, fontSize: 15, lineHeight: 21, letterSpacing: 0, fontVariant: ['tabular-nums'] },
   small: { ...typography.bodySmall, marginTop: 4 },

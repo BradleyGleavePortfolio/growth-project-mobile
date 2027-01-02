@@ -7,7 +7,7 @@ import { layout, radius, typography } from '../../../theme/tokens';
 import { PrimaryButton } from '../../../ui/buttons/PrimaryButton';
 import { useScreenInsets } from '../../../ui/layout/Screen';
 import { eatenWords } from '../../../utils/coach/eatenWords';
-import { foodNumbers, kcalWords, mealNumbers, type EatenMeal } from './clientFood';
+import { foodNumbers, kcalWords, mealNumbers, SOFT, type EatenMeal } from './clientFood';
 
 const CAP = 1.3;
 
@@ -15,7 +15,7 @@ export function MealSheet({ meal, first, onClose, onMessage }: { meal: EatenMeal
   const sc = useTheme().semanticColors;
   const bottom = useScreenInsets().bottom;
   const ink = { color: sc.textPrimary };
-  const soft = { color: sc.textMuted };
+  const soft = [ink, SOFT];
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <View style={[s.dim, { backgroundColor: sc.overlay }]}>
@@ -23,7 +23,7 @@ export function MealSheet({ meal, first, onClose, onMessage }: { meal: EatenMeal
         <View style={[s.sheet, { backgroundColor: sc.bgPrimary, paddingBottom: Math.max(bottom, 16) + 8 }]} accessibilityViewIsModal testID="meal-sheet">
           <View style={[s.grab, { backgroundColor: sc.border }]} />
           <View style={s.top}>
-            <Text maxFontSizeMultiplier={CAP} style={[s.small, soft]}>{meal.time}</Text>
+            <Text maxFontSizeMultiplier={CAP} style={[s.small, { color: sc.textMuted }]}>{meal.time}</Text>
             <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" style={s.close}>
               <Ionicons name="close" size={22} color={sc.textPrimary} />
             </Pressable>

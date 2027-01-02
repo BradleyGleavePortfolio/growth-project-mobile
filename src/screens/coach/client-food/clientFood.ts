@@ -20,6 +20,8 @@ export type FoodDays = 7 | 14 | 30 | 90;
 export const weeksBack = (day: string, today: string) => Math.floor((Date.parse(today) - Date.parse(day)) / (7 * DAY_MS));
 /** How many days to ask for, so that every date of that week has its answer. */
 export const windowFor = (week: number): FoodDays => ([7, 14, 30] as const).find((days) => days >= 7 * week + 7) ?? 90;
+/** The quieter ink of what is read after the large letters. */
+export const SOFT = { opacity: 0.82 };
 /** The space beside the seven dates: 12 points, and less on a narrow phone, where each date needs its 44. */
 export const dateEdge = (width: number) => Math.min(12, Math.floor((width - 7 * 44) / 2));
 

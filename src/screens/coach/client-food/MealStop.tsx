@@ -9,7 +9,7 @@ import { useTheme } from '../../../theme/ThemeProvider';
 import { layout, typography } from '../../../theme/tokens';
 import { HapticService } from '../../../ui/haptics/haptics.service';
 import { eatenWords } from '../../../utils/coach/eatenWords';
-import { kcalWords, type EatenMeal } from './clientFood';
+import { kcalWords, SOFT, type EatenMeal } from './clientFood';
 
 const CAP = 1.3;
 const TIME = 68; // the widest time at 13 points, "12:59 AM", and its space
@@ -57,7 +57,7 @@ export function MealStop({ meal: { name, time, foods }, timed, last, onOpen, onP
           <Text maxFontSizeMultiplier={CAP} style={[s.kcal, { color: sc.textPrimary }]}>{kcal}</Text>
           <Ionicons name="chevron-forward" size={14} color={sc.textMuted} />
         </View>
-        <Text maxFontSizeMultiplier={CAP} style={[s.eaten, { color: sc.textPrimary }]}>{eaten}</Text>
+        <Text maxFontSizeMultiplier={CAP} style={[s.eaten, SOFT, { color: sc.textPrimary }]}>{eaten}</Text>
         {foods.map((food) => (food.photo ? <MealPhoto key={`${food.id}:${food.photo.url ?? 'none'}`} id={food.id} photo={food.photo} onError={onPhotoError} /> : null))}
         {notes.map((note) => <Text key={note.id} maxFontSizeMultiplier={CAP} style={[s.note, { color: sc.textMuted }]}>{note.words}</Text>)}
       </View>
@@ -75,7 +75,7 @@ const s = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: -4 },
   name: { flex: 1, fontFamily: 'CormorantGaramond_500Medium', fontSize: 22, lineHeight: 28 },
   kcal: { ...typography.bodySmall, fontFamily: 'Inter_500Medium', fontWeight: '500', fontVariant: ['tabular-nums'] },
-  eaten: { ...typography.body, fontSize: 15, lineHeight: 22, letterSpacing: 0, opacity: 0.82 },
+  eaten: { ...typography.body, fontSize: 15, lineHeight: 22, letterSpacing: 0 },
   photo: { marginTop: 8 },
   note: { ...typography.bodySmall, fontSize: 13, lineHeight: 19, marginTop: 4 },
 });
