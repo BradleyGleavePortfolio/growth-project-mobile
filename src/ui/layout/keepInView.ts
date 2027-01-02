@@ -7,6 +7,7 @@ import {
   type FlatList, type HostInstance, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollView, type View,
 } from 'react-native';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { THREAD_PAGE } from '../../components/messaging/threadPage';
 
 type Scrolled = NativeSyntheticEvent<NativeScrollEvent>;
 const NEAR = 40; // a reader this close to the newest message is reading it
@@ -23,6 +24,9 @@ const ABOVE = 12; // the room left over a search that goes to the top
  * full page or more: a shorter one never loads older messages, and an iPhone would move a page that fits on the screen
  * under its own top, where a new message at the bottom moves every row up. `onNewest` hears when the reader leaves the
  * newest message and is back.
+ *
+ * SPEED-13: the whole first page is drawn in one go. Ten rows at a time, a full chat opened on its oldest message and ran down
+ * to the newest in ten steps.
  */
 export function useNewestInView<Item>(list: RefObject<FlatList<Item> | null>, holds = false, onNewest?: (now: boolean) => void) {
   const reduced = useReducedMotion();
@@ -68,7 +72,7 @@ export function useNewestInView<Item>(list: RefObject<FlatList<Item> | null>, ho
   }, [isAtNewest, toEnd]);
   const onLayout = useCallback((e: LayoutChangeEvent) => { size.current.height = e.nativeEvent.layout.height; follow(); }, [follow]);
   const onContentSizeChange = useCallback((_width: number, content: number) => { size.current.content = content; follow(); }, [follow]);
-  return { toNewest, showNewest, keepPlace: { onLayout, onContentSizeChange, onScroll, scrollEventThrottle: 16, maintainVisibleContentPosition: holds ? KEEP_FIRST : undefined } };
+  return { toNewest, showNewest, keepPlace: { initialNumToRender: THREAD_PAGE, onLayout, onContentSizeChange, onScroll, scrollEventThrottle: 16, maintainVisibleContentPosition: holds ? KEEP_FIRST : undefined } };
 }
 const KEEP_FIRST = { minIndexForVisible: 0 }; // the first message in view stays where it is when rows are added over it
 
