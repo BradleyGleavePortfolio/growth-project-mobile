@@ -10,6 +10,7 @@ import type { PastMeal } from '../../hooks/useFoodBrowse';
 import { formatPortion } from './quickLog';
 import { mapLogEntryToFood, type RawLogEntry } from './mapFoodItem';
 import { shownFor } from './queuedDay';
+import { addDays } from '../date';
 
 /** MEAL-FOODS-EAT-M: one food of a meal as a client's page says it; the coach's lines bring their four numbers too. */
 export type MealFood = { name: string; portion: string } & Pick<MealTemplateItem, 'kcal' | 'protein_g' | 'carbs_g' | 'fats_g'>;
@@ -58,6 +59,12 @@ export interface PastDay {
     logged_at?: string | null;
   }>;
 }
+
+/** The seven days before `date`, newest first: what a usual day is built from. */
+export const weekBefore = (date: string) => Array.from({ length: 7 }, (_, i) => addDays(date, -(i + 1)));
+/** FOOD-DAYS: of several reads of such weeks, the newest read of each day. */
+export const newestReads = (reads: Array<{ at: number; days?: PastDay[] }>) =>
+  new Map([...reads].sort((a, b) => a.at - b.at).flatMap((r) => (r.days ?? []).map((d) => [d.date, d] as const)));
 
 const DAY_MEALS: MealType[] = ['breakfast', 'lunch', 'snack', 'dinner'];
 const RANK: Record<SlotLabel, number> = { breakfast: 0, preworkout: 1, lunch: 2, snack: 3, postworkout: 4, dinner: 5 };

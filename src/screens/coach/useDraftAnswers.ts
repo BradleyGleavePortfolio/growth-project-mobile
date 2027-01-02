@@ -1,13 +1,17 @@
 /**
- * DRAFTS-ANSWERS-M: what became of Approve and Reject on Roman's drafts page, card by card.
+ * DRAFTS-ANSWERS-M: what became of Approve and Decline on Roman's drafts page, card by card.
  *
  * Each tap is one save in the app's mutation cache, by its draft's id: it runs while the coach answers another card, it
  * is still known when the page is left and opened again, and a sign-out empties it. A save that failed ends with its
  * sentence. One the server took, or had decided before, ends with the list read that began after it. Taken, its card
  * leaves the kept list at once; decided before, it is still being answered until that read, so it never stands there as
  * if nobody had tapped.
+ *
+ * REFINE-2-3: how each answer ended is told to the page that is open then (answerEnded, useDoneLine), also when it was
+ * tapped before the page was left. The plan changes' own cards (PathChangeDraftCard) tell theirs the same way.
  */
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AccessibilityInfo } from 'react-native';
 import { hashKey, useMutation, useMutationState, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { coachAiExecutionApi } from '../../api/coachAiExecutionApi';
 import type { AiActionDraftRow, ListPendingResponse } from '../../api/types/coachAiExecution';
@@ -17,10 +21,16 @@ import { isConnectionFailure } from '../../ui/states/QuietStates';
 export type DraftDecision = 'approve' | 'reject';
 /** On its way with one of the two, or failed with one sentence. */
 export interface DraftAnswer { busy?: DraftDecision; failed?: string }
-interface Tap { id: string; decision: DraftDecision }
+/** `to`: the client's first name. */
+interface Tap { id: string; decision: DraftDecision; to: string; tappedAt: number }
+
+/** One answer has ended. `line`: what an approval the server took did; null for every other end. */
+export interface AnswerEnd { id: string; tappedAt: number; line: string | null }
+const hearers = new Set<(end: AnswerEnd) => void>();
+export const answerEnded = (end: AnswerEnd): void => hearers.forEach((hear) => hear(end));
 
 const NO_ANSWER = 'No answer yet. Check your connection, then tap again.';
-const FOR_GOOD = 'This draft can no longer be approved. Reject it to clear the list.';
+const FOR_GOOD = 'This draft can no longer be approved. Decline it to clear the list.';
 const NOT_WORKED = 'That did not work. Try again in a moment.';
 
 const ANSWERS = ['coach-draft-answer'] as const;
@@ -50,7 +60,7 @@ export function useDraftAnswers(rows: readonly AiActionDraftRow[] | undefined) {
   const { mutate } = useMutation({
     mutationKey: ANSWERS,
     gcTime: Infinity,
-    mutationFn: async ({ id, decision }: Tap): Promise<string | null> => {
+    mutationFn: async ({ id, decision, to, tappedAt }: Tap): Promise<string | null> => {
       let failed: string | null = null;
       let taken = false;
       try {
@@ -68,8 +78,12 @@ export function useDraftAnswers(rows: readonly AiActionDraftRow[] | undefined) {
           { updatedAt: qc.getQueryState(LIST)?.dataUpdatedAt });
       }
       void qc.invalidateQueries({ queryKey: LIST });
+      // An approved workout, meal plan or nudge reaches the client (backend materialisers): "Sent to" is true of all three.
+      answerEnded({ id, tappedAt, line: taken && decision === 'approve' ? `Sent to ${to}` : null });
       if (!list) return failed;
-      return (await list)?.drafts?.some((d) => d.id === id) ? NOT_WORKED : null;
+      if (!(await list)?.drafts?.some((d) => d.id === id)) return null;
+      answerEnded({ id, tappedAt, line: null });
+      return NOT_WORKED;
     },
   });
   const taps = useMutationState({
@@ -88,9 +102,27 @@ export function useDraftAnswers(rows: readonly AiActionDraftRow[] | undefined) {
   }, [qc, rows, taps]);
 
   /** One answer at a time for one card. */
-  const answer = useCallback((id: string, decision: DraftDecision) => {
+  const answer = useCallback((id: string, decision: DraftDecision, to: string) => {
     if (qc.isMutating({ mutationKey: ANSWERS, predicate: (m) => (m.state.variables as Tap | undefined)?.id === id })) return;
-    mutate({ id, decision });
+    mutate({ id, decision, to, tappedAt: Date.now() });
   }, [qc, mutate]);
   return { answers, answer };
+}
+
+/**
+ * The line for the last approval the server took, spoken once. It stays until an answer tapped after it came has ended,
+ * or the page is left (`front` false); one answer's end takes back its own line too.
+ */
+export function useDoneLine(front: boolean): string | null {
+  const [done, setDone] = useState<{ id: string; line: string; cameAt: number } | null>(null);
+  useEffect(() => {
+    if (!front) return undefined;
+    const hear = ({ id, tappedAt, line }: AnswerEnd) => {
+      if (line) AccessibilityInfo.announceForAccessibility(line);
+      setDone((old) => (line ? { id, line, cameAt: Date.now() } : old && (old.id === id || old.cameAt <= tappedAt) ? null : old));
+    };
+    hearers.add(hear);
+    return () => { hearers.delete(hear); setDone(null); };
+  }, [front]);
+  return done?.line ?? null;
 }

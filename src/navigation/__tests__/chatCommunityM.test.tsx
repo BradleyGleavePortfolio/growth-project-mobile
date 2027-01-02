@@ -888,6 +888,14 @@ describe('CHAT-COMMUNITY-M: the coach chat tab opens the Community spaces', () =
       expect(shown(await openHome())).toEqual(counted(said));
     });
 
+    it('INBOX-LOOK: with the largest letters the number in the bar keeps the size its dot is made for', async () => {
+      const { StyleSheet } = require('react-native');
+      server(140);
+      const view = await openHome();
+      const inDot = view.getAllByText('99+', { includeHiddenElements: true }).filter((t) => (StyleSheet.flatten(t.props.style) as { fontSize?: number }).fontSize === 11);
+      expect(inDot.map((t) => t.props.allowFontScaling)).toEqual([false]);
+    });
+
     it.each([true, false])('(messaging_core_v2 %s) the row opens the list, a row there the chat; two times Back is the spaces, and what was read is gone from both', async (v2) => {
       mockServer.v2 = v2;
       server(1);

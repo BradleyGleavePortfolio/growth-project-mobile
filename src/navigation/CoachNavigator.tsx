@@ -1096,6 +1096,7 @@ export default function CoachNavigator() {
             ? `Messages, ${unreadBadge}`
             : 'Messages',
           tabBarBadge: unreadBadge,
+          tabBarAllowFontScaling: false, // reaches only the number, so it stays inside its dot; the labels are FitText above
           // Quiet forest count instead of the default red dot (no status hue).
           tabBarBadgeStyle: {
             backgroundColor: sc.accent,
