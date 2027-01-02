@@ -102,6 +102,8 @@ interface Props {
   saved?: SavedPart;
   /** BOWL-PHONE: the restaurant builder's door, under the search box. */
   underSearch?: React.ReactNode;
+  /** ROMAN-LOGS-M: opened from the box in Roman's chat: its own title, no photo of a meal, and the word on the manual form's button. */
+  fromBox?: { title?: string; manualLabel?: string };
 }
 
 const nowMinutes = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
@@ -170,10 +172,10 @@ export default function FoodSearchModal(props: Props) {
   useEffect(() => (visible ? closeMealPhoto : undefined), [visible]);
   useEffect(() => { mealPhotoFollows(activeMealType); }, [activeMealType]);
   const [photoMenu, setPhotoMenu] = useState(false);
-  const onMealPhoto = mealPhotoOffered() ? () => { if (!mealPhotoBusy()) setPhotoMenu(true); } : undefined;
+  const onMealPhoto = !props.fromBox && mealPhotoOffered() ? () => { if (!mealPhotoBusy()) setPhotoMenu(true); } : undefined;
 
   // PLAN-SWAPS-M (R4, C_something): a plan meal's Something else has its own title and no meal line.
-  const head = props.planMeal ? 'Something else' : title;
+  const head = props.planMeal ? 'Something else' : props.fromBox?.title ?? title;
   const mealLine = props.planMeal ? null : at;
   // Over the foods these two scroll with them: standing still they left no room for a food with text at 200 percent.
   const over = (
@@ -263,6 +265,7 @@ export default function FoodSearchModal(props: Props) {
                       onSubmit={onManualLog}
                       carbsFatOptional={props.carbsFatOptional}
                       saving={props.saving}
+                      confirmLabel={props.fromBox?.manualLabel}
                     />
                   )}
                 </View>

@@ -34,6 +34,8 @@ export interface RomanMessageBubbleProps {
   reduceMotion?: boolean;
   /** Hold on Roman's reply: opens the message menu (Reply, Copy, Report). */
   onLongPress?: (message: RomanMessage) => void;
+  /** ROMAN-LOGS-M: the box that logs a meal, under Roman's words, or in their place where the server says so. */
+  box?: React.ReactNode;
   testID?: string;
 }
 
@@ -88,6 +90,7 @@ function RomanMessageBubbleComponent({
   reveal = false,
   reduceMotion = false,
   onLongPress,
+  box,
   testID,
 }: RomanMessageBubbleProps): React.ReactElement {
   const { semanticColors: c } = useTheme();
@@ -138,7 +141,7 @@ function RomanMessageBubbleComponent({
           <RomanAvatar crop="neutral" size={22} testID="roman-bubble-avatar" />
           <Text style={[styles.speakerLabel, { color: c.textMuted }]}>ROMAN</Text>
         </View>
-        <Pressable
+        {box && message.logBox?.replaces_text ? null : <Pressable
           style={({ pressed }) => [styles.assistantBody, pressed && hold ? styles.held : null]}
           onLongPress={hold}
           delayLongPress={HOLD_MS}
@@ -171,7 +174,8 @@ function RomanMessageBubbleComponent({
           {message.interrupted ? (
             <RomanInterruptedNote testID={testID ? `${testID}-interrupted` : undefined} />
           ) : null}
-        </Pressable>
+        </Pressable>}
+        {box}
         {crisis ? (
           <Animated.View style={[styles.crisis, { opacity: opacities.current[blocks.length] }]}>
             <RomanCrisisActions actions={crisis} testID={testID ? `${testID}-crisis` : undefined} />

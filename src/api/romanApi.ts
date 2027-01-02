@@ -73,6 +73,7 @@ import {
   toSafetyActions,
   type RomanSafetyAction,
 } from './romanSafetyActions';
+import { logBoxOf, ROMAN_LOG_BOX_HEADER, type RomanLogBox } from './romanLogBox';
 import { captureError } from '../services/sentry';
 import { romanRequiresCoachFromHttp, romanRequiresCoachOf } from '../lib/ai/romanRequiresCoach';
 import {
@@ -145,6 +146,8 @@ export const RomanWireMessageSchema = z
     interrupted: z.boolean(),
     createdAt: z.string().datetime({ offset: true }),
     safety_actions: RomanSafetyActionsWireSchema,
+    /** ROMAN-LOGS-M: only for a read that asked for the log box (ROMAN_LOG_BOX_HEADER); read by logBoxOf. */
+    copilot: z.unknown().optional(),
   })
   .strict();
 export type RomanWireMessage = z.infer<typeof RomanWireMessageSchema>;
@@ -158,11 +161,14 @@ export interface RomanMessage {
   createdAt: string;
   /** CRISIS-BTN: set only on a reply the server marked (Roman's fixed crisis reply). */
   safetyActions?: RomanSafetyAction[];
+  /** ROMAN-LOGS-M: the box that logs a meal. Never on a reply the server marked with safety actions. */
+  logBox?: RomanLogBox;
 }
 
 /** Validate + map a single wire message into the internal UI shape. */
-function toMessage(wire: RomanWireMessage): RomanMessage {
+function toMessage(wire: RomanWireMessage, readAt: number): RomanMessage {
   const safetyActions = toSafetyActions(wire.safety_actions);
+  const logBox = wire.safety_actions?.length ? undefined : logBoxOf(wire.copilot, readAt);
   return {
     id: wire.id,
     role: toUiRole(wire.role),
@@ -170,6 +176,7 @@ function toMessage(wire: RomanWireMessage): RomanMessage {
     interrupted: wire.interrupted,
     createdAt: wire.createdAt,
     ...(safetyActions ? { safetyActions } : {}),
+    ...(logBox ? { logBox } : {}),
   };
 }
 
@@ -407,17 +414,20 @@ export async function openOrResumeSession(
  */
 export async function listMessages(
   sessionId: string,
-  opts: { cursor?: string; limit?: number } = {},
+  opts: { cursor?: string; limit?: number; logBox?: boolean } = {},
 ): Promise<RomanMessagePage> {
   const params: { cursor?: string; limit?: number } = {};
   if (opts.cursor != null && opts.cursor !== '') params.cursor = opts.cursor;
   if (opts.limit != null) {
     params.limit = Math.min(Math.max(1, Math.trunc(opts.limit)), ROMAN_MESSAGES_MAX_LIMIT);
   }
+  const readAt = Date.now();
+  const asks = safetyActionsConfig();
   try {
     const res = await api.get(`/roman/sessions/${encodeURIComponent(sessionId)}/messages`, {
       params,
-      ...safetyActionsConfig(),
+      ...asks,
+      ...(opts.logBox ? { headers: { ...asks.headers, ...ROMAN_LOG_BOX_HEADER } } : {}),
     });
     const parsed = RomanWireMessagePageSchema.safeParse(res.data);
     if (!parsed.success) {
@@ -428,7 +438,7 @@ export async function listMessages(
     // Map the validated wire roles ('roman') to the internal UI role
     // ('assistant') AFTER the strict boundary, never before.
     return {
-      messages: parsed.data.messages.map(toMessage),
+      messages: parsed.data.messages.map((m) => toMessage(m, readAt)),
       nextCursor: parsed.data.nextCursor,
     };
   } catch (err) {
@@ -494,6 +504,8 @@ export interface RomanAssistantReply {
   safetyActions?: RomanSafetyAction[];
   /** COPILOT-M2: the raw `copilot` field of the done frame (Path Copilot surface only). */
   copilot?: unknown;
+  /** ROMAN-LOGS-M: the log box of this answer (the chat asked for it). */
+  logBox?: RomanLogBox;
 }
 
 /**
@@ -566,7 +578,7 @@ export function parseSseChunks(
 export async function sendMessage(
   sessionId: string,
   content: string,
-  opts: { copilot?: boolean; idempotencyKey?: string } = {},
+  opts: { copilot?: boolean; logBox?: boolean; idempotencyKey?: string } = {},
 ): Promise<RomanAssistantReply> {
   const token = await secureStorage.getItem('supabase_token');
   const url = `${env.API_URL}/roman/sessions/${encodeURIComponent(sessionId)}/messages`;
@@ -585,7 +597,7 @@ export async function sendMessage(
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...safetyActionsHeaders(),
         // COPILOT-M2: only the Path Copilot surface opts in (b#1129 contract).
-        ...(opts.copilot ? { 'x-roman-copilot': '1' } : {}),
+        ...(opts.copilot ? { 'x-roman-copilot': '1' } : opts.logBox ? ROMAN_LOG_BOX_HEADER : {}),
         // SEND-ONCE-PHONE: the draft's send-once key, a header only (never a body field).
         ...(opts.idempotencyKey ? { 'Idempotency-Key': opts.idempotencyKey } : {}),
       },
@@ -714,12 +726,14 @@ export async function sendMessage(
       );
     }
     const safetyActions = toSafetyActions(done.safety_actions);
+    const logBox = opts.logBox && !done.safety_actions?.length ? logBoxOf(done.copilot, Date.now()) : undefined;
     return {
       text: done.text ?? '',
       messageId: done.messageId,
       interrupted: done.interrupted === true,
       ...(safetyActions ? { safetyActions } : {}),
       ...(done.copilot != null ? { copilot: done.copilot } : {}),
+      ...(logBox ? { logBox } : {}),
     };
   } catch (err) {
     if (err instanceof RomanApiError || err instanceof RomanWireError) throw err;

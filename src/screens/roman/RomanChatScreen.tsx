@@ -84,6 +84,11 @@ import {
   ROMAN_AI_ON_ASK_AGAIN,
 } from '../../components/roman/romanVoice';
 import { useRomanChat } from './useRomanChat';
+import RomanLogBox from './logbox/RomanLogBox';
+import { MoreBelow, useLogBoxPlace } from './logbox/logBoxPlace';
+import { spokenBox } from '../../utils/log/logBox';
+import { openFood } from '../../navigation/openFood';
+import { useClientStore } from '../../store/clientStore';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { logger } from '../../utils/logger';
 import { authEpoch, onAuthEpochChange } from '../../services/accountBinding';
@@ -188,6 +193,7 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
     reload,
     loadOlder,
     send,
+    readBoxes,
     clearSendError,
   } = useRomanChat(surface);
   // CHAT-DISCARD (owner 10-21): half-typed text stays with this chat on the device (src/lib/chatDrafts.ts).
@@ -363,12 +369,14 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
   // when the keyboard opens, so the latest message is never stranded (U3). Android shortens the list after that event:
   // while the keyboard is up the list follows its latest message as it shortens, until the reader scrolls.
   const followLatest = useRef(false);
+  // ROMAN-LOGS-M: a new box that logs a meal opens at its top, and the chat stands still while a finger works in a box.
+  const place = useLogBoxPlace({ list: listRef, last: messages[messages.length - 1], toEnd: scrollToLatest, isStill: reduceMotion });
   useEffect(() => {
-    scrollToLatest();
+    place.onNew();
   }, [messages.length, sending, scrollToLatest]);
 
   useEffect(() => {
-    const show = Keyboard.addListener('keyboardDidShow', () => { followLatest.current = true; scrollToLatest(); });
+    const show = Keyboard.addListener('keyboardDidShow', () => { if (place.isInBox()) return; followLatest.current = true; scrollToLatest(); });
     const hide = Keyboard.addListener('keyboardDidHide', () => { followLatest.current = false; });
     return () => { show.remove(); hide.remove(); };
   }, [scrollToLatest]);
@@ -390,7 +398,7 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
           Keyboard.dismiss();
         }
         AccessibilityInfo.announceForAccessibility(
-          `${ROMAN_REPLY_ANNOUNCE_PREFIX}${m.content}`,
+          `${ROMAN_REPLY_ANNOUNCE_PREFIX}${m.logBox ? spokenBox(m.content, m.logBox) : m.content}`,
         );
       }
       break;
@@ -634,6 +642,16 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
 
   // B30: the reply that arrives after a send fades in like reading.
   const freshId = useRomanReveal(messages, sending);
+  // ROMAN-LOGS-M: "See it in Food" opens Food on the day of the box, read anew.
+  const onSeeFood = useCallback((day: string) => {
+    if (user?.id) void useClientStore.getState().loadDayData(user.id, day);
+    const tabs = navigation?.getParent?.() ?? navigation;
+    if (tabs) openFood(tabs as unknown as Parameters<typeof openFood>[0]);
+  }, [navigation, user?.id]);
+  // Back in the chat, a food of a box may have been changed or taken out on Food: the boxes are read again.
+  const hasBox = messages.some((m) => !!m.logBox);
+  useEffect(() => (hasBox ? navigation?.addListener?.('focus', () => { void readBoxes(); }) : undefined), [hasBox, navigation, readBoxes]);
+  const { onTouched, onPlaced, onSheet } = place;
   const renderItem = useCallback(
     ({ item }: ListRenderItemInfo<RomanMessage>) => (
       <RomanMessageBubble
@@ -641,10 +659,14 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
         reveal={item.id === freshId}
         reduceMotion={reduceMotion}
         onLongPress={canHold && item.role === 'assistant' ? onHold : undefined}
+        box={item.logBox ? (
+          <RomanLogBox box={item.logBox} userId={user?.id} readBoxes={readBoxes} onSeeFood={onSeeFood} onTouched={onTouched}
+            onPlaced={onPlaced} onSheet={onSheet} onHold={canHold ? () => onHold(item) : undefined} />
+        ) : undefined}
         testID={`roman-message-${item.id}`}
       />
     ),
-    [freshId, reduceMotion, onHold, canHold],
+    [freshId, reduceMotion, onHold, canHold, user?.id, readBoxes, onSeeFood, onTouched, onPlaced, onSheet],
   );
 
   // ROMAN-RETRY-B-M (#203-E41, "Roman's place, held"): the line that sat in a row under the list is Roman's card at
@@ -772,9 +794,12 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
             keyboardDismissMode="interactive"
             onEndReachedThreshold={0.4}
             onEndReached={nextCursor != null ? loadOlder : undefined}
-            onContentSizeChange={scrollToLatest}
-            onLayout={() => { if (followLatest.current) scrollToLatest(); }}
-            onScrollBeginDrag={() => { followLatest.current = false; }}
+            onContentSizeChange={place.onContentSizeChange}
+            onLayout={(e) => { place.onLayout(e); if (followLatest.current) scrollToLatest(); }}
+            onScroll={place.onScroll}
+            onScrollToIndexFailed={place.onNoPlace}
+            scrollEventThrottle={32}
+            onScrollBeginDrag={() => { followLatest.current = false; place.onDrag(); }}
             // Expose the thread as a list so assistive tech communicates the
             // navigational structure; each row carries role="listitem" in
             // RomanMessageBubble (R3 P1-3). The ARIA `role` prop is used (not
@@ -805,6 +830,7 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
             testID="roman-message-list"
           />
         )}
+        {place.isMoreBelow ? <MoreBelow onPress={place.goToEnd} /> : null}
 
         {sending ? <RomanTypingIndicator testID="roman-typing" /> : null}
 
