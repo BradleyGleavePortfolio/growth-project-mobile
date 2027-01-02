@@ -30,6 +30,7 @@ interface MessagePreviewRowProps {
   preview: string;
   lastMessageAt: string;
   unreadCount: number;
+  /** The client wrote last. */
   isCoachTurn: boolean;
   onPress: () => void;
   testID?: string;
@@ -88,9 +89,7 @@ export default function MessagePreviewRow({
           style={[styles.preview, unreadCount > 0 && styles.previewUnread]}
           numberOfLines={2}
         >
-          {isCoachTurn && unreadCount === 0
-            ? `You: ${preview}`
-            : preview}
+          {isCoachTurn ? preview : `You: ${preview}`}
         </Text>
       </View>
 

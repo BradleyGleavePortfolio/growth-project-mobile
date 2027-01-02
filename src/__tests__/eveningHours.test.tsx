@@ -130,7 +130,9 @@ it.each([
   [LA, [2027, 2, 12, 23, 30], [2027, 2, 14, 9], 'Unlocks in 2 days'],
   [LA, [2027, 0, 31, 1, 0], [2027, 1, 1, 13], 'Unlocks tomorrow'],
   [BERLIN, [2027, 1, 1, 0, 30], [2027, 1, 2, 13], 'Unlocks tomorrow'],
+  [LA, [2027, 0, 30, 9, 0], [2027, 0, 30, 10], 'Unlocks in 1 hour'],
 ])('%s %j: a piece of the plan for %j', (zone, clock, opens, words) => {
+  Reflect.deleteProperty(Intl, 'RelativeTimeFormat'); // PHONE-ONLY: a phone's engine has none
   setZone(zone);
   jest.setSystemTime(at(clock));
   expect(formatUnlockAt(at(opens).toISOString())).toBe(words);
