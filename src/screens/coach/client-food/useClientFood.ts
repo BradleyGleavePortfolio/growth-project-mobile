@@ -14,7 +14,7 @@ import { usableZone, type FoodDays } from './clientFood';
 interface Read {
   meals: RecordedFoodEntry[];
   fasts: ClientFast[];
-  /** The client's, when the server names one that this phone knows. */
+  /** The one the server names, when this phone knows it (clientFood.ts). */
   zone: string | null;
   /** So many days it holds. */
   days: FoodDays;
