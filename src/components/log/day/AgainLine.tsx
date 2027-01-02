@@ -1,7 +1,7 @@
 /**
  * USUAL-AGAIN: the dark line at the foot of Food after a meal was logged again with one tap, with its Undo. The tap may stand far
- * under the top of the page, where "... added to Dinner." is said for every other food. It goes by itself, for a screen reader only
- * with the next log, another day or leaving the page.
+ * under the top of the page, where "... added to Dinner." is said for every other food. It goes by itself; for a screen reader the
+ * Undo waits for the next log, another day or leaving the page.
  */
 import React, { useEffect, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -18,7 +18,7 @@ export default function AgainLine({ text, failed, onUndo, onOver }: { text: stri
   return (
     <View style={s.foot} pointerEvents="box-none">
       <SpaceToast text={text} action={failed ? 'Try again' : 'Undo'} onAction={onUndo} stack={!!onUndo && (failed || fontScale > 1.3)}
-        onTimeout={spoken === false ? onOver : undefined} testID="food-again" />
+        onTimeout={spoken === false || !onUndo ? onOver : undefined} testID="food-again" />
     </View>
   );
 }

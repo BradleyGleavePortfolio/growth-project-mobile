@@ -182,7 +182,7 @@ it('the signal came back before Undo and the meal was sent: Undo takes it off th
   expect(eaten()).toEqual([]);
 });
 
-it('the line goes by itself after a while, and stays for a client with a screen reader', async () => {
+it('the line goes by itself after a while, and its Undo waits for a client with a screen reader', async () => {
   const time = jest.spyOn(global, 'setTimeout');
   await open();
   await press('food-day-repeat-dinner');
@@ -200,4 +200,9 @@ it('the line goes by itself after a while, and stays for a client with a screen 
   await press('food-day-repeat-lunch');
   await line('1 food added to Lunch.');
   expect(over()).toBeUndefined();
+  // Once there is nothing to undo, the line goes for everyone.
+  await press('food-again-action');
+  await line('Removed from Lunch.');
+  await act(async () => { over()?.(); });
+  expect(toast()).toBeNull();
 });
