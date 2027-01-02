@@ -19,39 +19,9 @@ env:
   EXPO_NO_TELEMETRY: '1'
   EXPO_OFFLINE: '1'
   SENTRY_DISABLE_AUTO_UPLOAD: 'true'
-  NATIVE: every-page-android-walk-62a0d97b2fd967f76e0882e452156b33920ad8b8-1 # the finished app of run 53297960377
+  NATIVE: white-page-tells-897031eae1109748d2630a5761a99d39dce0b12d # the app built in run 53311813751: the joined tree of 62a0d97b, and it tells the exception it swallows
 
 jobs:
-  native:
-    name: The app that tells its fault
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
-        with:
-          node-version: 22.13
-          cache: npm
-      - run: npm ci
-      - name: The swallowed exception is written out, in this throwaway file only
-        run: |
-          f=node_modules/expo/android/src/main/java/expo/modules/ExpoReactHostFactory.kt
-          sed -i 's/^\( *\)override fun handleInstanceException(error: Exception) {$/&\n\1  android.util.Log.e("WHITEPAGE", "swallowed on " + Thread.currentThread().name, error)/' "$f"
-          grep -n -A3 'fun handleInstanceException' "$f"; grep -q WHITEPAGE "$f"
-      - name: Build it
-        env:
-          EXPO_PUBLIC_WALK_CTRL: https://localhost:8443/__walk
-        run: |
-          set -a; eval "$(node .github/every-page/env.js | sed "s/=\(.*\)/='\1'/")"; set +a
-          bash .github/every-page/native.sh
-          mv app/app.apk app/walk.apk
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: app
-          key: white-page-tells-${{ github.sha }}
-
   loop:
     name: Loop (${{ matrix.part.name }})
     runs-on: ubuntu-latest
@@ -62,6 +32,7 @@ jobs:
         part:
           - { name: walk, laps: 'driver-fast:driver:fast:16:moving' }
           - { name: finger, laps: 'taps-person:taps:person:12:moving taps-fast:taps:fast:8:moving' }
+          - { name: slow-and-still, laps: 'driver-person:driver:person:12:moving driver-still:driver:fast:8:still' }
           - { name: twelve, laps: 'twelve-driver-fast:driver:fast:16:moving', code: 3d1a36f2f3fc00ce3fea87a973e979b0ac43c121 }
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
