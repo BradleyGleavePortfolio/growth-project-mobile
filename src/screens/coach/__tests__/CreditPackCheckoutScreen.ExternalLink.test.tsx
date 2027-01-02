@@ -533,6 +533,7 @@ describe('PACKSCREEN S3 selection (coachAiCredits on)', () => {
   it('keeps a custom amount typed before the role/pool resolves visible once the suggestion loads', async () => {
     mockRole = 'unknown';
     const ui = await render(<CreditPackCheckoutScreen />);
+    await fireEvent.press(screen.getByLabelText('Custom'));
     await fireEvent.changeText(screen.getByTestId('credit-pack-custom-input'), '20');
     mockRole = 'head_coach';
     await ui.rerender(<CreditPackCheckoutScreen />);
@@ -541,23 +542,51 @@ describe('PACKSCREEN S3 selection (coachAiCredits on)', () => {
     expect(screen.getByLabelText('Buy $20 of credits')).toBeTruthy();
   });
 
-  it.each([0, 50000])('no suggestion for usage %s: original choices, $99 marked selected, no coverage claim', async (used) => {
+  const NAMES = ['$10 pack', '$25 pack', '$99 pack', 'Custom'];
+  const chosen = () => NAMES.filter((name) => screen.getByLabelText(name).props.accessibilityState.checked);
+
+  it.each([0, 50000])('REFINE-3-3 no suggestion for usage %s: nothing is chosen and the button is quiet; a tap on a price only chooses, the one button pays and says the sum', async (used) => {
     mockBudget.used_displayed_cents = used;
     await render(<CreditPackCheckoutScreen />);
     expect(screen.queryByTestId('credit-pack-suggested')).toBeNull();
-    expect(screen.getByLabelText('$99 pack').props.accessibilityState).toEqual({ selected: true });
-    expect(screen.getByLabelText('$25 pack').props.accessibilityState).toEqual({ selected: false });
-    expect(screen.getByTestId('credit-pack-custom-input')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('$99 pack'));
-    expect(mockCreateCheckout).toHaveBeenCalledWith(expect.objectContaining({ amount_cents: 9900 }));
+    expect(chosen()).toEqual([]);
+    expect(screen.queryByTestId('credit-pack-custom-input')).toBeNull();
+    const buy = () => screen.getByTestId('credit-pack-buy');
+    expect(buy()).toHaveTextContent('Pick a pack');
+    expect(buy().props.accessibilityState).toEqual({ disabled: true, busy: false });
+    await fireEvent.press(buy());
+    for (const name of ['$25 pack', '$99 pack']) {
+      await fireEvent.press(screen.getByLabelText(name));
+      expect(chosen()).toEqual([name]);
+    }
+    expect(mockCreateCheckout).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Buy $99' }));
+    expect(mockCreateCheckout.mock.calls).toEqual([[expect.objectContaining({ amount_cents: 9900, success_url: EXTERNAL_SUCCESS_URL })]]);
+    await act(async () => { urlListener?.({ url: 'tgp://checkout/cancel' }); });
+    expect(chosen()).toEqual(['$99 pack']);
   });
 
-  it('without a loaded pool, shows the original row with $99 and makes no coverage claim', async () => {
-    mockBudgetLoading = true;
+  it('REFINE-3-3 Custom is chosen like a price: the box opens, the button waits for a sum inside the limits of the server, then says it', async () => {
+    mockBudgetLoading = true; // no pool yet: the same page
     await render(<CreditPackCheckoutScreen />);
-    expect(screen.queryByTestId('credit-pack-suggested')).toBeNull();
-    expect(screen.getByLabelText('$99 pack').props.accessibilityState).toEqual({ selected: true });
-    expect(screen.getByTestId('credit-pack-custom-input')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('$10 pack'));
+    await fireEvent.press(screen.getByLabelText('Custom'));
+    expect(chosen()).toEqual(['Custom']);
+    const buy = () => screen.getByTestId('credit-pack-buy');
+    for (const typed of ['', '9.99', '500.01', 'abc']) {
+      await fireEvent.changeText(screen.getByTestId('credit-pack-custom-input'), typed);
+      expect(buy()).toHaveTextContent('Enter an amount');
+      await fireEvent.press(buy());
+    }
+    expect(mockCreateCheckout).not.toHaveBeenCalled();
+    await fireEvent.changeText(screen.getByTestId('credit-pack-custom-input'), '40');
+    await fireEvent.press(screen.getByRole('button', { name: 'Buy $40' }));
+    expect(mockCreateCheckout.mock.calls).toEqual([[expect.objectContaining({ amount_cents: 4000 })]]);
+    await act(async () => { urlListener?.({ url: 'tgp://checkout/cancel' }); });
+    expect(screen.getByTestId('credit-pack-custom-input').props.value).toBe('40');
+    await fireEvent.press(screen.getByLabelText('$25 pack')); // a price again: the box goes, and the typed sum is not what is paid
+    expect(screen.queryByTestId('credit-pack-custom-input')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Buy $25' })).toBeTruthy();
   });
 
   it.each(['sub_coach', 'unknown'] as const)('never derives a suggestion from the retained head pool for %s', async (role) => {

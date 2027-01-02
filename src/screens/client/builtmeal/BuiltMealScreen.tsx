@@ -26,6 +26,7 @@ import { HapticService } from '../../../ui/haptics/haptics.service';
 import { StyleCLoadingLines, StyleCMasthead, StyleCPaper, useStyleCScreen } from '../../../ui/layout/StyleCPage';
 import { getTodayString } from '../../../utils/date';
 import { changeBuiltMeal, saveBuiltMeal } from '../../../utils/log/builtMealSave';
+import { eatenOf } from '../../../utils/log/foodTimeline';
 import { closeMealPhoto } from '../../../utils/log/mealPhoto';
 import { countsInDay } from '../../../utils/log/queuedDay';
 import { dayForNewLog } from '../../../utils/logDay';
@@ -75,16 +76,16 @@ export default function BuiltMealScreen({ onSaved }: { onSaved?: () => void }) {
   const day = useMemo((): BuiltMealPagesProps['day'] => {
     if (!hasLoadedDay || selectedDate !== date || !targets || !(targets.calories > 0)) return null;
     const others = foodLogs.filter((l) => countsInDay(l) && l.id !== entry?.id);
-    const sum = (rows: typeof others, of: 'calories' | 'protein') => rows.reduce((t, l) => t + l[of], 0);
+    const eaten = eatenOf(others);
     return {
       today: date === getTodayString(),
       target: { kcal: targets.calories, protein_g: targets.protein },
-      eaten: { kcal: sum(others, 'calories'), protein_g: sum(others, 'protein') },
-      meals: MEAL_SECTIONS.map((m) => ({ label: m.label, kcal: sum(others.filter((l) => l.mealType === m.type), 'calories') })).filter((m) => m.kcal > 0),
+      eaten: { kcal: eaten.calories, protein_g: eaten.protein },
+      meals: MEAL_SECTIONS.map((m) => ({ label: m.label, kcal: eatenOf(others.filter((l) => l.mealType === m.type)).calories })).filter((m) => m.kcal > 0),
     };
   }, [hasLoadedDay, selectedDate, date, targets, foodLogs, entry?.id]);
 
-  const save = async (built: BuiltMeal, makeUsual: boolean) => {
+  const save = async (built: BuiltMeal, makeUsual?: boolean) => {
     if (!userId || !menu || saving) return;
     const name = startOf(menu, built)?.line ?? menu.name;
     const logDay = dayForNewLog(shownDay);
@@ -133,7 +134,8 @@ export default function BuiltMealScreen({ onSaved }: { onSaved?: () => void }) {
       day={day}
       mealLabel={label}
       changing={!!entry}
-      usual={usual ? { kcal: usual.kcal } : null}
+      usual={usual ?? null}
+      choice={kept.no_usual ? { first: !entry && !kept.no_usual.includes(chain) } : null}
       saving={saving}
       problem={problem ?? gone}
       onLog={(built, makeUsual) => void save(built, makeUsual)}

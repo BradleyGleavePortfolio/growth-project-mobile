@@ -183,6 +183,20 @@ describe('client day data failure state', () => {
       .toBe('8 oz of water was not saved. Check the connection, then add it again.');
   });
 
+  it('LAST-MENDS-2: adds the glass that was not saved again, to the milliliter, with its key, and a second tap adds nothing', async () => {
+    await useClientStore.getState().loadDayData('client', '2026-10-06');
+    mockLogWater.mockRejectedValue(new Error('Network Error'));
+    await useClientStore.getState().logWater('client', '', 250 / 29.5735);
+    await useClientStore.getState().addWaterAgain('client');
+    expect(useClientStore.getState()).toMatchObject({ loadError: expect.stringContaining('8 oz of water was not saved') });
+    expect(useClientStore.getState().waterOz).toBeCloseTo(20);
+    mockLogWater.mockReset().mockResolvedValue({ data: {} });
+    await Promise.all([useClientStore.getState().addWaterAgain('client'), useClientStore.getState().addWaterAgain('client')]);
+    expect(mockLogWater.mock.calls).toEqual([[{ amount_ml: 250, date: '2026-10-06' }, expect.stringMatching(/^pfl_/)]]);
+    expect(useClientStore.getState()).toMatchObject({ loadError: null });
+    expect(useClientStore.getState().waterOz).toBeCloseTo(20 + 250 / 29.5735);
+  });
+
   it('clears the failed water-add notice when the next water add succeeds', async () => {
     await useClientStore.getState().loadDayData('client', '2026-10-06');
     mockLogWater.mockRejectedValueOnce(new Error('Network Error'));

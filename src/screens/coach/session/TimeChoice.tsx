@@ -30,6 +30,7 @@ export interface TimeChoiceProps {
   taken?: string; // a start that was just refused
   clientZone?: string | null;
   clientName?: string;
+  onWheels?: (open: boolean) => void; // the phone's own calendar or wheels came, or went: a moment on them is not chosen yet
 }
 
 const NOTHING: Held = { asked: '', day: '', value: null, listed: [] };
@@ -49,7 +50,7 @@ function Chip({ word, aloud = word, role = 'radio', on, gone = false, onPress, s
   );
 }
 
-export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, taken, clientZone, clientName }: TimeChoiceProps): React.ReactElement {
+export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, taken, clientZone, clientName, onWheels }: TimeChoiceProps): React.ReactElement {
   const { semanticColors: sc } = useTheme();
   const { width, fontScale } = useWindowDimensions();
   const today = useToday();
@@ -96,6 +97,8 @@ export function TimeChoice({ coachId, kind, value, onChange, from, leaveOut, tak
   useEffect(() => follow(day), [day, follow]);
 
   const [wheels, setWheels] = useState<{ mode: 'day' | 'time'; at: Date } | null>(null);
+  const turning = !!wheels;
+  useEffect(() => onWheels?.(turning), [turning, onWheels]);
   const [near, setNear] = useState(0); // so many times too near a moment was picked; each time the wheels come into sight again
   const turned = useRef<Date | null>(null); // Android says a moment and closes in one go
   const chosen = useRef<View>(null);

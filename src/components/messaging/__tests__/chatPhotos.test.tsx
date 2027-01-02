@@ -89,7 +89,7 @@ describe('what is read', () => {
     const raw = row(null, { card: bad });
     expect(readThreadV2Fields(raw).photos).toBeUndefined();
     const u = await draw(raw);
-    expect([parts(u), !!u.getByText(BODY), says(u)[0]]).toEqual([0, true, `Message: ${BODY}. Long press for actions.`]);
+    expect([parts(u), !!u.getByText(BODY), says(u)[0]]).toEqual([0, true, `You. Message: ${BODY}. Long press for actions.`]);
   });
 
   it('a card that does not say whether there were words: what the person wrote is drawn, never left out', async () => {
@@ -196,10 +196,10 @@ it('Pinned, Edited, the time, Read and Sent stay where they are; a deleted messa
 it('a screen reader hears how many photos, then the message as today; each photo is a button', async () => {
   const first = async (raw: Record<string, unknown>) => says(await draw(raw)).slice(0, 5);
   const each = ['Photo 1 of 3', 'Photo 2 of 3', 'Photo 3 of 3'];
-  expect(await first(row(some(1)))).toEqual(['Photo', `Photo. Message: ${BODY}. Long press for actions.`, expect.stringMatching(/ [ap]m$/)]);
-  expect(await first(row(some(3), { pinned_at: AT }))).toEqual([...each, `3 photos. Message: ${BODY}. Pinned. Long press for actions.`, expect.stringMatching(/^Pinned/)]);
-  expect(await first(silent(some(3)))).toEqual(['3 photos. Long press for actions.', ...each, expect.stringMatching(/ [ap]m$/)]);
-  expect((await first(silent(some(1), ANSWERED))).slice(0, 3)).toEqual(['Replying to: Send me your squat', 'Photo. Long press for actions.', 'Photo']);
+  expect(await first(row(some(1)))).toEqual(['Photo', `You. Photo. Message: ${BODY}. Long press for actions.`, expect.stringMatching(/ [ap]m$/)]);
+  expect(await first(row(some(3), { pinned_at: AT }))).toEqual([...each, `You. 3 photos. Message: ${BODY}. Pinned. Long press for actions.`, expect.stringMatching(/^Pinned/)]);
+  expect(await first(silent(some(3)))).toEqual(['You. 3 photos. Long press for actions.', ...each, expect.stringMatching(/ [ap]m$/)]);
+  expect((await first(silent(some(1), ANSWERED))).slice(0, 3)).toEqual(['Replying to: Send me your squat', 'You. Photo. Long press for actions.', 'Photo']);
   const u = await draw(row([shot(0), { ...shot(1), url: null }]));
   const hint = (name: string) => u.getByRole('button', { name }).props.accessibilityHint;
   expect([hint('Photo 1 of 2'), hint('Photo 2 of 2')]).toEqual(['Opens the photo full size', undefined]);
@@ -208,7 +208,7 @@ it('a screen reader hears how many photos, then the message as today; each photo
 it('a hold on a photo opens the menu of its message, with the same haptic, also where there is no picture', async () => {
   const onLongPress = jest.fn();
   const u = await draw(silent([shot(0), { ...shot(1), url: null }], ANSWERED), { onLongPress });
-  for (const name of ['Photo 1 of 2', 'Photo 2 of 2', 'Replying to: Send me your squat', '2 photos. Long press for actions.']) await userEvent.setup().longPress(u.getByLabelText(name), { duration: 400 }); // a finger, not a handler found above it
+  for (const name of ['Photo 1 of 2', 'Photo 2 of 2', 'Replying to: Send me your squat', 'You. 2 photos. Long press for actions.']) await userEvent.setup().longPress(u.getByLabelText(name), { duration: 400 }); // a finger, not a handler found above it
   expect(onLongPress.mock.calls.map(([m]) => m.id)).toEqual(['m1', 'm1', 'm1', 'm1']);
   expect(HapticService.selection).toHaveBeenCalledTimes(4);
   expect(u.queryByTestId('chat-photo-viewer')).toBeNull();
@@ -326,18 +326,22 @@ describe('at full size', () => {
     expect(turning()).toEqual([1, 2]);
   });
 
-  it('a full size that does not load shows the sign there alone: the small photo stays, and the next link comes to both', async () => {
+  it('a full size that does not load shows the sign there alone: the small photo keeps the link it stands on until that one failed itself', async () => {
     const u = await open(3, 1);
     const [a, b, c] = some(3).map((p) => p.url);
     await fireEvent(u.getByTestId('chat-photo-full-1'), 'error', { nativeEvent: {} });
     expect([links(u, 'image-m1'), links(u, 'full')]).toEqual([[a, b, c], [a, null, c]]);
     await u.rerender(chat(row([shot(0), { ...shot(1), url: null }, shot(2)]))); // the page took the link out of its row and asks for the next one
     expect([links(u, 'image-m1'), links(u, 'full')]).toEqual([[a, b, c], [a, null, c]]);
-    await u.rerender(chat(row([shot(0), shot(5), shot(2)])));
-    expect([links(u, 'image-m1'), links(u, 'full')]).toEqual([[a, shot(5).url, c], [a, shot(5).url, c]]);
+    await u.rerender(chat(row([shot(0), shot(5), shot(2)]))); // on a weak signal the row comes and a picture does not: a new link would empty the small one
+    expect([links(u, 'image-m1'), links(u, 'full')]).toEqual([[a, b, c], [a, shot(5).url, c]]);
+    await fireEvent(u.getByTestId('chat-photo-full-1'), 'error', { nativeEvent: {} });
+    expect([links(u, 'image-m1'), links(u, 'full')]).toEqual([[a, b, c], [a, null, c]]);
+    await fireEvent(u.getByTestId('chat-photo-image-m1-1'), 'error', { nativeEvent: {} });
+    expect(links(u, 'image-m1')).toEqual([a, shot(5).url, c]); // its own link failed: the one of the row
     await fireEvent(u.getByTestId('chat-photo-image-m1-1'), 'error', { nativeEvent: {} });
     await u.rerender(chat(row([shot(0), { ...shot(1), url: null }, shot(2)])));
-    expect(links(u, 'image-m1')).toEqual([a, null, c]); // the small one itself did not load: no older link comes back
+    expect(links(u, 'image-m1')).toEqual([a, null, c]); // no older link comes back
   });
 
   it('it closes when the message is deleted by the other person', async () => {

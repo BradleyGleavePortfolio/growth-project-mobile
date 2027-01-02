@@ -25,9 +25,9 @@ describe('waterTile', () => {
 
 describe('weightTile', () => {
   const today = '2026-10-13';
-  it('shows the newest weigh-in and says Down only when the trend of the 30 days went down', () => {
+  it('shows the newest weigh-in and, only when the trend of the 30 days went down, says that it is the trend', () => {
     const down = weightTile([log('2026-09-14', 180.4), log('2026-10-12', 168.4)], 'lb', today);
-    expect(down).toMatchObject({ value: '168.4', small: 'lb', sub: 'Down 1.2 lb in 30 days' });
+    expect(down).toMatchObject({ value: '168.4', small: 'lb', sub: 'Trend down 1.2 lb in 30 days' });
     expect(down.points).toHaveLength(30); // its line has each of the 30 days, as the chart of Progress
     expect(down.points.slice(-3).map((lbs) => lbs.toFixed(1))).toEqual(['180.4', '179.2', '179.2']);
     expect(weightTile([log('2026-09-14', 168), log('2026-10-12', 169)], 'lb', today).sub).toBe('');

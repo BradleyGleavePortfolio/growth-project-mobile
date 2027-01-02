@@ -10,7 +10,7 @@
  *   Packages        "Packages and prices" with the number on sale (/v1/coach/packages;
  *                   quiet: no number when it is not known), opens the list
  *   AI pool         /coach/ai/budget (useAIBudget, polled only while this
- *                   page is focused) and "Buy more credits" (PK-2,
+ *                   page is focused) and "Buy more AI credits" (PK-2,
  *                   MoneyAIPool; no button where packs are not sold)
  *   Needs attention /v1/coach/money/attention (failed payments with the
  *                   card-update state, disputes, Stripe requirements)
@@ -97,6 +97,7 @@ import SetupNotice from "../../../components/coach/setup/SetupNotice";
 import { CsvFileError, shareCsvFile } from "../../../lib/money/csvFile";
 import { authEvents } from "../../../utils/authEvents";
 import KpiTile from "../../../components/command-center/KpiTile";
+import { FitText } from "../../../ui/text/FitText";
 import AlertRow from "../../../components/command-center/AlertRow";
 import type { SettingsStackParamList } from "../../../navigation/CoachNavigator";
 import { openInboxChat } from "../../../navigation/coachInbox";
@@ -375,7 +376,7 @@ export default function MoneyScreen({
   const firstLoad =
     !anyLoaded && [summary, connect].some((x) => x.loading) && isOnline;
 
-  // PK-2: on both Money states, the page's one "Buy more credits" (PK-2a: two
+  // PK-2: on both Money states, the page's one "Buy more AI credits" (PK-2a: two
   // taps from the Money tab). Hidden like every credit-pack entry where the
   // build may not sell packs. While the Stripe setup card shows its filled
   // button, buying is the quiet text action, so one filled button per page.
@@ -1094,6 +1095,9 @@ function NetBlock({
   );
 }
 
+/** The half of a payout row that is its amount's: page and card take 33 at each side, 8 stay free before the words. */
+const halfRow = (width: number) => (width - 2 * 33) / 2 - 8;
+
 function PayoutsBlock({
   list,
   stripeActive,
@@ -1138,26 +1142,29 @@ function PayoutsBlock({
           }`}
         >
           <View style={styles.rowText}>
-            <Text style={styles.rowTitle}>
+            <FitText style={styles.rowTitle} room={halfRow}>
               {money(p.amountCents, p.currency)}
-            </Text>
+            </FitText>
             {p.failureMessage ? (
               <Text style={[styles.rowSub, styles.problem]}>
                 {p.failureMessage}
               </Text>
             ) : null}
           </View>
-          <View style={styles.rowEnd}>
+          <View style={styles.chargeRowEnd}>
             <Text
               style={[
                 styles.rowSub,
+                styles.rowEndText,
                 (p.status === "failed" || p.status === "canceled") &&
                   styles.problem,
               ]}
             >
               {PAYOUT_LABEL[p.status]}
             </Text>
-            <Text style={styles.rowSub}>{payoutDate(p.arrivalDate) ?? ""}</Text>
+            <Text style={[styles.rowSub, styles.rowEndText]}>
+              {payoutDate(p.arrivalDate) ?? ""}
+            </Text>
           </View>
         </View>
       ))}
@@ -1296,10 +1303,9 @@ export const makeStyles = (colors: ThemeColors) =>
       borderBottomColor: colors.border,
     },
     rowText: { flex: 1, marginRight: 8 },
-    rowEnd: { alignItems: "flex-end" },
     // A charge row's state label ("Waiting on your Stripe account") can be
     // long; it wraps inside at most half the row so the client name keeps the
-    // other half.
+    // other half. A payout row's words leave its amount the same half.
     chargeRowEnd: { alignItems: "flex-end", flexShrink: 1, maxWidth: "50%" },
     rowEndText: { textAlign: "right" },
     rowTitle: {

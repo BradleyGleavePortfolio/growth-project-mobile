@@ -76,8 +76,10 @@ it('renders every coach label through the fitted renderer and preserves all six 
     expect(text.props).toMatchObject({ numberOfLines: 1, maxFontSizeMultiplier: 1.3 });
     expect(text.props.adjustsFontSizeToFit).toBeUndefined(); // the app works its size out (FitText)
     expect(StyleSheet.flatten(text.props.style)).toMatchObject({
-      ...typography.tabLabelActive, marginHorizontal: -5, alignSelf: 'stretch', textAlign: 'center',
+      ...typography.tabLabelActive, textAlign: 'center',
     });
+    // LAST-MENDS-4: the box around the word reaches over the tab button's 5 pt padding, so the word has the whole tab.
+    expect(StyleSheet.flatten((text.parent as unknown as { props: { style?: object } }).props.style)).toMatchObject({ marginHorizontal: -5, alignSelf: 'stretch' });
   }
   expect(HapticService.selection).toHaveBeenCalledTimes(tabs.length);
   expect(StyleSheet.flatten(view.getByText('Overview').props.style)).toMatchObject({

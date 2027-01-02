@@ -48,6 +48,7 @@ import {
 import { LearnDoor } from './learn/LearnParts';
 import { assignmentDay, dayStart } from '../../utils/workout/workoutDay';
 import { nameOrNull } from '../../utils/userName';
+import { appVersionLine } from '../../utils/appVersion';
 
 export const YOU_COPY = {
   title: 'You',
@@ -71,7 +72,7 @@ export const YOU_COPY = {
   healthAndDevices: 'Health and devices',
   community: 'Guidance and community', // More's
   signOut: 'Sign out',
-  version: 'TGP Fitness v1.0.0',
+  version: appVersionLine(),
 } as const;
 
 /** Monday 00:00 of the week that holds `now`, on this phone's clock. */
@@ -223,7 +224,7 @@ export default function YouScreen() {
         style={({ pressed }) => [styles.identityText, pressed && styles.pressed]}
       >
         <View style={styles.fill}>
-          {name ? <Text style={styles.name}>{name}</Text> : null}
+          {name ? <Text style={styles.name} maxFontSizeMultiplier={1.6}>{name}</Text> : null}
           {weekDone ? (
             <Text style={styles.weekLine} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
               {`${YOU_COPY.thisWeek} · ${weekDone}`}

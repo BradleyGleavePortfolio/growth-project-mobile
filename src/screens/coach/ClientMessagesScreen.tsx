@@ -22,7 +22,7 @@ import { subscribeToMessages } from '../../services/realtime';
 
 import type { ClientsStackParamList } from '../../navigation/CoachNavigator';
 import { useChatFoot } from '../../navigation/chatTabBar';
-import { useUnsentReply } from '../../navigation/coachInbox';
+import { chatWasRead, useUnsentReply } from '../../navigation/coachInbox';
 import { useTheme } from '../../theme/ThemeProvider';
 import { gold, layout, radius, schemeCardOutline, type SemanticTokens } from '../../theme/tokens';
 import { useScreenInsets } from '../../ui';
@@ -155,6 +155,8 @@ function CoachThread({ currentUser }: { currentUser: CurrentUser | null }) {
   const { onNewest, arrived, inFront } = useReadOnScreen(async (upTo) => {
     if (!thread.enabled) await coachApi.markClientThreadRead(clientId);
     else if (upTo) await messagingV2Api.markReadUpTo(scope, upTo);
+    else return;
+    chatWasRead(); // after the answer: asked before it, the Messages tab kept its number for half a minute
   });
   /**
    * Reads the newest page into the chat (threadPage: what was there and joins it stays). The one way in for every read of

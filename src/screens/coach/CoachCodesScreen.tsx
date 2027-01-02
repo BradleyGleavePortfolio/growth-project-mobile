@@ -125,7 +125,7 @@ export function PageTitle({ title, onBack, backLabel = 'Back', backTestID, trail
   );
 }
 
-/** Codes around whatever it shows: the same page and green top while it loads, when it fails and over the list. */
+/** Invite codes around whatever it shows: the same page and green top while it loads, when it fails and over the list. */
 export function CodesPage({ navigation, stopped, refreshControl, scrollRef, testID, children }: {
   navigation: NavigationProp<ParamListBase>; stopped: boolean; refreshControl?: React.ReactElement<RefreshControlProps>;
   scrollRef?: React.Ref<ScrollView>; testID: string; children: React.ReactNode;
@@ -144,7 +144,7 @@ export function CodesPage({ navigation, stopped, refreshControl, scrollRef, test
         testID={testID}
       >
         <Masthead
-          title={<PageTitle title="Codes" onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined} backTestID="coach-codes-back" />}
+          title={<PageTitle title="Invite codes" onBack={navigation.canGoBack?.() ? () => navigation.goBack() : undefined} backTestID="coach-codes-back" />}
           sub={stopped ? JOIN_WITH_A_CODE : 'Share a code, its link or its QR. Clients who join with it are connected to you.'}
         />
         {children}
@@ -548,7 +548,7 @@ function CreateCode({ onCreated, page }: { onCreated: (c: CoachCode) => void; pa
   };
 
   if (!open) return <PrimaryButton label="Create code" onPress={() => setOpen(true)} testID="coach-code-create-open" />;
-  // Several lines, so that a long hint is read whole at any text size; Return still closes the keyboard.
+  // Several lines, so that a long name is read whole at any text size; Return still closes the keyboard.
   const field: TextInputProps = {
     style: [styles.input, { color: sc.textPrimary, borderColor: sc.border, backgroundColor: sc.bgSurface }],
     placeholderTextColor: sc.textMuted,
@@ -565,9 +565,12 @@ function CreateCode({ onCreated, page }: { onCreated: (c: CoachCode) => void; pa
       style={[styles.card, { backgroundColor: sc.bgSurface, borderColor: sc.border }]}
       testID="coach-code-create-form"
     >
-      <TextInput {...field} placeholder="Name (optional), e.g. Front desk" value={label} onChangeText={edit((v) => setLabel(v.replace(/\n/g, ' ')))} maxLength={60} testID="coach-code-create-label" />
-      <TextInput {...field} placeholder="Signup limit (optional)" value={maxUses} onChangeText={edit(setMaxUses)} keyboardType="number-pad" testID="coach-code-create-max" />
-      <TextInput {...field} placeholder="Stops working after this many days (optional)" value={days} onChangeText={edit(setDays)} keyboardType="number-pad" testID="coach-code-create-days" />
+      <Text style={styles.fieldName}>Name (optional)</Text>
+      <TextInput {...field} accessibilityLabel="Name (optional)" placeholder="e.g. Front desk" value={label} onChangeText={edit((v) => setLabel(v.replace(/\n/g, ' ')))} maxLength={60} testID="coach-code-create-label" />
+      <Text style={styles.fieldName}>Signup limit (optional)</Text>
+      <TextInput {...field} accessibilityLabel="Signup limit (optional)" value={maxUses} onChangeText={edit(setMaxUses)} keyboardType="number-pad" testID="coach-code-create-max" />
+      <Text style={styles.fieldName}>Stops working after this many days (optional)</Text>
+      <TextInput {...field} accessibilityLabel="Stops working after this many days (optional)" value={days} onChangeText={edit(setDays)} keyboardType="number-pad" testID="coach-code-create-days" />
       {error ? <Problem text={error} testID="coach-code-create-error" /> : null}
       <View style={styles.pair}>
         <OutlineButton label="Cancel" onPress={() => setOpen(false)} testID="coach-code-create-cancel" style={half} />
@@ -641,7 +644,10 @@ const styles = StyleSheet.create({
   rotateRow: { borderTopWidth: StyleSheet.hairlineWidth, marginBottom: -spacing.md },
   rotate: { minHeight: layout.touchMin, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, alignSelf: 'flex-start' },
   rotateText: { fontFamily: voiceFaces.medium, fontSize: 14, color: palette.graphite },
-  input: { ...typography.body, minHeight: 50, borderWidth: 1, borderRadius: radius.input, paddingHorizontal: spacing.md, paddingVertical: 11 },
+  input: { ...typography.body, minHeight: 48, borderWidth: 1, borderRadius: radius.input, paddingHorizontal: spacing.md, paddingVertical: 10 },
+  // What a box is for stays over it when it is filled, close to its own box. One line each from 360 wide, so that Create
+  // still stands over the number pad of a small Android.
+  fieldName: { ...typography.bodySmall, fontSize: 13, lineHeight: 18, color: palette.graphite, marginBottom: -6 },
   pair: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   half: { flexGrow: 1, flexShrink: 0, minHeight: layout.buttonHeight },
   note: { ...typography.bodySmall, fontSize: 13, lineHeight: 19, color: palette.graphite, textAlign: 'center' },

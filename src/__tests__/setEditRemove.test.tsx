@@ -548,6 +548,7 @@ describe('live workout: timed and body-weight rows', () => {
         sets: [{ ...set(0, 12), prescribedZero: true }, { ...set(0, 12), prescribedZero: true }] },
     ]);
     const view = await openLive('Plank');
+    await pressId(view, 'set-value-0-0'); // a time of a minute or more reads "1 min" until it is tapped
     await press(view, 'Remove set 1 from Plank');
     expect(view.queryByTestId('set-row-0-1')).toBeNull();
     await pressId(view, 'exercise-waiting-1');

@@ -42,7 +42,7 @@ it.each(['signs out', 'stays'])('"Summary emails" is turned off on a slow line, 
   } else await fireEvent.press(view.getByLabelText('Decrease water goal'));
   await act(async () => { answer(); await new Promise((r) => setTimeout(r, 20)); });
   // The next person keeps their own units, water goal and meals; one person keeps both changes.
-  const kept = then === 'signs out' ? NEXT : { ...FIRST, waterGoalOz: 110, weeklySummary: false };
+  const kept = then === 'signs out' ? NEXT : { ...FIRST, waterGoalOz: 110, weeklySummary: false, answersOnly: true };
   expect(await onPhone()).toEqual(kept);
   expect(view.queryByText(String(kept.waterGoalOz))).not.toBeNull();
   resetSettingsAtSignOut();

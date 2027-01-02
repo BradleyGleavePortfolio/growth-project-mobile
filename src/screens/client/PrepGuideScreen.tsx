@@ -15,9 +15,11 @@ import { useNavigation, NavigationProp, ParamListBase } from '@react-navigation/
 import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { prepGuideApi, listsApi } from '../../services/api';
-import { typedWords } from './grocery/amounts';
-import { ONE_LIST_KEY } from './grocery/changes';
-import { shopWords, useOneList } from './grocery/oneList';
+import { readRow, typedWords } from './grocery/amounts';
+import { ONE_LIST_KEY, useNeeded } from './grocery/changes';
+import { oneListRead, shopWords, useOneList, type OneList } from './grocery/oneList';
+import { nameKey } from './grocery/shopGroups';
+import { cupboardKey, shopLines } from './grocery/shopPage';
 import { groceryItems } from './mealplan/planMeal';
 
 import FadeInView from '../../components/FadeInView';
@@ -122,41 +124,62 @@ export default function PrepGuideScreen() {
 
   // SHOP-V1-M: the one list takes a recipe as a whole, and only what of it does not stand there already.
   const one = !!useOneList().list;
+  const needed = useNeeded(queryClient);
+  /** How many foods Add puts on the list, counted as the list counts them: one food once. On the one list, only what does not stand
+   *  there for that recipe as still to get, and without what may be at home. The question says it, and the sheet after Add. */
+  const newOn = (guide: PrepGuideData): number => {
+    const stands = new Set((one && queryClient.getQueryData<OneList | null>(ONE_LIST_KEY)?.items || []).flatMap((item) => (item.recipe_id && !item.is_checked ? [`${item.recipe_id}|${nameKey(item.name)}`] : [])));
+    return new Set(guide.aggregated_ingredients.flatMap(({ name: said, quantity, unit, recipe_ids: ids = [] }) => {
+      const { name } = readRow({ name: said, quantity, unit });
+      const key = nameKey(name);
+      const atHome = one && cupboardKey({ typed: false, name }) !== null && !needed.has(key);
+      return atHome || (ids.length > 0 && ids.every((id) => stands.has(`${id}|${key}`))) ? [] : [key];
+    })).size;
+  };
   const addToGroceryMutation = useMutation({
     // GROCERY-PAGE-M: each recipe's own lines, so the grocery list knows which recipe a food is for and can take it off. The list
     // adds one food up itself. A recipe that cannot be read: this page's sums go, as before.
     mutationFn: async (guide: PrepGuideData) => {
       if (one) {
+        const asked = newOn(guide);
+        const stood = new Set(queryClient.getQueryData<OneList | null>(ONE_LIST_KEY)?.items.map(({ id }) => id));
         const puts = await Promise.allSettled(guide.recipes.map(({ id }) => listsApi.putRecipeOnOneList(id)));
         const counts = puts.flatMap((put) => (put.status === 'fulfilled' ? [put.value.data.added] : []));
         if (counts.length === 0) throw new Error('no recipe went on the list');
-        return counts.reduce((sum, n) => sum + n, 0);
+        // The server counts lines. The list, read again, says it as its page does: one line for a food, without what may be at home (REFINE-3-4).
+        const now = await queryClient.fetchQuery({ ...oneListRead(), staleTime: 0 }).catch(() => null);
+        if (now) return shopLines({ ...now, items: now.items.filter(({ id, recipe_id: of }) => guide.recipes.some((recipe) => recipe.id === of) && !stood.has(id)) }, needed).left;
+        void queryClient.invalidateQueries({ queryKey: ONE_LIST_KEY });
+        return Math.min(counts.reduce((sum, n) => sum + n, 0), asked);
       }
       const answers = await Promise.all(guide.recipes.map(({ id }) => queryClient.fetchQuery(recipeRead<PageRecipe>(id)))).catch(() => []);
       const lines = answers.every(given) ? answers.flatMap((answer) => groceryItems(given(answer) ?? null, null)) : [];
-      await listsApi.bulkAdd('grocery', lines.length > 0 ? lines : guide.aggregated_ingredients.map((i) => {
+      const rows = lines.length > 0 ? lines : guide.aggregated_ingredients.map((i) => {
         const [quantity, unit, words] = [Math.round(i.quantity * 10) / 10, i.unit || undefined, amountOf(i)];
         // Where the list would say another amount than this page ("0.3 cup" for 1/4 cup, none for one egg), the words go.
         return (typedWords(quantity, unit) ?? '') === words ? { name: i.name, quantity, unit } : { name: i.name, unit: words || undefined };
-      }));
-      return guide.aggregated_ingredients.length;
+      });
+      await listsApi.bulkAdd('grocery', rows);
+      return new Set(rows.map((row) => nameKey(readRow({ ...row, quantity: row.quantity ?? 1 }).name))).size;
     },
     onSuccess: (added) => {
       void HapticService.success();
       // Invalidate grocery list so it's fresh when user navigates to it
       void queryClient.invalidateQueries({ queryKey: ['lists', 'grocery'] });
-      if (one) void queryClient.invalidateQueries({ queryKey: ONE_LIST_KEY });
       setAdded(added);
     },
     onError: () =>
       Alert.alert('Could not add the ingredients', shopWords('Nothing was added to your grocery list. Try again.', one)),
   });
 
-  const handleAddToGrocery = useCallback(() => {
+  const handleAddToGrocery = () => {
     if (!data?.aggregated_ingredients.length) return;
+    const foods = newOn(data);
+    // Nothing new to ask about: the sheet says that it stands there.
+    if (foods === 0) { addToGroceryMutation.mutate(data); return; }
     Alert.alert(
       shopWords('Add to Grocery List?', one),
-      shopWords(`Add ${plural(data.aggregated_ingredients.length, 'ingredient')} from these recipes to your grocery list?`, one),
+      shopWords(`Add ${plural(foods, 'ingredient')} from these recipes to your grocery list?`, one),
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -165,7 +188,7 @@ export default function PrepGuideScreen() {
         },
       ],
     );
-  }, [data, addToGroceryMutation, one]);
+  };
 
   return (
     <Screen edges={['top']} scroll={false} {...page} testID="grocery-prep-screen">

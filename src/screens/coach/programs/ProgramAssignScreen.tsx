@@ -11,6 +11,8 @@
  * key, so the next press is a new assignment rather than a replay of the old
  * one. Only "Retry N failed" (and a re-press while failures are showing)
  * reuses the key, which is what makes a lost response safe to retry.
+ * COACH-BUILDS: whoever has it from a run of this intent is never sent again, so
+ * after a clean run only Done is left, until another client or date is chosen.
  *
  * STYLE-LOGGING-M: K3 Style C, its own frame C_assign (planning/MOCKUP3/K3/style-c/C_assign_*.png): the route's bar
  * and a deep forest masthead holding the start date (pills, the typed date, its lines and the repeat switch), the
@@ -81,6 +83,7 @@ import { LEFT, clientsWord, usePickedNames } from "../several/several";
 import { FailureBox, LoadingRow, SmallButton, plural } from "./ProgramUi";
 import type { ProgramsScreenProps } from "./types";
 import { assignmentDay } from "../../../utils/workout/workoutDay";
+import { alsoOn, alsoOnLine, useProgramsOf } from "./alsoOn";
 
 export default function ProgramAssignScreen({
   route,
@@ -204,6 +207,21 @@ export default function ProgramAssignScreen({
     [results],
   );
 
+  /** The ticked that Assign would send: not who has it from a run with this date. Empty once all went well. */
+  const toSend = useMemo(
+    () =>
+      Array.from(selected).filter((id) => {
+        const r = results.get(id);
+        return !r || r.status === "failed";
+      }),
+    [selected, results],
+  );
+
+  // REAL-MENDS-1: who already trains another program in these weeks is said here, before it is given. Not of a client who
+  // would get nothing, as this program is on the plan already.
+  const getting = toSend.filter((id) => allowRepeat || !already.has(id));
+  const plans = useProgramsOf(toSend);
+
   const toggle = (id: string) => {
     setSelected((prev) => {
       const next = new Set(prev);
@@ -280,6 +298,7 @@ export default function ProgramAssignScreen({
       // Any failed or unknown outcome keeps it so a retry replays safely.
       if (!anyFailed) keyRef.current = generateIdempotencyKey();
       setRunning(false);
+      plans.again();
       await invalidate();
     }
   };
@@ -312,16 +331,30 @@ export default function ProgramAssignScreen({
     );
 
   const summary = summarise(results);
-  const assignDisabled = running || count === 0 || !dateOk;
+  const open = toSend.length - left.length; // `left` only comes with picked clients, whose run has a page of its own
+  const ran = !running && summary.total > 0 && Array.from(selected).every((id) => results.has(id)); // everyone ticked has an answer
+  const finished = !running && summary.total > 0 && failedIds.length === 0 && open === 0;
+  const assignDisabled = running || (open === 0 && !finished) || !dateOk;
   const assignLabel = running
     ? "Assigning"
-    : `Assign to ${plural(count, "client", "clients")}`;
+    : finished
+      ? "Done"
+      : `Assign to ${plural(open, "client", "clients")}`;
+  const onAssign = () => {
+    if (finished) navigation.goBack();
+    else if (clientIds) give();
+    else void assign(toSend);
+  };
   const selectLabel = allVisibleSelected
     ? "Clear shown"
     : `Select all shown (${visible.length})`;
   const detail = program.data;
   const week = dateOk ? firstWeek(startDate, detail?.days) : [];
   const footLine = dateOk ? copyLine(startDate, detail?.days) : null;
+  const lastDay = dateOk ? lastDayOf(startDate, detail?.days) : null;
+  const also = (id: string) => (dateOk && getting.includes(id) ? alsoOn(plans.programs.get(id), startDate, lastDay) : undefined);
+  const alsoLine = dateOk && !running
+    ? alsoOnLine(getting.map((id) => ({ name: nameOf(id), programs: plans.programs.get(id) })), startDate, lastDay) : null;
 
   return (
     <View style={styles.screen}>
@@ -443,7 +476,7 @@ export default function ProgramAssignScreen({
               {/* C_assign rows 726-745: the section head with Select all at its right. */}
               <View style={styles.headRow}>
                 <Text accessibilityRole="header" style={styles.pageHead}>
-                  {`${count} selected`}
+                  {ran ? summaryLine(summary) : `${count} selected`}
                 </Text>
                 <Pressable
                   accessibilityRole="button"
@@ -494,11 +527,12 @@ export default function ProgramAssignScreen({
           const isSel = selected.has(item.id);
           // A run's result for this client wins over the line.
           const on = !r && already.has(item.id);
+          const other = r ? undefined : also(item.id);
           return (
             <Pressable
               accessibilityRole="checkbox"
               accessibilityState={{ checked: isSel }}
-              accessibilityLabel={`${item.name}${r ? `, ${resultLabel(r)}` : on ? `, ${ALREADY}` : ""}`}
+              accessibilityLabel={`${item.name}${r ? `, ${resultLabel(r)}` : on ? `, ${ALREADY}` : ""}${other ? `, ${other}` : ""}`}
               onPress={() => toggle(item.id)}
               style={styles.client}
             >
@@ -519,6 +553,7 @@ export default function ProgramAssignScreen({
                   <Text style={styles.clientSub}>{item.email}</Text>
                 ) : null}
                 {on ? <Text style={styles.clientSub}>{ALREADY}</Text> : null}
+                {other ? <Text style={styles.clientSub}>{other}</Text> : null}
                 {r ? (
                   <Text
                     style={[
@@ -581,9 +616,7 @@ export default function ProgramAssignScreen({
             accessibilityHint="Retries only the clients that failed, with the same request key"
           />
         ) : null}
-        {summary.total > 0 && failedIds.length === 0 && !running ? (
-          <SmallButton label="Done" onPress={() => navigation.goBack()} />
-        ) : null}
+        {alsoLine ? <Text testID="assign-also" accessibilityLiveRegion="polite" style={[styles.help, styles.progress]}>{alsoLine}</Text> : null}
         {/* C_assign rows 1450-1469: the copy line with the end day, over Assign. */}
         {footLine ? <Text style={[styles.help, styles.progress]}>{footLine}</Text> : null}
         <Pressable
@@ -591,7 +624,7 @@ export default function ProgramAssignScreen({
           accessibilityLabel={assignLabel}
           accessibilityState={{ disabled: assignDisabled }}
           disabled={assignDisabled}
-          onPress={() => (clientIds ? give() : void assign(Array.from(selected)))}
+          onPress={onAssign}
           style={({ pressed }) => [
             styles.primary,
             assignDisabled && styles.primaryDisabled,
@@ -615,6 +648,10 @@ function dayOf(start: string, n: number): Date {
   return new Date(y, m - 1, d + n);
 }
 
+/** "Mon, Jan 11". */
+const shortDay = (start: string, n = 0): string =>
+  dayOf(start, n).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+
 /** The first seven days from the start: a day holds a workout when a week_index 0 day sits on its day_index. */
 function firstWeek(start: string, days: ProgramDay[] | undefined) {
   const held = new Set((days ?? []).filter((x) => x.week_index === 0).map((x) => x.day_index));
@@ -628,19 +665,21 @@ function firstWeek(start: string, days: ProgramDay[] | undefined) {
   });
 }
 
-/** The foot line; the end is the last day placed (the largest week_index * 7 + day_index), the server's end_date. */
+/** The last day placed (the largest week_index * 7 + day_index), the server's end_date; null while the days are not known. */
+const lastDayOf = (start: string, days: ProgramDay[] | undefined): string | null =>
+  days?.length ? toIsoDate(dayOf(start, Math.max(...days.map((x) => x.week_index * 7 + x.day_index)))) : null;
+
+/** The foot line, with the end day. */
 function copyLine(start: string, days: ProgramDay[] | undefined): string {
-  if (!days || days.length === 0) return "Each client gets their own copy.";
-  const last = Math.max(...days.map((x) => x.week_index * 7 + x.day_index));
-  const end = dayOf(start, last).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
-  return `Each client gets their own copy. Ends ${end}.`;
+  const last = lastDayOf(start, days);
+  return `Each client gets their own copy.${last ? ` Ends ${shortDay(last)}.` : ""}`;
 }
 
 function resultLabel(r: BulkAssignResult): string {
   if (r.status === "assigned") {
     const span =
       r.first_scheduled_for && r.last_scheduled_for
-        ? `, ${assignmentDay(r.first_scheduled_for)} to ${assignmentDay(r.last_scheduled_for)}`
+        ? `, ${shortDay(assignmentDay(r.first_scheduled_for))} to ${shortDay(assignmentDay(r.last_scheduled_for))}`
         : "";
     return `${r.replayed ? "Assigned (earlier attempt)" : "Assigned"}${r.workouts ? `: ${plural(r.workouts, "workout", "workouts")}` : ""}${span}`;
   }
@@ -663,12 +702,14 @@ function summarise(results: Map<string, BulkAssignResult>) {
   return { total: results.size, assigned, replayed, already, failed };
 }
 
-/** Rows confirmed from an earlier attempt are counted on their own. */
+/** Rows confirmed from an earlier attempt are counted on their own; a number of zero is not written. */
 function summaryLine(s: ReturnType<typeof summarise>): string {
-  const parts = [`${s.assigned} assigned`];
-  if (s.replayed > 0)
-    parts.push(`${s.replayed} confirmed from an earlier attempt`);
-  parts.push(`${s.already} already on it`, `${s.failed} failed`);
+  const parts = [
+    [s.assigned, "assigned"],
+    [s.replayed, "confirmed from an earlier attempt"],
+    [s.already, "already on it"],
+    [s.failed, "failed"],
+  ].flatMap(([n, words]) => (n ? `${n} ${words}` : []));
   return parts.join(" · ");
 }
 

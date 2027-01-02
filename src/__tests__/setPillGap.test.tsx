@@ -83,7 +83,7 @@ const ROWS: Row[] = [
   {
     // hist-timed row 3-1: below 390 pt a timed next set is its text row, tapped open (SetLogger.tsx:163).
     name: 'a timed next set (the pill)',
-    props: { set: { weight: 0, reps: 60, completed: false }, nextUp: true, timed: true, previous: { weight: 0, reps: 45, completed: false } },
+    props: { set: { weight: 0, reps: 55, completed: false }, nextUp: true, timed: true, previous: { weight: 0, reps: 45, completed: false } },
     done: 'As planned, mark set 2 done', tapOpen: (phone) => phone < 390,
     feed: { '390/100': one(44), '390/130': two(46), '360/100': two(44), '360/130': two(46), '320/100': two(44), '320/130': two(46) },
   },

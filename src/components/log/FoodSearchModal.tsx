@@ -76,13 +76,15 @@ interface Props {
   onRepeatMeal?: () => void;
 
   manualMode: boolean;
-  /** "Not found? Quick add it" passes the typed words as Quick add's name; the other ways in pass nothing. */
+  /** "Not found? Enter manually" passes the typed words as the food's name; the other ways in pass nothing. */
   onEnterManualMode: (name?: string) => void;
   onExitManualMode: () => void;
 
   manualFields: ManualFields;
   onManualFieldChange: (field: keyof ManualFields, value: string) => void;
   onManualLog: () => void;
+  /** QUICK-ADD: this server takes a food without its carbs and fat. */
+  carbsFatOptional?: boolean;
   saving?: boolean;
   portionPicker?: React.ReactNode;
   /**
@@ -259,6 +261,7 @@ export default function FoodSearchModal(props: Props) {
                       onFieldChange={onManualFieldChange}
                       onBack={onExitManualMode}
                       onSubmit={onManualLog}
+                      carbsFatOptional={props.carbsFatOptional}
                       saving={props.saving}
                     />
                   )}

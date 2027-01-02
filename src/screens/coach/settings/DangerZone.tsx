@@ -20,7 +20,7 @@ export function DangerZone({
   return (
     <StyleCSection title="Privacy and data">
       <StyleCGroup>
-        <StyleCRow icon="shield-checkmark-outline" label="Trust and privacy" onPress={onOpenTrustCenter} />
+        <StyleCRow icon="shield-checkmark-outline" label="Trust & Privacy" onPress={onOpenTrustCenter} />
         {/* Phase 10 — GDPR Article 20 data portability */}
         <StyleCRow icon="download-outline" label="My data" accessibilityHint="Download a copy of your personal data" onPress={onOpenDataExport} />
         {accountStatusLoading ? (
@@ -30,7 +30,7 @@ export function DangerZone({
             detail={permanentDate ? `Permanent on ${permanentDate} — tap to cancel` : 'Tap to cancel deletion'}
             disabled={deletionBusy} onPress={onCancelDeletion} />
         ) : (
-          <SettingsRow icon="trash-outline" color={colors.error} label="Delete my account"
+          <SettingsRow icon="trash-outline" color={colors.error} label="Delete account"
             hint="Opens the account deletion screen with a 14-day grace period" disabled={deletionBusy} onPress={onOpenDeleteAccount} />
         )}
       </StyleCGroup>

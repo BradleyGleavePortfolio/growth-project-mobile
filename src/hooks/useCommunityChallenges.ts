@@ -83,7 +83,8 @@ export function useChallengeWrites() {
     onSettled: (_mine, _err, id) => { joining.current = false; readAgain(id); },
   });
   const log = useMutation({
-    mutationFn: ({ id, value }: { id: string; value: number }) => communityChallengesApi.updateProgress(id, value),
+    mutationFn: ({ id, value, correct }: { id: string; value: number; correct?: true }) => (
+      correct ? communityChallengesApi.updateProgress(id, value, correct) : communityChallengesApi.updateProgress(id, value)),
     onSuccess: (mine, { id }) => keep(mine, id),
     onSettled: (_mine, _err, { id }) => readAgain(id),
   });
@@ -97,7 +98,7 @@ export function useChallengeWrites() {
     /** Of which challenge the last join did not go through, and why. A log that fails is told by its sheet: `log` rejects. */
     problem,
     forget: () => setProblem(null),
-    log: async (id: string, value: number) => ({ completed: (await log.mutateAsync({ id, value })).completed }),
+    log: async (id: string, value: number, correct?: true) => ({ completed: (await log.mutateAsync({ id, value, correct })).completed }),
     logging: log.isPending,
   };
 }

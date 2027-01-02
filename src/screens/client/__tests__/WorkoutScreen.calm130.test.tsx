@@ -19,6 +19,7 @@ const mockFlags = { romanChat: false, clientTutorial: false, clientHomeRings: fa
 jest.mock('../../../config/featureFlags', () => ({ get featureFlags() { return mockFlags; } }));
 
 let mockUser: { id: string; email: string; role: string; coach_id?: string } = { id: 'c1', email: 'c1@example.test', role: 'client' };
+jest.mock('../../../hooks/usePhysicianOk', () => ({ usePhysicianOk: () => ({ known: true, waits: false, haveIt: jest.fn(), ask: jest.fn(async () => undefined) }) }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => mockUser }));
 
 const mockNavigate = jest.fn();
@@ -219,6 +220,12 @@ describe('Train tab: one forest action and every route kept (TRAIN-TAB-FIN-130)'
     await fireEvent.press(view.getByText('Full body'));
     expect(mockNavigate).toHaveBeenLastCalledWith('ActiveWorkout', expect.objectContaining({ routineId: 'r1', routineName: 'Full body' }));
     await fireEvent.press(view.getByLabelText('Edit routine Full body'));
+    expect(mockNavigate).toHaveBeenLastCalledWith('RoutineBuilder', { routineId: 'r1' });
+    // SPEAK-13: and from the row itself, for a reader that does not go into it.
+    mockNavigate.mockClear();
+    const row = view.getByRole('button', { name: /^Full body/ });
+    expect(row.props.accessibilityActions).toEqual([{ name: 'edit', label: 'Edit routine Full body' }]);
+    await fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName: 'edit' } });
     expect(mockNavigate).toHaveBeenLastCalledWith('RoutineBuilder', { routineId: 'r1' });
     await fireEvent.press(view.getByLabelText('Edit workout Session s1'));
     expect(mockNavigate).toHaveBeenLastCalledWith('WorkoutHistoryEdit', { workout: expect.stringContaining('"id":"s1"') });

@@ -98,7 +98,7 @@ export function bookedMessage(session: CoachingSession, coachName: string, moved
     return `Requested, waiting for your coach. Check Calendar for ${coachName}'s response.${copyNote}`;
   }
   if (session.status === 'pending_provider') return `Your time is reserved. The call link is being prepared. Open Calendar to check its status.${copyNote}`;
-  const base = moved ? `Moved. ${atStart(coachName)} has the new time.` : `Booked. ${atStart(coachName)} will see it in the booking inbox.`;
+  const base = moved ? `Moved. ${atStart(coachName)} has the new time.` : `Booked. ${atStart(coachName)} will see it.`;
   const linkNote = session.meeting_link_status === 'pending' ? ' Call link not added yet.' : '';
   return `${base}${linkNote}${copyNote}`;
 }
@@ -404,7 +404,8 @@ export default function CalendarBookScreen({ route, navigation }: Props) {
             {done.status === 'scheduled' ? <SideAction label="Add to phone calendar" icon="calendar-outline" onPress={() => void addToPhone(done)} testID="calendar-add-phone" /> : null}
             <PrimaryButton wrap
               label="Done"
-              onPress={() => navigation.navigate('CalendarSession', { sessionId: done.id })}
+              // The session takes the place of this page, or Back would lead here again and Done to the session.
+              onPress={() => navigation.popTo('CalendarSession', { sessionId: done.id })}
               testID="calendar-book-finish"
             />
           </>

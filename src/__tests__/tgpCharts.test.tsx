@@ -131,7 +131,7 @@ import TgpBarChart from '../ui/charts/TgpBarChart';
 import TgpAreaChart from '../ui/charts/TgpAreaChart';
 import TgpSparkline from '../ui/charts/TgpSparkline';
 import { brand, colors as palette, gold, lightTokens } from '../theme/tokens';
-import { CHART_FLARE as FLARE, STAGE_COLORS } from '../screens/client/wearables/wearablesTheme';
+import { AWAKE_EDGE, CHART_FLARE as FLARE, STAGE_COLORS } from '../screens/client/wearables/wearablesTheme';
 
 // ─── Shared fixtures ──────────────────────────────────────────────────────────
 
@@ -396,6 +396,16 @@ it.each([
 
 // ─── charts/index.ts export surface ───────────────────────────────────────────
 
+const contrastOf = (a: string, b: string) => {
+  const luminance = (hex: string) => {
+    const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((v) => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
+  };
+  const pair = [luminance(a), luminance(b)].sort((x, y) => x - y);
+  return (pair[1] + 0.05) / (pair[0] + 0.05);
+};
+
 // Rule: a chart that encodes categories by colour keeps neighbours apart. Marks
 // touch at 3:1, or sit apart on a card gap / ring with each mark 3:1 on it.
 // Rows walk every such chart: [chart, mark, what the mark touches].
@@ -404,7 +414,8 @@ it.each([
   ['single-series lines and bars', palette.forest, palette.cream],
   ['latest or scrubbed flare, gapped bar or bone ring', FLARE, palette.bone],
   ['latest or scrubbed flare, gapped bar or bone ring', FLARE, palette.cream],
-  ...Object.entries(STAGE_COLORS).map(([stage, mark]) => [`sleep stage ${stage}, 2 px card gap`, mark, palette.cream]),
+  // SLEEP-TONES-A: the sleep card is white for the client and the coach; Awake is hollow, its edge is the mark.
+  ...Object.entries({ ...STAGE_COLORS, awake: AWAKE_EDGE }).map(([stage, mark]) => [`sleep stage ${stage}, 2 px card gap`, mark, lightTokens.bgSurface]),
   ['coach deviation band on its track', brand[400], brand[100]],
   ['coach marker on the track', palette.forest, brand[100]],
   ['coach marker on the track', gold[800], brand[100]],
@@ -414,17 +425,16 @@ it.each([
   ['weekly volume, earlier weeks, gapped bars', lightTokens.textMuted, lightTokens.bgPrimary],
   ['weekly volume, latest week, gapped bars', lightTokens.accent, lightTokens.bgPrimary],
 ])('%s: %s is at least 3:1 on %s', (_chart, mark, ground) => {
-  const luminance = (hex: string) => {
-    const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
-      .map((v) => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-    return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
-  };
-  const pair = [luminance(mark), luminance(ground)].sort((a, b) => a - b);
-  expect((pair[1] + 0.05) / (pair[0] + 0.05)).toBeGreaterThanOrEqual(3);
+  expect(contrastOf(mark, ground)).toBeGreaterThanOrEqual(3);
 });
 
 it('sleep stages use four distinct tokens', () => {
   expect(new Set(Object.values(STAGE_COLORS)).size).toBe(4);
+});
+
+// SLEEP-TONES-A: for somebody who sees no colour only light and dark are left, so the filled stages differ in that too.
+it.each([['rem', 'deep'], ['deep', 'light'], ['rem', 'light']] as const)('sleep stages %s and %s differ without colour', (a, b) => {
+  expect(contrastOf(STAGE_COLORS[a], STAGE_COLORS[b])).toBeGreaterThanOrEqual(1.7);
 });
 
 describe('charts/index.ts — export surface', () => {

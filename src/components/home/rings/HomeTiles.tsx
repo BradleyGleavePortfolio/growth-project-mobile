@@ -21,9 +21,11 @@ import { useCurrentUser } from '../../../hooks/useCurrentUser';
 import { useSettings } from '../../../hooks/useSettings';
 import { useHabitLogs, useHabits } from '../../../hooks/useApi';
 import { useWearableSamples } from '../../../hooks/useWearableSamples';
+import { usePhysicianOk } from '../../../hooks/usePhysicianOk';
 import { useRefreshOnOpen } from '../../../hooks/useRefreshOnOpen';
 import { useClientStore } from '../../../store/clientStore';
 import { getTodayString } from '../../../utils/date';
+import type { NotKnown } from '../../../utils/log/notKnown';
 import { PROVIDER_CONFIG } from '../../../api/wearablesConnectionsApi';
 import { STARTER_GOALS } from '../../../screens/client/wearables/starterGoals';
 import { seriesPoints } from '../../../screens/client/wearables/seriesSummary';
@@ -31,12 +33,13 @@ import { settleWeighInsHeld, useSentWeighInKeys } from '../../../screens/client/
 import { unitOf } from '../../../screens/client/progress/progressV2';
 import { useOneWeightAtHome } from '../../../screens/client/progress/weightReads';
 import { isEffectivelyOnline, useNetworkStatus } from '../../../hooks/useNetworkStatus';
+import { PHYSICIAN_LINE } from '../../workout/PhysicianStart';
 import HomeTile from './HomeTile';
 import { carbsTile, checkInTile, fastingTile, habitsTile, sleepTile, stepsTile, TILE_PROMPT, waterTile, weightTile } from './homeTiles';
 import { useLatestFast } from './useLatestFast';
 
 export interface HomeTilesProps {
-  day: { ready: boolean; carbs?: number; fat?: number; carbsTarget?: number; fatTarget?: number; simple: boolean; waterOz: number };
+  day: { ready: boolean; carbs?: number; fat?: number; carbsTarget?: number; fatTarget?: number; notKnown?: NotKnown | null; simple: boolean; waterOz: number; /** The day was read without its water. */ waterUnread?: boolean };
   /** Last night, read on Home (Health and today's check-in). */
   sleep: ReturnType<typeof sleepTile>;
   /** Today's check-in; null with none today, undefined until it is read. */
@@ -44,11 +47,13 @@ export interface HomeTilesProps {
   refreshing: boolean;
   /** #RINGS-CONNECT: the client's connections list none connected (noHealthSource, read once on Home). */
   noSource: boolean;
+  /** REFINE-3-4: whether a fast runs whose hours are not over yet, told on every change. */
+  onFasting?: (runs: boolean) => void;
 }
 
 const WATER_NOT_SAVED = ' oz of water was not saved. Check the connection, then add it again.';
 
-export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }: HomeTilesProps) {
+export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource, onFasting }: HomeTilesProps) {
   const { semanticColors: sc } = useTheme();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const currentUser = useCurrentUser();
@@ -89,8 +94,8 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }:
   useRefreshOnOpen(() => refetchAll());
 
   const metric = settings.unit === 'kg';
-  const carbs = carbsTile({ ready: day.ready, carbs: day.carbs, fat: day.fat, target: day.carbsTarget, fatTarget: day.fatTarget });
-  const water = waterTile({ ready: day.ready && loaded, oz: day.waterOz, goalOz: settings.waterGoalOz, metric });
+  const carbs = carbsTile({ ready: day.ready, carbs: day.carbs, fat: day.fat, target: day.carbsTarget, fatTarget: day.fatTarget, notKnown: day.notKnown });
+  const water = waterTile({ ready: day.ready && !day.waterUnread && loaded, oz: day.waterOz, goalOz: settings.waterGoalOz, metric });
   // OFFLINE-WATER-WEIGHT-M (G2): a weigh-in this phone sent is read back.
   const sentWeighIns = useSentWeighInKeys();
   useEffect(() => {
@@ -117,6 +122,8 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }:
   // The Fasting tile against the clock now; while it moves (a running fast, an open window) it redraws when it changes.
   const [clock, setClock] = useState(0);
   const fasting = fastingTile(fasts, Date.now());
+  const fastRuns = fasting.progress !== null && fasting.progress < 1; // only a running fast has a bar
+  useEffect(() => { onFasting?.(fastRuns); }, [onFasting, fastRuns]);
   useEffect(() => {
     if (fasting.next === null) return undefined;
     const t = setTimeout(() => setClock((n) => n + 1), fasting.next);
@@ -135,6 +142,9 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }:
     else void HapticService.success();
   };
 
+  // FAST-OK (#CABO-E86): Home's own answer (all pages share one). While the physician's OK is missing its line stands where the
+  // "Start fast" pill was; the tile opens Fast as ever.
+  const fastWaits = usePhysicianOk().waits && fasting.prompt;
   // LEFT-CLIENT (#CABO-E70): with neither of the two there, one tile asks for both, as both open the same page. With a number
   // for one of them the other asks alone.
   const askBoth = sleep.source === 'none' && steps.value === 'Connect';
@@ -162,9 +172,9 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }:
     </HomeTile>,
     // OR-1211-1 R1: a "Start fast" pill, built like the water chip, opens Fast; no write. With no fast (W1) and, by
     // #ALM-E107, after the last fast once no eating window is open (W5); W5 keeps its value's own look (prompt restyles a value).
-    <HomeTile key="fasting" label="Fasting" view={fasting} testID="home-tile-fasting" prompt={fasting.prompt && !fasting.value}
+    <HomeTile key="fasting" label="Fasting" view={fastWaits ? { ...fasting, sub: [fasting.sub, PHYSICIAN_LINE].filter(Boolean).join(' ') } : fasting} testID="home-tile-fasting" prompt={fasting.prompt && !fasting.value}
       onPress={() => navigation.navigate('Fast')}
-      accessory={fasting.prompt ? (
+      accessory={fasting.prompt && !fastWaits ? (
         <Pressable testID="home-tile-fasting-start"
           onPress={() => { void HapticService.selection(); navigation.navigate('Fast'); }}
           accessibilityRole="button" accessibilityLabel="Start a fast"

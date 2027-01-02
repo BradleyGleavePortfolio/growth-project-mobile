@@ -2,10 +2,18 @@
 
 The existing tool captures **real app screens**, not drawn substitutes:
 client Home, Roman chat, active workout logging, food logging, coach messages,
-then coach Overview. `screens.ts` is the single target/size manifest consumed
+coach Overview, then the shopping list, a recipe, "Book a session" and a coach's
+program week. `screens.ts` is the single target/size manifest consumed
 by the app and both drivers. Its captions hold the owner-approved option A
-per frame (`MOCK-STORESHOTS-` 1, 3, 5, 7, 9, 11; owner #162-3). Captures have no
+for the first six (`MOCK-STORESHOTS-` 1, 3, 5, 7, 9, 11; owner #162-3); those of
+07 to 10 are proposed (`id: null`). Captures have no
 caption, frame, device illustration or marketing overlay.
+
+All pictures, in a checkout of the commit they are for:
+
+```bash
+node scripts/capture-screenshots-web.js
+```
 
 ## Isolation and navigation
 
@@ -29,7 +37,7 @@ screen or navigation bar is substituted.
 The Store capture CI job uses `eas.json` production profile env (including
 inherited env), starts Expo locally, and runs the existing web driver. It checks
 distinct screen content, missing fixtures, runtime errors and PNG header sizes,
-then uploads **12 raw PNGs**, `evidence.json` (captions separate) and Metro logs.
+then uploads **30 raw PNGs** (ten pages, three sizes), `evidence.json` (captions separate) and Metro logs.
 The driver takes every frame in US English and in UTC, at 5:00 pm on May 2, 2026,
 on any machine: the page's clock stands still, then moves on 900 ms before the
 picture so a fade (the unread "1" on the coach's Messages tab) ends.
@@ -61,9 +69,9 @@ SCREENSHOT_PROFILE=production npm exec --yes --package=playwright@1.58.2 -- sh -
   node scripts/capture-screenshots-web.js'
 ```
 
-Outputs: `screenshots/web/{1320x2868,1206x2622}/<slug>.png`.
+Outputs: `screenshots/web/{1320x2868,1206x2622,1080x1920}/<slug>.png`.
 1320×2868 fills Apple's large-display iPhone slot; 1206×2622 fills the
-medium-display slot.
+medium-display slot. 1080×1920 is Google Play's phone size.
 An existing Expo server may be selected with `SCREENSHOT_WEB_URL`; start it
 with the selected profile's flags and screenshot mode yourself in that case.
 Remote EAS environment values are not read: supply any store-build flag
@@ -74,12 +82,12 @@ The driver does not silently enable that flag.
 
 - **App Store: the 1320×2868 set from the web capture in CI**, the
   `raw-store-frames` artifact of the "Real app store frames" check.
-- **The medium-display slot: all six pictures, or none.** Apple's page (Screenshot
+- **The medium-display slot: all pictures, or none.** Apple's page (Screenshot
   specifications, read on 12-22-2026) lists "at least one screenshot for iPhone with
   Dynamic Island (medium display)" as required, and also says that a size with no
   pictures of its own gets the larger ones, scaled. So upload the 1320×2868 set first
   and leave the medium slot empty. If App Store Connect then asks for medium pictures,
-  upload all six of the 1206×2622 set, in the same order. Never one alone: what is in
+  upload the whole 1206×2622 set, in the same order. Never one alone: what is in
   that slot is all that people see on those iPhones (14 Pro, 15, 16, 17 and the Pro
   models up to 18 Pro) and on the smaller ones, which take theirs from it. At that
   width the "Community" label is cut on the client pictures and the earnings amount of
@@ -88,8 +96,13 @@ The driver does not silently enable that flag.
   on a pull request that touches this folder, the capture scripts or `App.tsx`, so
   a change to a screen does not renew the pictures by itself. Open every picture
   at full size before the upload.
-- **Google Play needs its own 01.** `01-home` says "Apple Health" on the Steps
-  tile; an Android phone names Health Connect.
+- **Ten is all that Apple takes**, in the order of `screens.ts`.
+- **Google Play: the 1080×1920 set, two to eight of the ten.** Its page (Preview
+  assets, read on 1-1-2027) takes PNG without alpha, no side over 2.3 times the
+  other, and asks for at least four of 1080×1920 or more at 9:16 to show an app in
+  its own lists. These are opened with `?store=google`: the Steps tile of `01-home`
+  (under the fold today) then names Health Connect, not Apple Health.
+- **No other company's name in a picture.** The restaurant menus stay out for that.
 
 ## Native capture (macOS, no EAS)
 
@@ -112,7 +125,7 @@ The existing native driver cold-launches each target and switches client/coach
 fixtures automatically. It rejects missing apps and wrong PNG dimensions
 (no stretching or resizing) or with alpha, and sets a clean 9:41 status bar. Outputs: `screenshots/ios/<size>/<slug>.png`.
 If Metro needs longer, set `SCREENSHOT_SETTLE=20`. Inspect all
-12 frames: correct screen, content loaded, no development overlays, full real
+20 frames: correct screen, content loaded, no development overlays, full real
 navigation bar, no caption. Native capture requires this visual check; a
 fixed settle delay alone is not proof of screen readiness.
 No EAS build/update, production service or store upload is part of either driver.

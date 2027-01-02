@@ -93,13 +93,13 @@ function setRow(props: { set: SessionSet; timed?: boolean; bodyWeight?: boolean;
 describe('the live set row of a body-weight exercise', () => {
   it.each([
     { name: 'body-weight timed set', timed: true, bodyWeight: true, weight: 0, reps: 60, zero: true,
-      text: 'BW × 60 sec', spoken: 'Set 1, body weight, 60 seconds. Change the numbers' },
+      text: 'BW × 1 min', spoken: 'Set 1, body weight, 1 minute. Change the numbers' },
     { name: 'body-weight rep set', timed: false, bodyWeight: true, weight: 0, reps: 10, zero: true,
       text: 'BW × 10', spoken: 'Set 1, body weight, 10 reps. Change the numbers' },
     { name: 'body-weight set with no coach weight', timed: true, bodyWeight: true, weight: 0, reps: 60, zero: false,
-      text: 'BW × 60 sec', spoken: 'Set 1, body weight, 60 seconds. Change the numbers' },
+      text: 'BW × 1 min', spoken: 'Set 1, body weight, 1 minute. Change the numbers' },
     { name: 'weighted exercise at 0 keeps 0 lb', timed: true, bodyWeight: false, weight: 0, reps: 60, zero: true,
-      text: '0 lb × 60 sec', spoken: 'Set 1, 0 pounds, 60 seconds. Change the numbers' },
+      text: '0 lb × 1 min', spoken: 'Set 1, 0 pounds, 1 minute. Change the numbers' },
     { name: 'body-weight exercise with an added load keeps its number', timed: false, bodyWeight: true, weight: 20, reps: 8, zero: false,
       text: '20 lb × 8', spoken: 'Set 1, 20 pounds, 8 reps. Change the numbers' },
   ])('$name reads "$text"', async ({ timed, bodyWeight, weight, reps, zero, text, spoken }) => {
@@ -120,7 +120,7 @@ describe('the live set row of a body-weight exercise', () => {
   });
 
   it('the next set fields show BW in the weight cell and no "lb"', async () => {
-    const view = await setRow({ set: { weight: 0, reps: 60, completed: false, prescribedZero: true }, timed: true, bodyWeight: true, nextUp: true });
+    const view = await setRow({ set: { weight: 0, reps: 45, completed: false, prescribedZero: true }, timed: true, bodyWeight: true, nextUp: true });
     const cell = view.getByTestId('set-weight-0-0');
     expect(cell.props.value).toBe('');
     expect(cell.props.placeholder).toBe('BW');
@@ -129,7 +129,7 @@ describe('the live set row of a body-weight exercise', () => {
   });
 
   it('a weighted exercise at 0 keeps "0" and "lb ×" in its fields', async () => {
-    const view = await setRow({ set: { weight: 0, reps: 60, completed: false, prescribedZero: true }, timed: true, bodyWeight: false, nextUp: true });
+    const view = await setRow({ set: { weight: 0, reps: 45, completed: false, prescribedZero: true }, timed: true, bodyWeight: false, nextUp: true });
     expect(view.getByTestId('set-weight-0-0').props.value).toBe('0');
     expect(view.getByText('lb ×')).toBeTruthy();
   });
@@ -159,18 +159,18 @@ describe('the live plan line', () => {
   const sets = (weight: number, zero: boolean, reps = 60): SessionSet[] =>
     [0, 1, 2].map(() => ({ weight, reps, completed: false, ...(zero ? { prescribedZero: true } : {}) }));
   it.each([
-    ['body-weight timed', sets(0, true), true, true, '3 × 60 sec · BW'],
+    ['body-weight timed', sets(0, true), true, true, '3 × 1 min · BW'],
     ['body-weight reps', sets(0, true, 10), false, true, '3 × 10 · BW'],
-    ['weighted at 0', sets(0, true), true, false, '3 × 60 sec · 0 lb'],
+    ['weighted at 0', sets(0, true), true, false, '3 × 1 min · 0 lb'],
     ['body-weight with a load', sets(20, false, 8), false, true, '3 × 8 · 20 lb'],
-    ['body-weight, no coach weight', sets(0, false), true, true, '3 × 60 sec'],
+    ['body-weight, no coach weight', sets(0, false), true, true, '3 × 1 min'],
   ])('%s -> %p', (_n, s, timed, bodyWeight, expected) => {
     expect(planLine(s, timed, bodyWeight)).toBe(expected);
   });
 });
 
 describe('Your workouts list', () => {
-  it('a body-weight row reads "BW prescribed"; a weighted row at 0 keeps "0 lb prescribed"', async () => {
+  it('a body-weight row reads "body weight", one set and one rep stand alone; a weighted row at 0 keeps "0 lb prescribed"', async () => {
     mockList = [{
       id: 'asg-1', workout_plan_id: 'plan-1', client_id: 'client-a', assigned_by_coach_id: 'coach-1',
       scheduled_for: '2026-11-05T12:00:00', completed_at: null, post_rpe: null, post_notes: null,
@@ -181,12 +181,16 @@ describe('Your workouts list', () => {
         { exercise_external_id: 'plank', order: 1, sets: 3, reps_or_duration_seconds: 60, unit: 'seconds', weight_lbs: 0, rest_seconds: 30, superset_group_id: null, notes: null },
         { exercise_external_id: 'squat', order: 2, sets: 3, reps_or_duration_seconds: 5, unit: 'reps', weight_lbs: 0, rest_seconds: 30, superset_group_id: null, notes: null },
         { exercise_external_id: 'pullup', order: 3, sets: 3, reps_or_duration_seconds: 8, unit: 'reps', weight_lbs: 20, rest_seconds: 30, superset_group_id: null, notes: null },
+        { exercise_external_id: 'plank', order: 4, sets: 1, reps_or_duration_seconds: 6, unit: 'reps', weight_lbs: 0, rest_seconds: 30, superset_group_id: null, notes: null },
+        { exercise_external_id: 'squat', order: 5, sets: 2, reps_or_duration_seconds: 1, unit: 'reps', weight_lbs: null, rest_seconds: 30, superset_group_id: null, notes: null },
       ],
       snapshot_source: true, roman_adjusted_sets: [],
     } as unknown as ClientWorkoutAssignmentWithPlan];
     const view = await render(wrap(<ClientWorkoutViewerScreen />));
-    await waitFor(() => expect(view.getByText('Front Plank')).toBeTruthy());
-    await waitFor(() => expect(view.getByText(/^3 sets × 60 sec · BW prescribed$/)).toBeTruthy());
+    await waitFor(() => expect(view.getAllByText('Front Plank')).toHaveLength(2));
+    await waitFor(() => expect(view.getByText(/^3 sets × 1 min · body weight$/)).toBeTruthy());
+    expect(view.getByText('1 set × 6 reps · body weight')).toBeTruthy();
+    expect(view.getByText('2 sets × 1 rep')).toBeTruthy();
     expect(view.getByText(/^3 sets × 5 reps · 0 lb prescribed$/)).toBeTruthy();
     expect(view.getByText(/^3 sets × 8 reps · 20 lb prescribed$/)).toBeTruthy();
   });
