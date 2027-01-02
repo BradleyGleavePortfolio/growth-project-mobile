@@ -13,6 +13,8 @@ import { useReduceMotion } from '../../../screens/client/wearables/components/us
 import WorkoutFinishSummary from '../../../screens/client/active-workout/WorkoutFinishSummary';
 
 jest.mock('../../../hooks/useWorkoutBuilder', () => ({ useMyWorkoutAssignments: () => ({ data: undefined }) }));
+jest.mock('../../../hooks/useCalendar', () => ({ useMyCoaches: () => ({ data: undefined }) }));
+jest.mock('../../StatusBarBand', () => ({ useStatusBarBand: () => undefined }));
 
 type Node = { props: { style?: unknown }; parent: Node | null };
 /** How much of a part is to be seen: its own opacity and that of everything around it. */
@@ -31,6 +33,10 @@ const WEIGHTS = [{ x: D, y: 170 }, { x: 2 * D, y: 169 }, { x: 6 * D, y: 168 }];
 const DAYS = [8000, 9100, 4300].map((total, i) => ({ date: new Date(2026, 11, 20 + i), total }));
 const Steps = () => <WeekStepBars days={DAYS} goal={8000} reduceMotion={useReduceMotion()} />;
 const SUMMARY = { exercises: 1, sets: 3, volume: 900, records: [] };
+const SEND_PAGE = {
+  assignmentId: 'a', today: '2026-12-22', minutes: 12, sets: 3, volume: 900, lines: [], effort: null, note: '', status: 'open' as const, sentKey: null,
+  onEffort: jest.fn(), onNote: jest.fn(), onSend: jest.fn(), onTryAgain: jest.fn(), onBack: jest.fn(),
+};
 
 it.each<[string, React.ReactElement, string]>([
   ['the weight chart', <WeightTrendChartDark key="w" data={WEIGHTS} through={6 * D} />, 'weight-latest'],
@@ -47,6 +53,8 @@ it.each<[string, React.ReactElement, string]>([
 it.each<[string, React.ReactElement, string]>([
   ['the weight chart', <WeightTrendChartDark key="w" data={WEIGHTS} through={6 * D} />, 'weight-latest'],
   ['the bars of Steps', <Steps key="s" />, 'week-step-today'],
+  ['the summary of a workout', <WorkoutFinishSummary key="f" summary={SUMMARY} styles={{} as never} historyState="loaded" elapsed="12:00" />, 'workout-finish-summary'],
+  ['the summary with Send', <WorkoutFinishSummary key="c" summary={SUMMARY} styles={{} as never} historyState="loaded" elapsed="12:00" c5={SEND_PAGE} />, 'send-to-coach'],
 ])('%s is drawn anew for it: a view that has faded keeps on the phone what the fade gave it', async (_what, page, part) => {
   const view = await render(page);
   const faded = view.getByTestId(part, { includeHiddenElements: true });
