@@ -158,22 +158,6 @@ export function QuantityPickerContent({
       <Ionicons name={icon} size={24} color={sc.accentText} />
     </HapticPressable>
   );
-  const amountRow = (
-    <View style={[styles.amountRow, inBox ? styles.stepAmount : null]}>
-      <TextInput
-        accessibilityLabel="Food quantity"
-        style={[styles.quantityInput, { width: amountWidth }, inBox ? styles.typed : null]}
-        value={quantityInput}
-        onChangeText={onQuantityChange}
-        keyboardType="decimal-pad"
-        selectTextOnFocus
-        placeholder="1"
-        placeholderTextColor={sc.textMuted}
-        maxFontSizeMultiplier={1.3}
-      />
-      <Text style={styles.amountUnit} importantForAccessibility="no" accessibilityElementsHidden>{inBox ? unitWord(quantity ?? 0, selectedUnit) : selectedUnit}</Text>
-    </View>
-  );
 
   return (
     <KeyboardAvoidingView
@@ -214,13 +198,22 @@ export function QuantityPickerContent({
           ))}
         </View>
 
-        {inBox ? (
-          <View style={styles.stepRow}>
-            {stepper('Less', 'remove', stepDown)}
-            {amountRow}
-            {stepper('More', 'add', stepUp)}
-          </View>
-        ) : amountRow}
+        <View style={[styles.amountRow, inBox ? styles.stepRow : null]}>
+          {inBox ? stepper('Less', 'remove', stepDown) : null}
+          <TextInput
+            accessibilityLabel="Food quantity"
+            style={[styles.quantityInput, { width: amountWidth }, inBox ? styles.typed : null]}
+            value={quantityInput}
+            onChangeText={onQuantityChange}
+            keyboardType="decimal-pad"
+            selectTextOnFocus
+            placeholder="1"
+            placeholderTextColor={sc.textMuted}
+            maxFontSizeMultiplier={1.3}
+          />
+          <Text style={[styles.amountUnit, inBox ? styles.typedUnit : null]} importantForAccessibility="no" accessibilityElementsHidden>{inBox ? unitWord(quantity ?? 0, selectedUnit) : selectedUnit}</Text>
+          {inBox ? stepper('More', 'add', stepUp) : null}
+        </View>
         <PortionRuler value={quantity} unit={selectedUnit} label="Quantity" disabled={saving}
           onChange={(next) => onQuantityChange(String(next))} />
         {inBox ? <Text style={[styles.servingSizeInfo, styles.hint]}>Tap the number to type.</Text> : null}
@@ -355,12 +348,12 @@ const makeStyles = (sc: ReturnType<typeof useTheme>['semanticColors']) => StyleS
     fontVariant: ['lining-nums'],
   },
   // ROMAN-LOGS-M (the drawing's picture 2): minus, the number on a line, plus.
-  stepRow: { flexDirection: 'row', alignItems: 'center', marginTop: 12, marginBottom: 8 },
+  stepRow: { alignItems: 'center', marginBottom: 8 },
   stepper: {
     width: 48, height: 48, borderRadius: radius.chip, borderWidth: 1.5, borderColor: sc.accent, alignItems: 'center', justifyContent: 'center',
   },
-  stepAmount: { flex: 1, minWidth: 0, marginTop: 0 },
-  typed: { borderBottomWidth: 1.5, borderBottomColor: sc.accent },
+  typed: { marginLeft: 'auto', borderBottomWidth: 1.5, borderBottomColor: sc.accent },
+  typedUnit: { marginRight: 'auto', marginTop: 14, flexShrink: 1 },
   hint: { textAlign: 'center' },
   boxLinks: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 24, marginTop: 4 },
   amountUnit: {
