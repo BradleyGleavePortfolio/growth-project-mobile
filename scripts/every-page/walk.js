@@ -5,7 +5,7 @@
 const fs = require('node:fs'); const path = require('node:path');
 const control = require('./control'); const { wait } = control; const phone = require('./phone');
 let lost = false; // one command without an answer, and the next ones wait six seconds, not forty-five
-const cmd = async (what, args, ms = 45000) => { const r = await control.cmd(what, args, lost ? Math.min(ms, 6000) : ms); lost = !!r.gone; return r; };
+const cmd = async (what, args, ms = 45000) => { if (process.env.LOOP_BY) ms = Math.min(ms, what === 'quiet' ? 20000 : 12000); const r = await control.cmd(what, args, lost ? Math.min(ms, 6000) : ms); lost = !!r.gone; return r; };
 const OUT = path.resolve(process.env.WALK_OUT || 'walk'); fs.mkdirSync(path.join(OUT, 'pics'), { recursive: true });
 const SET = process.env.WALK_SET || 'sam';
 const people = process.env.WALK_PEOPLE && fs.existsSync(process.env.WALK_PEOPLE) ? JSON.parse(fs.readFileSync(process.env.WALK_PEOPLE, 'utf8')) : {};
@@ -186,7 +186,8 @@ async function crawl(who, minutes) {
 }
 let joinSeen = '';
 const END = Date.now() + Number(process.env.WALK_MINUTES || 600) * 60000;
-(async () => {
+if (process.env.LOOP_BY) require('./loop')({ cmd, wait, phone, step, signIn, restart, tipsAway, read, events, quiet, log, OUT, leaf });
+else (async () => {
   const lists = process.argv.slice(2).flatMap((f) => fs.readFileSync(f, 'utf8').split('\n').filter((l) => l.trim().startsWith('{')).map((l) => { try { return JSON.parse(l); } catch (e) { throw new Error(f + ': ' + l.slice(0, 120) + ' ' + e.message); } }));
   const whoOnly = (process.env.WALK_WHO || '').split(',').filter(Boolean); // only these people
   const only = (process.env.WALK_ONLY || '').split(',').filter(Boolean); const want = lists.filter((x) => !whoOnly.length || whoOnly.includes(x.who)).filter((x) => !only.length || only.includes(x.route) || only.includes(String(x.n)));

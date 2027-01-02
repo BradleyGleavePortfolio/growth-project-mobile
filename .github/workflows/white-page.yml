@@ -1,0 +1,129 @@
+# Throwaway, never merged: the coach's pages opened again and again on a drawn Android phone until the whole app becomes an empty page, with the
+# phone's whole log kept. Made-up people, the stand-in server on this same machine, no secret, no account, nothing leaves the machine.
+name: White page
+
+on:
+  push:
+    branches: ['ci/alm-every-page-android-*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: white-page
+  cancel-in-progress: false
+
+env:
+  CI: '1'
+  EXPO_NO_DOTENV: '1'
+  EXPO_NO_TELEMETRY: '1'
+  EXPO_OFFLINE: '1'
+  SENTRY_DISABLE_AUTO_UPLOAD: 'true'
+  NATIVE: every-page-android-walk-62a0d97b2fd967f76e0882e452156b33920ad8b8-1 # the finished app of run 53297960377
+
+jobs:
+  native:
+    name: The app that tells its fault
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22.13
+          cache: npm
+      - run: npm ci
+      - name: The swallowed exception is written out, in this throwaway file only
+        run: |
+          f=node_modules/expo/android/src/main/java/expo/modules/ExpoReactHostFactory.kt
+          sed -i 's/^\( *\)override fun handleInstanceException(error: Exception) {$/&\n\1  android.util.Log.e("WHITEPAGE", "swallowed on " + Thread.currentThread().name, error)/' "$f"
+          grep -n -A3 'fun handleInstanceException' "$f"; grep -q WHITEPAGE "$f"
+      - name: Build it
+        env:
+          EXPO_PUBLIC_WALK_CTRL: https://localhost:8443/__walk
+        run: |
+          set -a; eval "$(node .github/every-page/env.js | sed "s/=\(.*\)/='\1'/")"; set +a
+          bash .github/every-page/native.sh
+          mv app/app.apk app/walk.apk
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: app
+          key: white-page-tells-${{ github.sha }}
+
+  loop:
+    name: Loop (${{ matrix.part.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - { name: walk, laps: 'driver-fast:driver:fast:16:moving' }
+          - { name: finger, laps: 'taps-person:taps:person:12:moving taps-fast:taps:fast:8:moving' }
+          - { name: twelve, laps: 'twelve-driver-fast:driver:fast:16:moving', code: 3d1a36f2f3fc00ce3fea87a973e979b0ac43c121 }
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          repository: BradleyGleavePortfolio/growth-project-backend
+          ref: 2846aa938b9345a4b63131ed81c134a4e32cc179
+          path: be
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22.13
+          cache: npm
+          cache-dependency-path: be/package-lock.json
+      - name: The virtual phone of this machine made fast
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo apt-get install -y -q dnsmasq-base imagemagick
+      - name: The finished app
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: app
+          key: ${{ matrix.part.app || env.NATIVE }}
+          fail-on-cache-miss: true
+      - name: The pages of another commit
+        if: matrix.part.code
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ matrix.part.code }}
+          path: old
+          persist-credentials: false
+      - name: The pages of another commit put into the file
+        if: matrix.part.code
+        env:
+          EXPO_PUBLIC_WALK_CTRL: https://localhost:8443/__walk
+        run: |
+          mv app/walk.apk app/app.apk
+          cp -r scripts/every-page old/scripts/; cp -r .github/every-page old/.github/; mkdir -p old/src/everyPage; cp src/everyPage/driver.ts old/src/everyPage/
+          cd old; npm ci
+          sed -i "s#^import 'react-native-get-random-values';#&\nimport './src/everyPage/driver';#" index.ts; grep -c everyPage index.ts
+          sed -i 's#^const navigationRef = createNavigationContainerRef.*#&\n(globalThis as any).__nav = navigationRef;#' src/navigation/RootNavigator.tsx; grep -n -A1 '^const navigationRef' src/navigation/RootNavigator.tsx; grep -q __nav src/navigation/RootNavigator.tsx
+          set -a; eval "$(node .github/every-page/env.js | sed "s/=\(.*\)/='\1'/")"; set +a
+          bash scripts/every-page/bundle.sh ../app ../app/walk.apk; cd ..; rm -rf old app/app.apk
+      - name: Packages of the server
+        working-directory: be
+        run: npm ci
+      - name: The stand-in, with its made-up people
+        run: RP_CERTS=$PWD/app/certs bash scripts/every-page/standin/up.sh be
+      - name: The same pages again and again
+        timeout-minutes: 50
+        env:
+          WALK_PEOPLE: scripts/every-page/standin/people.json
+          LOOP_LAPS: ${{ matrix.part.laps }}
+        run: bash scripts/every-page/white.sh app/walk.apk
+      - name: The whole log of the phone
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: white-page-${{ matrix.part.name }}
+          path: walk
+          retention-days: 7
