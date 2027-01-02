@@ -63,16 +63,16 @@ describe('B3 class: Roman reads a set back in its own unit and load words', () =
   it.each([
     [{ weight: 135, reps: 5 }, '135 pounds, 5 reps.'],
     [{ weight: 0, reps: 10 }, '0 pounds, 10 reps.'],
-    [{ weight: 0, reps: 60, timed: true }, '0 pounds, 60 seconds.'],
+    [{ weight: 0, reps: 60, timed: true }, '0 pounds, 1 minute.'],
     [{ weight: 20, reps: 45, timed: true }, '20 pounds, 45 seconds.'],
-    [{ weight: 0, reps: 60, timed: true, bodyWeight: true }, 'Body weight, 60 seconds.'],
+    [{ weight: 0, reps: 60, timed: true, bodyWeight: true }, 'Body weight, 1 minute.'],
     [{ weight: 0, reps: 12, bodyWeight: true }, 'Body weight, 12 reps.'],
     [{ weight: 25, reps: 8, bodyWeight: true }, '25 pounds, 8 reps.'],
   ])('%p -> %p', (args, line) => {
     expect(romanVoiceLog({ ...args, mode: 'default' })).toBe(line);
   });
   it('the celebration keeps the unit too', () => {
-    expect(romanVoiceLog({ weight: 20, reps: 60, timed: true, mode: 'celebration' })).toBe('20 pounds, 60 seconds — and a new best. Noted.');
+    expect(romanVoiceLog({ weight: 20, reps: 60, timed: true, mode: 'celebration' })).toBe('20 pounds, 1 minute — and a new best. Noted.');
     expect(romanVoiceLog({ weight: 135, reps: 5, mode: 'celebration' })).toBe('135 pounds, 5 reps — and a new best. Noted.');
   });
 });

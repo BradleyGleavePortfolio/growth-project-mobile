@@ -49,7 +49,7 @@ it('shows the known seconds unit in the history edit header and input label', as
   const view = await render(<WorkoutHistoryEditScreen />);
   expect(view.getByText('Plank')).toBeTruthy();
   expect(view.getByDisplayValue('60')).toBeTruthy();
-  expect(view.getByText('Seconds')).toBeTruthy();
-  expect(view.getByLabelText('Set 1 seconds')).toBeTruthy();
+  expect(view.getByText('Time (s)')).toBeTruthy();
+  expect(view.getByLabelText('Set 1 time in seconds')).toBeTruthy();
   expect(view.queryByLabelText('Set 1 reps')).toBeNull();
 });
