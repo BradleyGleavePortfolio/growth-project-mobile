@@ -130,6 +130,12 @@ export interface ConnectProviderSheetProps {
    * (ConnectionsScreen) rather than the sign-in window; the sheet finishes it.
    */
   returnTicket?: string | null;
+  /**
+   * WATCH-GUIDE-M: opened by the watch guide. The title says what is asked, three short lines say what, when and who in
+   * place of the disclosure, and a source that connected with nothing to bring in closes the sheet: the guide's next page
+   * says what comes and when. `who` is the coach as a sentence names them ("Sam, your coach").
+   */
+  guided?: { who: string } | null;
 }
 
 /**
@@ -143,8 +149,9 @@ export default function ConnectProviderSheet({
   onConnected,
   coachless = false,
   returnTicket = null,
+  guided = null,
 }: ConnectProviderSheetProps) {
-  const { height } = useWindowDimensions();
+  const { height, fontScale } = useWindowDimensions();
   const startOauth = useStartOauth();
   const invalidate = useInvalidateWearableConnections();
   const [error, setError] = useState<string | null>(null);
@@ -164,6 +171,7 @@ export default function ConnectProviderSheet({
   const [importing, setImporting] = useState(false);
   /** The source connected and the sheet stays open to explain (empty import). */
   const [connectedNotice, setConnectedNotice] = useState(false);
+  const isGuided = guided != null;
   /** A6: a returned cloud link is being finished. */
   const [finishing, setFinishing] = useState(false);
 
@@ -371,7 +379,7 @@ export default function ConnectProviderSheet({
       }
       setResumeTarget(null);
       emitTutorialSignal('wearable_connected');
-      if (firstRun && outcome.postedCount === 0) {
+      if (firstRun && outcome.postedCount === 0 && !isGuided) {
         // Connected, nothing to bring in (S-WEAR-3): say so and where to check,
         // instead of closing as if data had arrived. B-362-1 / Sol B-362-4:
         // the host's onConnected closes the sheet, so it is not called; the
@@ -383,7 +391,7 @@ export default function ConnectProviderSheet({
       onConnected?.();
       onClose();
     },
-    [invalidate, onConnected, onClose, showMessage],
+    [invalidate, onConnected, onClose, showMessage, isGuided],
   );
 
   const runImport = useCallback(
@@ -632,6 +640,9 @@ export default function ConnectProviderSheet({
   const dismissLabel =
     buildDisabled || !showCta || resumeTarget != null || connectedNotice ? 'Close' : 'Cancel';
 
+  // The guide's first look on a low phone or with large letters: the two buttons stand side by side, so the words keep their room.
+  const beside = isGuided && showCta && error == null && height / fontScale < 600;
+
   return (
     <Modal
       visible={visible && provider != null}
@@ -655,6 +666,7 @@ export default function ConnectProviderSheet({
           {config != null && (
             // Long words with large text scroll; the sheet never runs over the top edge.
             <ScrollView style={styles.scroll} bounces={false} keyboardShouldPersistTaps="handled">
+              {guided && !buildDisabled ? <GuidedWords store={config.displayName} who={guided.who} coachless={coachless} /> : (<>
               <View style={styles.header}>
                 <LetterTile name={config.displayName} />
                 <Text
@@ -683,6 +695,7 @@ export default function ConnectProviderSheet({
                   </Text>
                 </View>
               )}
+              </>)}
             </ScrollView>
           )}
 
@@ -703,9 +716,10 @@ export default function ConnectProviderSheet({
                 </ScrollView>
               )}
 
+              <View style={beside && styles.beside}>
               {showCta && (
                 <Pressable
-                  style={[styles.cta, continuing && styles.ctaDisabled]}
+                  style={[styles.cta, beside && styles.half, continuing && styles.ctaDisabled]}
                   onPress={handleContinue}
                   disabled={continuing}
                   accessibilityRole="button"
@@ -730,13 +744,14 @@ export default function ConnectProviderSheet({
               )}
 
               <Pressable
-                style={styles.cancel}
+                style={[styles.cancel, beside && styles.half]}
                 onPress={onClose}
                 accessibilityRole="button"
                 accessibilityLabel={dismissLabel}
               >
                 <Text style={styles.cancelText}>{dismissLabel}</Text>
               </Pressable>
+              </View>
             </View>
           )}
         </Pressable>
@@ -783,7 +798,38 @@ export function onDeviceDisclosure(
   );
 }
 
+/** WATCH-GUIDE-M: the guide's words before the phone asks: what is read, when, and who sees it. */
+function GuidedWords({ store, who, coachless }: { store: string; who: string; coachless: boolean }) {
+  const facts = [
+    ['What', `All it can find in ${store}: activity, heart rate, workouts, sleep. Also weight or blood pressure, if an app puts it there.`],
+    ['When', 'The last 30 days now. Then new numbers each time you open this app.'],
+    ['Who', coachless ? 'You. If you join a coach, your coach can see these too.' : `You and ${who}, for your training, recovery and check-ins.`],
+  ] as const;
+  return (
+    <>
+      <Text style={styles.title} accessibilityRole="header">Let this app read your numbers</Text>
+      <Text style={styles.guided}>This app is TGP Fitness. Your phone asks you next.</Text>
+      <View style={styles.facts}>
+        {facts.map(([name, words]) => (
+          <View key={name} style={styles.fact} accessible accessibilityLabel={`${name}. ${words}`}>
+            <Text style={styles.factName}>{name}</Text>
+            <Text style={[styles.guided, styles.factWords]}>{words}</Text>
+          </View>
+        ))}
+      </View>
+      <Text style={styles.guided}>Nothing is read or shared until you allow it.</Text>
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
+  guided: { ...typography.body, fontSize: 15, lineHeight: 22, color: colors.ink },
+  facts: { marginTop: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: lightTokens.border, marginBottom: spacing.md },
+  fact: { flexDirection: 'row', gap: spacing.md, paddingVertical: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderColor: lightTokens.border },
+  factName: { ...typography.bodyMd, fontFamily: 'Inter_600SemiBold', fontSize: 15, lineHeight: 22, color: colors.ink, minWidth: 48 },
+  factWords: { flex: 1 },
+  beside: { flexDirection: 'row', gap: spacing.md },
+  half: { flex: 1, marginTop: 0 },
   scrim: {
     flex: 1,
     backgroundColor: withAlpha(colors.ink, 0.45),

@@ -35,6 +35,8 @@ import { isEffectivelyOnline, useNetworkStatus } from '../../../hooks/useNetwork
 import HomeTile from './HomeTile';
 import { carbsTile, checkInTile, fastingTile, habitsTile, sleepTile, stepsTile, TILE_PROMPT, waterTile, weightTile } from './homeTiles';
 import { useLatestFast } from './useLatestFast';
+import { guidePhone, useWatchGuide } from '../../../screens/client/wearables/guide/guideState';
+import { sleepLeads } from '../../../screens/client/wearables/guide/useGuide';
 
 export interface HomeTilesProps {
   day: { ready: boolean; carbs?: number; fat?: number; carbsTarget?: number; fatTarget?: number; notKnown?: NotKnown | null; simple: boolean; waterOz: number; /** The day was read without its water. */ waterUnread?: boolean };
@@ -45,11 +47,13 @@ export interface HomeTilesProps {
   refreshing: boolean;
   /** #RINGS-CONNECT: the client's connections list none connected (noHealthSource, read once on Home). */
   noSource: boolean;
+  /** WATCH-GUIDE-M: the days of the last week with a night from Health, newest first; undefined until Health answered. */
+  nights?: readonly string[];
 }
 
 const WATER_NOT_SAVED = ' oz of water was not saved. Check the connection, then add it again.';
 
-export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }: HomeTilesProps) {
+export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource, nights }: HomeTilesProps) {
   const { semanticColors: sc } = useTheme();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const currentUser = useCurrentUser();
@@ -138,6 +142,17 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }:
 
   // LEFT-CLIENT (#CABO-E70): with neither of the two there, one tile asks for both, as both open the same page. With a number
   // for one of them the other asks alone.
+  // WATCH-GUIDE-M: "Connect" asks for the watch first; where this phone has nothing to connect, Connected devices says so.
+  const { guide } = useWatchGuide();
+  const connect = () => navigation.navigate(guidePhone() ? 'WatchGuide' : 'Connections');
+  // Someone the guide connected is led on by the Sleep tile: to tonight, to the first night, or to where the nights stopped.
+  const lead = !noSource && nights && guide?.at === 'connected' && guide.watch !== 'phone' ? sleepLeads(nights, today, guide.on) : null;
+  const openSleep = () => {
+    if (noSource && sleep.source !== 'health') connect();
+    else if (lead === 'quiet') navigation.navigate('WatchQuiet');
+    else if (lead) navigation.navigate('WatchGuide', { page: 'result', watch: guide?.watch });
+    else navigation.navigate('Health', { bucket: 'recovery' });
+  };
   const askBoth = sleep.source === 'none' && steps.value === 'Connect';
   const tiles = [
     // The lighter start (simple macro mode) shows calories and protein only, in their rings.
@@ -153,9 +168,9 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }:
       } />,
     // #RINGS-CONNECT: Connections only when the client's connections list none connected and Health has no number for last
     // night; every other state opens Recovery. Both sit in the Home stack, so Back lands on Home.
-    askBoth ? <HomeTile key="connect" label="Sleep and steps" view={steps} testID="home-tile-connect" prompt onPress={() => navigation.navigate('Connections')} />
-    : <HomeTile key="sleep" label="Sleep" view={sleep} testID="home-tile-sleep" prompt={sleep.source === 'none'}
-      onPress={() => (noSource && sleep.source !== 'health' ? navigation.navigate('Connections') : navigation.navigate('Health', { bucket: 'recovery' }))} />,
+    askBoth ? <HomeTile key="connect" label="Sleep and steps" view={steps} testID="home-tile-connect" prompt onPress={connect} />
+    : <HomeTile key="sleep" label="Sleep" view={lead === 'first' && !sleep.sub ? { ...sleep, sub: 'Your first night' } : sleep} testID="home-tile-sleep" prompt={sleep.source === 'none'}
+      onPress={openSleep} />,
     // "Log weight" opens the sheet it names (ClientNavigator, progressPage).
     <HomeTile key="weight" label="Weight" view={body} testID="home-tile-weight" prompt={body.value === TILE_PROMPT.weight}
       onPress={() => (body.value === TILE_PROMPT.weight ? navigation.navigate('Progress', { logWeightAt: Date.now() }) : navigation.navigate('Progress'))}>
@@ -178,7 +193,7 @@ export default function HomeTiles({ day, sleep, checkIn, refreshing, noSource }:
     // #RINGS-CONNECT (the Sleep tile's rule): Connections only when the client's connections list none connected and
     // Health has no steps today; every other state opens Health and fitness. Both sit in the Home stack.
     ...(askBoth ? [] : [<HomeTile key="steps" label="Steps" view={steps} testID="home-tile-steps" prompt={steps.value === 'Connect'}
-      onPress={() => (noSource && !todaySteps ? navigation.navigate('Connections') : navigation.navigate('Health', { bucket: 'fitness' }))} />]),
+      onPress={() => (noSource && !todaySteps ? connect() : navigation.navigate('Health', { bucket: 'fitness' }))} />]),
     <HomeTile key="checkin" label="Check-in" view={checkedIn} testID="home-tile-checkin" prompt={checkedIn.value === TILE_PROMPT.checkIn} onPress={() => navigation.navigate('Habits', { initialTab: 'checkin' })} />,
   ];
   const pairs: React.ReactNode[][] = [];

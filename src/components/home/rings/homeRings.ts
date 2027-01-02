@@ -83,6 +83,13 @@ export function sleepNight(data: WearableSamplesResponse | undefined, now: Date,
   return { asleepMin: null, before: null };
 }
 
+/** WATCH-GUIDE-M: the days of the last week, today first, that have a night's sleep from Health (the day it ended). */
+export function nightsOf(data: WearableSamplesResponse | undefined, now: Date, timeZone: string): string[] {
+  const today = Date.parse(`${bucketDateLocal(now, timeZone)}T00:00:00Z`);
+  return [0, 1, 2, 3, 4, 5, 6, 7].map((ago) => new Date(today - ago * 86_400_000).toISOString().slice(0, 10))
+    .filter((day) => nightOf(data, day, timeZone).asleepMin !== null);
+}
+
 function nightOf(
   data: WearableSamplesResponse | undefined,
   today: string,
