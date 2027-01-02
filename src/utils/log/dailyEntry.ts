@@ -5,6 +5,7 @@
  */
 import type { FoodLog, FoodPhoto } from '../../types';
 import { mapFoodItem, type RawFoodItem } from './mapFoodItem';
+import { notKnownOf } from './notKnown';
 
 // Wire shape returned by /v1/log/daily.
 export interface DailyLogEntry {
@@ -51,6 +52,7 @@ export function foodLogFromDailyEntry(e: DailyLogEntry, day: string): FoodLog {
     protein: Math.round((e.food_item?.protein_g || 0) * e.quantity_multiplier),
     carbs: Math.round((e.food_item?.carbs_g || 0) * e.quantity_multiplier),
     fat: Math.round((e.food_item?.fat_g || 0) * e.quantity_multiplier),
+    notKnown: notKnownOf(e.food_item),
     mealType: e.meal_type,
     date: day,
     quantity: hasOriginal
@@ -78,6 +80,7 @@ export function entryOfFoodLog(l: FoodLog): DailyLogEntry {
   return {
     id: l.id, food_item_id: l.foodItemId ?? '', user_id: l.userId, meal_type: l.mealType, quantity_multiplier: m, original_quantity: l.originalQuantity,
     original_unit: l.originalUnit, logged_at: l.createdAt, plan_slot_id: l.planSlotId, fills_usual_meal: l.fillsUsualMeal, client_uuid: l.clientUuid, photo: l.photo,
-    food_item: { id: l.foodItemId, name: l.foodName, calories: l.calories / m, protein_g: l.protein / m, carbs_g: l.carbs / m, fat_g: l.fat / m },
+    food_item: { id: l.foodItemId, name: l.foodName, calories: l.calories / m, protein_g: l.protein / m,
+      carbs_g: l.notKnown?.carbs ? null : l.carbs / m, fat_g: l.notKnown?.fat ? null : l.fat / m },
   };
 }

@@ -43,6 +43,8 @@ export interface LineDraw extends LinePiece {
   spoken?: string;
   /** A large number that counts: what it says now, in the place and the size of `text`. */
   shown?: string;
+  /** `shown` does not count yet. */
+  still?: boolean;
   /** Draws the piece itself (a clip, chips, numbers to tap), or puts something round what the frame drew (`drawn`). */
   draw?: (row: LineRow<LineDraw>, colors: LineColors, drawn: React.ReactElement | null) => React.ReactNode;
 }
@@ -67,6 +69,8 @@ export interface LinePageProps {
   /** barParts of the workout. */
   bar?: readonly number[];
   button?: LineButton;
+  /** Draws the button, with words over and under it. */
+  wrapButton?: (draw: (look?: LineButton['look']) => React.ReactElement) => React.ReactElement;
   /** From top to bottom: lines that belong together are one group. */
   groups?: ReadonlyArray<ReadonlyArray<LineDraw>>;
   /** The keyboard is up for a field of this page: the button stands 12 over it. */
@@ -200,7 +204,7 @@ export function BigButton({ label, look = 'full', onPress, busy = false, off = f
 function Figure({ row, unitSize, color }: { row: LineRow<LineDraw>; unitSize: number; color: string }) {
   const { size = 0, height } = row;
   // One that counts stands where a 0 does, from the first second to the last: none of its figures passes the margin.
-  const left = row.piece?.shown ? leftEdge('0', size) : row.left;
+  const left = row.piece?.shown && !row.piece.still ? leftEdge('0', size) : row.left;
   const [figure, unit] = figureOf(row.piece?.shown ?? row.text ?? '');
   // The foot of the letters stands .6435 of the figure's size under the top of its box.
   const base = (s: number) => (serifLine(s) - BOX * s) / 2 + 0.924 * s;
@@ -213,7 +217,7 @@ function Figure({ row, unitSize, color }: { row: LineRow<LineDraw>; unitSize: nu
   );
 }
 
-export function LinePage({ page, dark = false, top, onTop, onBack, bar, button, groups, typing = false, over, refreshControl, children, testID }: LinePageProps): React.ReactElement {
+export function LinePage({ page, dark = false, top, onTop, onBack, bar, button, wrapButton, groups, typing = false, over, refreshControl, children, testID }: LinePageProps): React.ReactElement {
   const { width: W, height: H, fontScale } = useWindowDimensions();
   const scale = fontScale || 1;
   const insets = useScreenInsets();
@@ -290,6 +294,7 @@ export function LinePage({ page, dark = false, top, onTop, onBack, bar, button, 
     return <React.Fragment key={row.key}>{own ? own(row, colors, drawn) : drawn}</React.Fragment>;
   };
 
+  const drawButton = (look = button?.look) => <BigButton {...button!} look={look} colors={colors} col={s.col} scale={scale} />;
   return (
     <View style={[styles.page, { backgroundColor: colors.page }]} testID={testID}>
       {dark ? <MastheadBand color={colors.page} /> : null}
@@ -316,7 +321,7 @@ export function LinePage({ page, dark = false, top, onTop, onBack, bar, button, 
           </ScrollView>
           {more ? <LinearGradient testID="line-fade" pointerEvents="none" colors={[`${colors.page}00`, colors.page]} style={styles.fade} /> : null}
         </View>
-        {button ? <View style={[styles.foot, { paddingBottom: under }]}><BigButton {...button} colors={colors} col={s.col} scale={scale} /></View> : null}
+        {button ? <View style={[styles.foot, { paddingBottom: under }]}>{wrapButton ? wrapButton(drawButton) : drawButton()}</View> : null}
       </KeyboardAvoidingView>
     </View>
   );

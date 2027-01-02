@@ -50,7 +50,8 @@ export default function AppSplash({ onFinish }: Props) {
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    ...StyleSheet.absoluteFill, // over the app, which starts under it (App.tsx)
+    zIndex: 1,
     backgroundColor: Colors.background,
     justifyContent: 'center',
     alignItems: 'center',

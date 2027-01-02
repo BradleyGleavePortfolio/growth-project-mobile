@@ -84,6 +84,7 @@ import { withTutorialSignal } from '../tutorial/tutorialEvents';
 import { logger } from '../utils/logger';
 import { generateIdempotencyKey } from '../utils/idempotency';
 import { queuedSendOwner, saveKeys } from './saveKeys';
+import { askedTogether, inTurn } from './requestTurns';
 import { getTodayString } from '../utils/date';
 import { decodeBase64Url } from '../utils/authProviders';
 import { REQUEST_ID_HEADER, extractRequestId, newRequestId } from '../utils/correlation';
@@ -154,6 +155,8 @@ const api = axios.create({
   // token. The request itself still sends the token.
   redact: ['authorization'],
 });
+// SPEED-13: Android sends five requests at a time, so what the first picture needs goes first (requestTurns.ts).
+if (Platform.OS === 'android') api.defaults.adapter = inTurn(axios.getAdapter(api.defaults.adapter));
 
 // Attach JWT token to every request automatically.
 // Security: token now comes from SecureStore (iOS Keychain / Android Keystore)
@@ -1112,7 +1115,7 @@ export const coachApi = {
   /** No answer needed, up to this message: the client waits no more until they write again. Marks nothing read. */
   markClientMessagesDone: (clientId: string, upToMessageId: string) =>
     api.post(`/coach/clients/${clientId}/messages/done`, { up_to_message_id: upToMessageId }),
-  getUnreadCounts: () => api.get('/coach/messages/unread-count'),
+  getUnreadCounts: askedTogether(() => api.get('/coach/messages/unread-count')),
   // ── Nudges ──
   sendNudge: (clientId: string, data: { title: string; body: string }) =>
     api.post(`/coach/clients/${clientId}/nudges`, data),

@@ -54,6 +54,8 @@ jest.mock('../services/secureStorage', () => ({
   },
 }));
 jest.mock('../services/authActions', () => ({ signOut: jest.fn(async () => {}) }));
+const mockPicked = jest.fn(async () => undefined as unknown);
+jest.mock('../services/pickedPhotos', () => ({ readsPicked: jest.fn(), clearPicked: () => mockPicked() }));
 jest.mock('../services/api', () => ({
   __esModule: true,
   default: { get: jest.fn(async () => ({ data: { is_complete: true } })), post: jest.fn(async () => ({ data: {} })) },
@@ -214,6 +216,14 @@ it('a well phone waits for no limit: the pages are there within two seconds, and
   expect([mockDrawn, (captureError as jest.Mock).mock.calls, (captureErrorWithoutPii as jest.Mock).mock.calls]).toEqual([['Bea'], [], []]);
 });
 
+it('CHAT-PHOTO-M: what a photo pick left on the phone is cleared once at the start, and a phone that never ends it keeps nobody waiting', async () => {
+  mockPicked.mockReturnValueOnce(never());
+  await leaveCache('user-B', BEA, () => undefined, pass);
+  const r = await render(<App />);
+  await wait(2000);
+  expect([stands(r), mockPicked.mock.calls.length]).toEqual(['Bea', 1]);
+});
+
 it.each(FOUR)('%s: the answer comes one second after the limit, and the open page stays as it is', async (step) => {
   await anOldFile();
   const limit = { fonts: 4000, database: 8000, channels: 8000, removal: 1000 }[step];
@@ -254,6 +264,14 @@ it('a font that fails is not waited for until the limit, and the crash report he
   expect(stands(r)).toBe('nothing kept');
   await wait(10_000);
   expect((captureError as jest.Mock).mock.calls.map(([err, where]) => [(err as Error).message, where])).toEqual([['this phone says no', { phase: 'fonts' }]]);
+});
+
+it('SPEED-13: the app starts under the opening mark, so its first reads do not wait for the mark to go', async () => {
+  const r = await render(<App />);
+  await wait(500);
+  expect([r.queryByText('TGP Fitness') !== null, mockDrawn]).toEqual([true, ['nothing kept']]);
+  await wait(1500);
+  expect([r.queryByText('TGP Fitness'), mockDrawn]).toEqual([null, ['nothing kept']]); // the same page, drawn once
 });
 
 it('a broken file: the crash report hears one fixed sentence, without a name, an id or anything that was in it', async () => {

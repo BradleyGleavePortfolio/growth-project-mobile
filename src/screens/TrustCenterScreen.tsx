@@ -351,7 +351,9 @@ export default function TrustCenterScreen({ navigation }: { navigation: Navigati
           <Text style={words.strong}>Who can see your data</Text>
           <BulletItem text="You — always" />
           {coachLine ? <BulletItem text={coachLine} /> : null}
-          <BulletItem text="Members of your community spaces — the content you choose to share there. If you opt in to a leaderboard, other clients of your coach can also see your display name and participation score." />
+          {/* A coach has no leaderboard and no coach: for them the second sentence is left out. */}
+          {coachAccount ? <BulletItem text="Members of your community spaces — the content you choose to share there." />
+            : <BulletItem text="Members of your community spaces — the content you choose to share there. If you opt in to a leaderboard, other clients of your coach can also see your display name and participation score." />}
           <BulletItem text={romanPrivacyText(trustRomanLine(coachView), coachAlert)} />
           <BulletItem text="Service providers that run the app for TGP Fitness, such as Anthropic for Roman, only as described in the Privacy Policy" />
           <BulletItem text="Your data is never sold, and your health data is never used for advertising" />

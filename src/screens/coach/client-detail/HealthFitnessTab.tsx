@@ -34,6 +34,7 @@ import type { ClientDetailStyles } from './styles';
 import { useWearableSamples } from '../../../hooks/useWearableSamples';
 import { useLast30Days } from '../../../hooks/useLast30Days';
 import { metricMeta, toneTokens } from '../../client/wearables/wearablesTheme';
+import { instantDay } from '../../../utils/workout/workoutDay';
 import { seriesPoints, deltaPct } from '../../client/wearables/seriesSummary';
 import type {
   SamplesResponse,
@@ -87,6 +88,20 @@ function computeAnomalies(data: SamplesResponse | undefined): Anomaly[] {
   return out;
 }
 
+/** The same 3 days from which the card of Roman under it has enough data. */
+const MIN_DAYS = 3;
+
+/** One watched signal has data on enough days to speak of a shift, or of none. A bucket is one day of this page's read. */
+function enoughDays(data: SamplesResponse | undefined): boolean {
+  return WATCHED.some(({ metric }) => {
+    const series = data?.series.find((s) => s.metric === metric);
+    const days = series?.buckets?.length
+      ? series.buckets.map((b) => b.bucket_start)
+      : (series?.samples ?? []).map((s) => instantDay(s.start_at));
+    return new Set(days).size >= MIN_DAYS;
+  });
+}
+
 export function HealthFitnessTab({
   clientId,
   styles,
@@ -122,22 +137,20 @@ export function HealthFitnessTab({
 
   return (
     <>
-      {(hasData || query.isLoading || query.isError) && (
-        <>
-          <Text style={styles.sectionTitle}>Coach insights</Text>
-          <WearableCard
-            title="Signal scan"
-            icon="pulse-outline"
-            accent={toneTk.accent}
-            style={bandStyles.card}
-          >
-            {renderBand({
-              isLoading: query.isLoading,
-              isError: query.isError,
-              anomalies,
-            })}
-          </WearableCard>
-        </>
+      {(hasData || query.isLoading || query.isError) && <Text style={styles.sectionTitle}>Coach insights</Text>}
+      {(query.isLoading || query.isError || enoughDays(query.data)) && (
+        <WearableCard
+          title="Signal scan"
+          icon="pulse-outline"
+          accent={toneTk.accent}
+          style={bandStyles.card}
+        >
+          {renderBand({
+            isLoading: query.isLoading,
+            isError: query.isError,
+            anomalies,
+          })}
+        </WearableCard>
       )}
 
       {hasData && <WearableInsightPanel side="coach" bucket="HEALTH_FITNESS" clientId={clientId} />}

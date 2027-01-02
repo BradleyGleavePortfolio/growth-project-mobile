@@ -135,9 +135,11 @@ function row(rowLabel: string, value: string | undefined): ProfileRow {
   return { label: rowLabel, value: value ?? NOT_SET, missing: value === undefined };
 }
 
+/** `weighedLbs`: the newest weigh-in, when one is known. The profile keeps the weight of sign-up or Edit profile, which then is an old one. */
 export function buildProfileRows(
   user: Pick<CurrentUser, 'name' | 'email'> | null | undefined,
   profile: ProfileValues | null | undefined,
+  weighedLbs?: number,
 ): ProfileRow[] {
   const p: ProfileValues = profile ?? {};
   const r = resolveProfileFields(p);
@@ -156,7 +158,7 @@ export function buildProfileRows(
     row('Sex', label(SEX_LABEL, r.sex)),
     row('Date of birth', formatBirthDate(r.dob)),
     row('Height', height === undefined ? undefined : formatHeight(height, 'imperial')),
-    row('Current weight', lbs(r.current_weight)),
+    row('Current weight', lbs(weighedLbs) ?? lbs(r.current_weight)),
     row('Target weight', lbs(r.target_weight)),
     row('Activity level', label(ACTIVITY_LABEL, r.activity_level)),
     row('Goal', goal),

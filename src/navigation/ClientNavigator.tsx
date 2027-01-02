@@ -19,7 +19,7 @@
  * Phase 9: Bell icon in HomeStack header routes to NotificationCenter.
  *   NotificationCenter and NotificationPreferences added to HomeStackParamList.
  */
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { StyleSheet } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -66,7 +66,6 @@ import ExerciseLibraryScreen from '../screens/client/ExerciseLibraryScreen';
 import ExerciseDetailScreen from '../screens/client/ExerciseDetailScreen';
 import NotificationsScreen from '../screens/client/NotificationsScreen';
 import MessagesScreen from '../screens/client/MessagesScreen';
-import MessagesInboxScreen from '../screens/client/MessagesInboxScreen';
 import LearnScreen from '../screens/client/learn/LearnScreen';
 import LearnLessonScreen from '../screens/client/learn/LearnLessonScreen';
 import LearnGuidelinesScreen from '../screens/client/learn/LearnGuidelinesScreen';
@@ -251,8 +250,6 @@ export type HomeStackParamList = {
   NotificationPreferences: undefined;
   /** Coach contact card opened from the client Messages thread header. */
   ContactView: MoreStackParamList['ContactView'];
-  /** C3B-S2: the Messages list (coach and Roman), opened from Home while Style B is on. */
-  MessagesInbox: undefined;
   /** #HEALTH-PAGES: the same Health page (and its two inner routes), opened from the rings Home. */
   Health: MoreStackParamList['Health'];
   WearableMetricDetail: MoreStackParamList['WearableMetricDetail'];
@@ -573,7 +570,6 @@ function HomeStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
       <HomeStackNav.Screen name="Habits" options={backOnlyHeader()}>{habitsPage(onDay1Saved)}</HomeStackNav.Screen>
       <HomeStackNav.Screen name="Notifications"         component={NotificationsScreen} />
       <HomeStackNav.Screen name="Messages"              component={MessagesScreen} />
-      <HomeStackNav.Screen name="MessagesInbox"         component={MessagesInboxScreen} />
       {/* The Messages header opens the coach contact card (Mute, Block User). */}
       <HomeStackNav.Screen name="ContactView"           component={ContactView} />
       {/* Phase 9 — Notification center screens */}
@@ -829,9 +825,11 @@ function MoreStackNavigator({ onDay1Saved }: Day1SaveProps = {}) {
  * authoritative unread counts refetch over REST) — NOT polling. Rendered only
  * when featureFlags.communityTab is true, since the tab itself is flag-gated.
  */
-function CommunityTabBarIcon({ color }: { color: string }) {
+function CommunityTabBarIcon({ color, onCount }: { color: string; onCount: (unread: number) => void }) {
   const client = useCurrentUser();
   const badge = useCommunityBadge(client?.id);
+  // A screen reader hears the tab, never what is drawn in it: the count goes into the tab's name.
+  useEffect(() => onCount(badge.total), [badge.total, onCount]);
   return (
     <View style={styles.communityIconWrap}>
       <Ionicons name="chatbubbles-outline" size={24} color={color} />
@@ -843,6 +841,7 @@ function CommunityTabBarIcon({ color }: { color: string }) {
 export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1SaveProps = {}) {
   const { semanticColors: sc } = useTheme();
   const insets = useSafeAreaInsets();
+  const [communityUnread, setCommunityUnread] = useState(0);
   // Sol B-310-5: a Roman and AI withdrawal from onboarding that the ledger
   // has not confirmed yet is sent when the app opens.
   useAiWithdrawalDrain();
@@ -864,14 +863,14 @@ export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1Sa
         // (58.5 pt) where text cannot shrink (web). The label reaches back over
         // that padding so it gets the whole tab; it still shrinks on phones.
         tabBarLabel: ({ focused, color, children }) => (
-          <FitText
-            room={(w) => (w * tabShare(route.name)) / TAB_SHARES}
-            maxFontSizeMultiplier={1.3}
-            style={[
-              focused ? typography.tabLabelActive : typography.tabLabel,
-              { color, marginHorizontal: -TAB_BUTTON_PADDING, textAlign: 'center' },
-            ]}
-          >{children}</FitText>
+          // The box reaches over the padding, not the text: one line is never wider than the box it stands in (LAST-MENDS-4).
+          <View style={{ marginHorizontal: -TAB_BUTTON_PADDING }}>
+            <FitText
+              room={(w) => (w * tabShare(route.name)) / TAB_SHARES}
+              maxFontSizeMultiplier={1.3}
+              style={[focused ? typography.tabLabelActive : typography.tabLabel, { color, textAlign: 'center' }]}
+            >{children}</FitText>
+          </View>
         ),
         tabBarItemStyle: { paddingHorizontal: 0, flex: tabShare(route.name) },
         // LS-1106 B1: on an iPhone the bar stays, behind the keyboard. A bar that steps aside makes the page grow after React
@@ -978,9 +977,9 @@ export default function ClientNavigator({ onDay1Saved, day1NoteVisible }: Day1Sa
           name="CommunityTab"
           component={CommunityNavigator}
           options={({ route }) => ({
-            tabBarAccessibilityLabel: 'Community',
+            tabBarAccessibilityLabel: communityUnread > 0 ? `Community, ${communityUnread > 99 ? '99+' : communityUnread}` : 'Community',
             title: 'Community',
-            tabBarIcon: ({ color }) => <CommunityTabBarIcon color={color} />,
+            tabBarIcon: ({ color }) => <CommunityTabBarIcon color={color} onCount={setCommunityUnread} />,
             // FR-871R5 (m#879 Opus B2): the space chat is full screen (GOAL 05b); its composer sits at the bottom edge.
             ...(getFocusedRouteNameFromRoute(route) === 'CommunitySpaceChat' ? { tabBarStyle: { display: 'none' as const } } : {}),
             // PUBLIC-SPACE-JOIN-M: so is a public space's preview, its Join bar pinned at the bottom edge (S1_F05).

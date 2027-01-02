@@ -222,7 +222,7 @@ const ROWS: { row: string; check: (on: boolean) => void | Promise<void> }[] = [
       expect(clientPrivacyText(romanPrivacyText(intro, alert), false)).toBe(intro.replace('never sees them.', `never sees them. ${said}`));
       const line = trustRomanLine({ kind: 'unread' });
       expect(clientPrivacyText(romanPrivacyText(line, alert), false)).toBe(`${line}. ${said}`);
-      expect(source('screens/settings/RomanConversationsScreen.tsx')).toContain('{clientPrivacyText(romanPrivacyText(ROMAN_CHATS_COPY.intro, coachAlert))}');
+      expect(source('screens/settings/RomanConversationsScreen.tsx')).toContain('{clientPrivacyText(romanPrivacyText(ROMAN_CHATS_COPY.intro, coachAlert), signedInClientIsCoachless() || isCoachLikeRole(');
       expect(source('screens/TrustCenterScreen.tsx')).toContain('<BulletItem text={romanPrivacyText(trustRomanLine(coachView), coachAlert)} />');
     },
   },
@@ -276,11 +276,11 @@ const ROWS: { row: string; check: (on: boolean) => void | Promise<void> }[] = [
       expect(
         filesWith(/ROMAN_SAFETY_EXCEPTION|AI_CONSENT_SAFETY_EXCEPTION|romanPrivacyText\(|AI_CONSENT_PARAGRAPH\b|ROMAN_CHATS_COPY\.intro|trustRomanLine\(|consentScreenCopy\(/),
       ).toEqual([
+        'components/roman/RomanPrivacyLine.tsx',
         'lib/consultation/aiConsent.ts',
         'lib/consultation/copy.ts',
         'lib/romanCrisisSentence.ts',
         'screens/TrustCenterScreen.tsx',
-        'screens/client/MessagesInboxScreen.tsx',
         'screens/settings/RomanAiConsentScreen.tsx',
         'screens/settings/RomanConversationsScreen.tsx',
         'screens/trustCenterSharing.ts',

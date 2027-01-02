@@ -235,18 +235,11 @@ const REGISTRY: Surface[] = [
     how: 'hides closed_client_ids (blocked either way) and my blocks from the block store at once', proof: { by: 'state', id: 'legacy-coach-list' } },
   // FIX-952R1 (LS-952 B2): Roman's drafts card on both coach Messages screens counts drafts for clients; the drafts
   // screen and Home read the same list (usePendingAiDrafts), so one rule and one proof cover the three counts.
-  { file: 'screens/coach/CoachInboxV2.tsx', kind: 'list', what: 'Roman\'s drafts card: drafts waiting for clients, by kind',
+  { file: 'screens/coach/CoachInboxV2.tsx', kind: 'list', what: 'Roman\'s drafts line: how many drafts wait for clients',
     how: 'usePendingAiDrafts leaves out a draft with words for a client I block (block store) or whose chat Messages heard is closed (closedClientsStore, LS-952R2 B1), at once; the server leaves out a client who moved on',
     proof: { by: 'state', id: 'coach-drafts-count' } },
-  { file: 'screens/coach/MessagesScreen.tsx', kind: 'list', what: 'Roman\'s drafts card on the legacy coach list: drafts waiting, by kind',
+  { file: 'screens/coach/MessagesScreen.tsx', kind: 'list', what: 'Roman\'s drafts line on the legacy coach list: how many wait',
     how: 'the same card and the same rule as the coach inbox (usePendingAiDrafts)', proof: { by: 'state', id: 'coach-drafts-count' } },
-  { file: 'screens/client/MessagesInboxScreen.tsx', kind: 'list', what: 'the client inbox: the coach card, preview, unread',
-    how: 'the coaching row\'s closed / blocked_by_me and my block store hide the card; a block reads the list again',
-    proof: { by: 'suite', file: 'screens/client/__tests__/MessagesInboxScreen.test.tsx', titles: [
-      'the coach blocked me (the inbox leaves the row out): the card is gone; when the row is back, so is the card',
-      'I block my coach: the card leaves at once and the list reads again; my unblock reads again and it comes back',
-      'a cold offline list with my saved block never shows the coach; my unblock brings back the offline card',
-    ] } },
   { file: 'components/home/HomeHeaderActions.tsx', kind: 'list', what: 'the "Message {coach}" entry and its unread on Home',
     how: 'useCoachChatClosed + my block store; a block reads the count again',
     proof: { by: 'suite', file: 'components/home/__tests__/HomeHeaderActions.test.tsx', titles: ['a block hides the coach entry at once and an unblock brings it back, the count read again'] } },
@@ -1615,7 +1608,6 @@ const REPORT_PATHS: Record<string, ReportPath> = {
   'screens/coach/CoachInboxV2.tsx': { by: 'opens', to: ['screens/coach/ClientMessagesScreen.tsx'] },
   'screens/coach/MessagesScreen.tsx': { by: 'opens', to: ['screens/coach/ClientMessagesScreen.tsx'] },
   'screens/coach/command-center/InboxScreen.tsx': { by: 'opens', to: ['screens/coach/ClientMessagesScreen.tsx'] },
-  'screens/client/MessagesInboxScreen.tsx': { by: 'opens', to: ['screens/client/MessagesScreen.tsx'] },
   'screens/community/CommunityTodayScreen.tsx': { by: 'opens', to: ['screens/community/CommunityThreadScreen.tsx'] },
   'screens/community/CommunityFindScreen.tsx': { by: 'opens', to: ['screens/community/CommunityThreadScreen.tsx', 'screens/community/CommunityVoiceNoteDetail.tsx'] },
   'screens/community/CoachCommunityInboxScreen.tsx': { by: 'opens', to: [

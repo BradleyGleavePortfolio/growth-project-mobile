@@ -30,9 +30,9 @@ const press = (name: string) => fireEvent.press(screen.getByRole('button', { nam
 it('the look says each change once, as it was tapped or typed, and keeps none of it', async () => {
   const props = look();
   await show(props);
-  await press('Increase sets'); await press('Seconds'); await press('Increase load'); await press('Decrease rest');
+  await press('Increase sets'); await press('Time'); await press('Increase load'); await press('Decrease rest');
   await fireEvent.changeText(screen.getByLabelText('Load in pounds'), '');
-  expect(props.onChange.mock.calls).toEqual([[{ sets: 4 }], [{ unit: 'seconds' }], [{ weight_lbs: 160 }], [{ rest_seconds: 105 }], [{ weight_lbs: 0 }]]);
+  expect(props.onChange.mock.calls).toEqual([[{ sets: 4 }], [{ unit: 'seconds', reps_or_duration_seconds: 30 }], [{ weight_lbs: 160 }], [{ rest_seconds: 105 }], [{ weight_lbs: 0 }]]);
   expect(screen.getByLabelText('Sets').props.value).toBe('3'); // it shows what it is given, not what was tapped
   await fireEvent.changeText(screen.getByTestId('any-exercise-note'), 'Slow');
   await press('Move up'); await press('Move down'); await fireEvent.press(screen.getByText('Take it out')); await press('Done');
@@ -120,7 +120,7 @@ it.each(LOOKS)('the signs of minus and plus and the unit that is not picked, on 
   const button = (name: string) => inside(screen.getByRole('button', { name })) as { color?: string; borderColor?: string }[];
   const signs = ['sets', 'reps', 'load', 'rest'].flatMap((n) => [`Decrease ${n}`, `Increase ${n}`]).map((n) => [button(n)[0].borderColor, button(n).find((s) => s.color)?.color]);
   expect(signs).toEqual(Array(8).fill([colour, colour]));
-  expect(['Reps', 'Seconds'].map((n) => button(n).find((s) => s.color)?.color)).toEqual([textOnAccent, colour]);
+  expect(['Reps', 'Time'].map((n) => button(n).find((s) => s.color)?.color)).toEqual([textOnAccent, colour]);
 });
 
 it('any rows with a superset stand in blocks and move as blocks: inside one past the next row, at its edge the whole of it', () => {

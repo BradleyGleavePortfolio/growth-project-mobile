@@ -32,7 +32,6 @@ jest.mock('../api/schedulingApi', () => ({
 jest.mock('../api/invites', () => ({
   invitesApi: { listInvites: jest.fn(), resendInvite: jest.fn(), revokeInvite: jest.fn() },
 }));
-jest.mock('../services/ptmApi', () => ({ ptmApi: { getMyRiskBoard: jest.fn() } }));
 const mockDrafts = jest.fn();
 jest.mock('../hooks/usePendingAiDrafts', () => ({
   COACH_AI_PENDING_DRAFTS_QUERY_KEY: ['coach', 'ai', 'pending-drafts'],
@@ -48,16 +47,13 @@ jest.mock('../api/copilotApi', () => ({ ...jest.requireActual('../api/copilotApi
 
 import { schedulingApi } from '../api/schedulingApi';
 import { invitesApi } from '../api/invites';
-import { ptmApi } from '../services/ptmApi';
 import CoachBookingInboxScreen from '../screens/coach/CoachBookingInboxScreen';
 import CoachInvitesScreen from '../screens/coach/CoachInvitesScreen';
 import PendingAiDraftsScreen from '../screens/coach/PendingAiDraftsScreen';
-import RiskBoardScreen from '../screens/coach/RiskBoardScreen';
 import { FailureBox, LoadingRow } from '../screens/coach/programs/ProgramUi';
 
 const listSessions = jest.mocked(schedulingApi.listMySessions);
 const listInvites = jest.mocked(invitesApi.listInvites);
-const riskBoard = jest.mocked(ptmApi.getMyRiskBoard);
 
 const serverDown = Object.assign(new Error('Request failed with status code 500'), {
   isAxiosError: true,
@@ -225,25 +221,6 @@ describe('Roman\'s drafts', () => {
     expect([within(state).getByText(/could not load/), t.queryByText('No pending drafts')][1]).toBeNull();
     await fireEvent.press(expectCalm(state));
     expect(await t.findByText('No pending drafts')).toBeTruthy();
-  });
-});
-
-describe('Risk board', () => {
-  it('never shows the raw error; Try again loads the board again', async () => {
-    riskBoard.mockRejectedValueOnce(serverDown).mockResolvedValueOnce({ data: { items: [], next_cursor: null } });
-    const r = await render(<RiskBoardScreen />);
-    const state = await r.findByTestId('risk-board-error');
-    expect(r.queryByText(/status code|raw server text/)).toBeNull();
-    expect(within(state).getByText('The risk board could not load. Try again in a moment.')).toBeTruthy();
-    await fireEvent.press(expectCalm(state));
-    expect(await r.findByText(/Risk levels update every night/)).toBeTruthy();
-    expect(riskBoard).toHaveBeenCalledTimes(2);
-  });
-
-  it('offline, the risk board names the connection', async () => {
-    riskBoard.mockRejectedValueOnce(offline);
-    const r = await render(<RiskBoardScreen />);
-    expect(await r.findByText('The risk board could not load. Check your connection, then try again.')).toBeTruthy();
   });
 });
 

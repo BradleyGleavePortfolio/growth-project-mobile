@@ -60,6 +60,7 @@ import RomanRoomHead from './RomanRoomHead';
 import RomanQuickStarts from '../../components/roman/RomanQuickStarts';
 import RomanAvatar from '../../components/roman/RomanAvatar';
 import RomanGreeting from '../../components/roman/RomanGreeting';
+import RomanPrivacyLine from '../../components/roman/RomanPrivacyLine';
 import RomanMessageBubble from '../../components/roman/RomanMessageBubble';
 import RomanTypingIndicator from '../../components/roman/RomanTypingIndicator';
 import RomanComposer from '../../components/roman/RomanComposer';
@@ -755,6 +756,7 @@ function RomanChatRoom({ surface }: { surface: RomanSurface }): React.ReactEleme
               room={held ? undefined : room}
               testID="roman-empty-greeting"
             />
+            {surface === 'client' && !held ? <RomanPrivacyLine /> : null}
             {held}
             {buyLinks}
           </ScrollView>

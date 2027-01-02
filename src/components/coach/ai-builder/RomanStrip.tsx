@@ -21,7 +21,7 @@ import { ROMAN_DISCLOSURE } from '../../roman/romanVoice';
 import { applyLabel, comingWords, DRAFT_WORDS, fullWords, INJURY_AREA_LABELS, noCreditsCopy, outWords, PAUSED_COPY, QUICK_ACTIONS, SCREENING_COPY } from './aiBuilderCopy';
 import type { AiBuilderController } from './useAiBuilder';
 
-// Metro bundles an image only through a static require (as MessagesInboxScreen does).
+// Metro bundles an image only through a static require (as romanAvatarAssets does).
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 export const GRAY_FACE = require('../../../../assets/roman/neutral-grey.png') as ImageSourcePropType;
 /** Under this width Roman says it in fewer words, beside a smaller face; from the other one on the page has two columns. */

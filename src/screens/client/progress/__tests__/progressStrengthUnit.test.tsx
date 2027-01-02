@@ -113,7 +113,7 @@ it('11 P3: a rep session 100 x 8 then a timed 100 x 60 s are two lifts: no New b
   mockSessions = repThenTimed;
   const v = await mount();
   const tile = await strength(v);
-  await waitFor(() => expect(within(tile).getByText(`100 lb × 60${NBSP}sec`)).toBeTruthy());
+  await waitFor(() => expect(within(tile).getByText(`100 lb × 1${NBSP}min`)).toBeTruthy());
   expect(within(tile).queryByText('New best')).toBeNull();
   expect(within(tile).getByText(/^Goblet squat, \w{3} \d+$/)).toBeTruthy();
   expect(latestBest(repThenTimed, today)).toMatchObject({ name: 'Goblet squat', weight: 100, reps: 60, isNew: false, timed: true });

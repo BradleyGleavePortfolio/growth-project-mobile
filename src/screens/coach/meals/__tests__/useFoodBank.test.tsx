@@ -73,7 +73,7 @@ const ANSWERS: [string, string, () => Promise<unknown>][] = [
 
 const box = () => screen.getByPlaceholderText('Search foods...');
 const wait = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
-const WORDS = ['Did you mean', /^Showing results for/, 'Search unavailable. Check your connection.', 'Search unavailable', 'No results found', 'Not found? Quick add it', 'Enter manually',
+const WORDS = ['Did you mean', /^Showing results for/, 'Search unavailable. Check your connection.', 'Search unavailable', 'No results found', 'Not found? Enter manually', 'Enter manually',
   'Searching the food catalog…', 'Try again', /Open Food Facts/, 'Recent', 'Frequent'];
 /** The client's sheet without the day behind it; the coach's page is the search alone. */
 const page = () => { const sheet = screen.queryByTestId('food-search-sheet'); return sheet ? within(sheet) : screen; };
@@ -174,7 +174,7 @@ describe('7: the search as a part', () => {
     for (const clear of [() => fireEvent.changeText(box(), ''), () => fireEvent.press(screen.getByLabelText('Clear food search'))]) {
       await fireEvent.changeText(box(), 'egg');
       await wait(700);
-      expect([shown()[1], bank.first(mapFoodItem(egg)).quantity]).toEqual([['Eggs, whole, 100 g, 10 g protein, 143 kcal'], 3]);
+      expect([shown()[1], bank.first(mapFoodItem(egg)).quantity]).toEqual([['Eggs, whole, 1 large (50g), 5 g protein, 72 kcal'], 3]);
       await clear();
       expect([shown(), box().props.value, bank.first(mapFoodItem(egg)).quantity]).toEqual([start, '', 1]);
     }
@@ -199,7 +199,7 @@ describe('7: the search as a part', () => {
     await fireEvent.changeText(box(), 'rolled oats');
     expect(shown()[1]).toEqual(['Rolled oats, 60 g, 6 g protein, 227 kcal']);
     await wait(700);
-    expect(shown()[1]).toEqual(['Rolled oats, 60 g, 6 g protein, 234 kcal', 'Rolled oats, 100 g, 10 g protein, 250 kcal']);
+    expect(shown()[1]).toEqual(['Rolled oats, 60 g, 6 g protein, 234 kcal', 'Rolled oats, 1 bowl, 4 g protein, 100 kcal']);
     expect(bank.view.searchResults.map((f) => [f.id, f.from_log])).toEqual([['oats', true], ['off_9', undefined]]);
     await fireEvent.press(page().getAllByLabelText(/ kcal$/)[0]);
     expect(tapped).toEqual({ quantity: 60, unit: 'g' });
@@ -211,7 +211,7 @@ describe('7: the search as a part', () => {
     await coach();
     await fireEvent.changeText(box(), 'oat');
     await wait(700);
-    expect(shown()[1]).toEqual(['Oat shake, 100 g, 10 g protein, 200 kcal', 'Oat bran, 100 g, 10 g protein, 246 kcal']);
+    expect(shown()[1]).toEqual(['Oat shake, 100 g, 10 g protein, 200 kcal', 'Oat bran, 1 cup, 9 g protein, 231 kcal']);
   });
 
   it('a last amount in a unit its row does not offer any more comes back as its weight', async () => {
@@ -264,7 +264,7 @@ describe('7: the search as a part', () => {
     for (const words of ['egg', 'fail', 'bacon']) { await fireEvent.changeText(box(), words); await wait(610); }
     await act(async () => land.bacon());
     const now = shown();
-    expect(now[1]).toEqual(['Bacon, 100 g, 10 g protein, 468 kcal']);
+    expect(now[1]).toEqual(['Bacon, 2 slices (16g), 2 g protein, 75 kcal']);
     for (const old of ['egg', 'fail']) await act(async () => land[old]());
     await wait(5000);
     expect([shown(), bank.first(mapFoodItem(bacon)).quantity]).toEqual([now, 2]);
@@ -291,11 +291,11 @@ describe('7: the search as a part', () => {
     await coach();
     await fireEvent.changeText(box(), 'egg');
     await wait(700);
-    expect(shown()[1]).toEqual(['Eggs, whole, 100 g, 10 g protein, 143 kcal', 'Egg water, 100 g, 0 g protein, 0 kcal']);
+    expect(shown()[1]).toEqual(['Eggs, whole, 1 large (50g), 5 g protein, 72 kcal', 'Egg water, 100 g, 0 g protein, 0 kcal']);
     jest.mocked(foodApi.search).mockImplementation(answer([unknown], { suggestions: [unknown, bacon] }) as never);
     await fireEvent.changeText(box(), 'eggs');
     await wait(700);
-    expect(shown().slice(0, 2)).toEqual([expect.arrayContaining(['Did you mean']), ['Bacon, 100 g, 10 g protein, 468 kcal']]);
+    expect(shown().slice(0, 2)).toEqual([expect.arrayContaining(['Did you mean']), ['Bacon, 2 slices (16g), 2 g protein, 75 kcal']]);
   });
 
   it('Try again asks the same words once more, also when the signal came back', async () => {
@@ -306,7 +306,7 @@ describe('7: the search as a part', () => {
     jest.mocked(foodApi.search).mockImplementation(answer([bacon]) as never);
     await fireEvent.press(screen.getByText('Try again'));
     await wait(700);
-    expect([jest.mocked(foodApi.search).mock.calls.map(([q]) => q), shown()[1], bank.view.searchError]).toEqual([['bacon', 'bacon'], ['Bacon, 100 g, 10 g protein, 468 kcal'], null]);
+    expect([jest.mocked(foodApi.search).mock.calls.map(([q]) => q), shown()[1], bank.view.searchError]).toEqual([['bacon', 'bacon'], ['Bacon, 2 slices (16g), 2 g protein, 75 kcal'], null]);
   });
 
   it('a page that is left while a search waits or runs asks nothing more and says nothing', async () => {

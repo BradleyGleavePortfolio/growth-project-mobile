@@ -1,6 +1,7 @@
 /** Ask Roman copy (plan PART 1 "States"): no first person, emojis, exclamation marks or generic errors. */
 import type { AiBuilderErrorCode, AiBuilderInjuryArea, AiBuilderQuickAction } from '../../../api/aiBuilderApi';
 import { COACH_AI_CONSENT_COPY } from '../../../lib/ai/coachAiConsentCopy';
+import { timeText } from '../../../utils/workout/exerciseUnit';
 
 // U1 (SAFE-AIB-127): stage 2 names injuries only when the server really screens some (an injury area was chosen).
 export const AI_STAGES = ['Reading the workout', 'Checking training limits', 'Choosing from your exercise library'] as const;
@@ -71,7 +72,7 @@ export function describeAiBuilderError(code: AiBuilderErrorCode, resetsAt: strin
 type RowLike = { sets?: number | null; reps_or_duration_seconds?: number | null; unit?: string | null; weight_lbs?: number | null } | null | undefined;
 export function formatRow(row: RowLike): string {
   if (!row) return '';
-  const base = row.sets != null && row.reps_or_duration_seconds != null ? `${row.sets} x ${row.reps_or_duration_seconds}${row.unit === 'seconds' ? ' sec' : ''}` : row.sets != null ? `${row.sets} sets` : '';
+  const base = row.sets != null && row.reps_or_duration_seconds != null ? `${row.sets} x ${row.unit === 'seconds' ? timeText(row.reps_or_duration_seconds) : row.reps_or_duration_seconds}` : row.sets != null ? `${row.sets} sets` : '';
   return `${base}${row.weight_lbs != null ? ` @ ${row.weight_lbs} lb` : ''}`.trim();
 }
 
@@ -128,6 +129,7 @@ export const WEEK_WISHES = {
 } as const;
 export const WEEK_WORDS = {
   safe: 'Nothing changes until you apply.', minute: 'Each day can take a minute.', on: 'Roman is on this day', none: 'No changes for this week.',
+  ownCopies: 'Clients already on this program keep their own copies. Change theirs from each client.',
   noSafe: 'No safe change found for this day.', noUndo: 'There is no Undo for a whole week.', mayStand: "Roman's changes may already be in these workouts.",
 } as const;
 export const weekAsks = (week: number) => `What does week ${week + 1} need?`;

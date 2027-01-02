@@ -57,12 +57,12 @@ export function builderRows({ act, fireEvent, within }: Tools) {
     const [page, now] = [within(v.getByTestId('builder-exercise')), NOW[name] ?? name];
     return page.queryByLabelText(now) ?? page.getByRole('button', { name: now });
   }
-  /** The rest of a row as a box of seconds: a tap on its words makes them one. */
-  async function restBox(v: View, i = 0) {
+  /** The rest of a row, or its time, as a box of seconds: a tap on its words makes them one. */
+  async function restBox(v: View, i = 0, name = 'Rest') {
     await openRow(v, i);
-    const words = within(v.getByTestId('builder-exercise')).queryByLabelText(NOW['Rest (s)']);
+    const words = within(v.getByTestId('builder-exercise')).queryByLabelText(new RegExp(`^${name}, `));
     if (words) await press(words);
-    return onPage(v, 'Rest in seconds');
+    return onPage(v, `${name} in seconds`);
   }
   /** The same of any row: it is opened first. */
   async function ofRow(v: View, name: string, i = 0) {
@@ -78,7 +78,7 @@ export function builderRows({ act, fireEvent, within }: Tools) {
     return press(/^(Increase|Decrease|Move|Remove) /.test(name) ? await ofRow(v, name, i) : v.getAllByLabelText(name)[i]);
   };
   const typeOn = async (v: View, name: string, text: string, i = 0) => {
-    const box = name === 'Rest (s)' ? await restBox(v, i) : await ofRow(v, name, i);
+    const box = name === 'Rest (s)' ? await restBox(v, i) : name === 'Time' ? await restBox(v, i, name) : await ofRow(v, name, i);
     await act(async () => { await fireEvent.changeText(box, text); });
   };
   const noteOn = async (v: View, text: string, i = 0) => {

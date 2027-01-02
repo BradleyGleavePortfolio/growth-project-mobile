@@ -1,7 +1,7 @@
 /**
  * EXERCISE-HISTORY-UNIT-M: an exercise's page reads each set's stored unit (EXERCISE-HISTORY-UNIT-BE sends `unit` on
  * each session and inside each top set, best and first included), so a set stored in seconds reads in seconds in the
- * Best ever tile and in its Your history row: "BW × 60 sec", "30 lb × 40 sec", "0 lb × 45 sec" (owner #197-E10,
+ * Best ever tile and in its Your history row: "BW × 1 min", "30 lb × 40 sec", "0 lb × 45 sec" (owner #197-E10,
  * ctx#445 T07; the operator's R1). A set whose unit is 'reps', null, absent or anything else reads exactly as main
  * (b#1255's CONTRACT 6872975097: null is "not stored: do not guess"). The real ExerciseDetailScreen in a navigator;
  * only the HTTP client (services/api) is stood in, as workoutDetailM.screen.test.tsx does (its stand-ins copied here,
@@ -91,7 +91,7 @@ const hold = (unit: Unit) => [
   session('2026-10-13', 30, 40, unit), session('2026-10-06', 30, 35, unit), session('2026-09-29', 30, 30, unit),
   session('2026-09-22', 25, 60, unit), session('2026-09-15', 25, 45, unit),
 ];
-const HOLD_ROWS = ['30 lb × 40', '30 lb × 35', '30 lb × 30', '25 lb × 60', '25 lb × 45'].map((t) => `${t}${NBSP}sec`);
+const HOLD_ROWS = ['30 lb × 40', '30 lb × 35', '30 lb × 30', '25 lb × 60', '25 lb × 45'].map((t) => `${t}${NBSP}sec`.replace(`60${NBSP}sec`, `1${NBSP}min`));
 // E6: C2_detail's bench (case 1 of workoutDetailM) and case 7's body-weight shape.
 const bench = (unit: Unit) => [
   session('2026-10-13', 155, 6, unit), session('2026-10-06', 150, 6, unit), session('2026-09-29', 150, 5, unit),
@@ -161,16 +161,16 @@ beforeEach(() => {
   get.mockReset();
 });
 
-it('1 E1: a 60-second plank reads BW × 60 sec, spoken "body weight by 60 seconds", in the tile and its row, with the star, "1 set" and no Since week 1', async () => {
+it('1 E1: a 60-second plank reads BW × 1 min, spoken "body weight by 1 minute", in the tile and its row, with the star, "1 set" and no Since week 1', async () => {
   const s = plank('seconds');
   serve({ data: answer([s], s) }, { data: PLANK });
   const view = await screen();
   const best = await view.findByTestId('exercise-history-best');
-  expect(within(best).getByText(`BW × 60${NBSP}sec`)).toBeTruthy();
-  expect(within(best).getByLabelText('body weight by 60 seconds')).toBeTruthy();
+  expect(within(best).getByText(`BW × 1${NBSP}min`)).toBeTruthy();
+  expect(within(best).getByLabelText('body weight by 1 minute')).toBeTruthy();
   const row = view.getByTestId('exercise-history-row-0');
-  expect(within(row).getByText(`BW × 60${NBSP}sec`)).toBeTruthy();
-  expect(within(row).getByLabelText('body weight by 60 seconds')).toBeTruthy();
+  expect(within(row).getByText(`BW × 1${NBSP}min`)).toBeTruthy();
+  expect(within(row).getByLabelText('body weight by 1 minute')).toBeTruthy();
   expect(within(row).getByTestId('exercise-history-star')).toBeTruthy();
   expect(within(row).getByText('1 set')).toBeTruthy();
   expect(view.queryByTestId('exercise-history-since')).toBeNull();

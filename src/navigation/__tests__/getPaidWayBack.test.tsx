@@ -90,7 +90,7 @@ it.each(PAGES)('%s, %s: however fast Get paid is tapped it opens one page, and o
   expect(here()).toEqual({ tab, page: 'CoachSetup', section: 'get_paid' });
 });
 
-describe('a member of a team (COACH-WORDS-M): "Codes" opens the Codes page of Clients', () => {
+describe('a member of a team (COACH-WORDS-M): "Invite codes" opens that page of Clients', () => {
   beforeEach(() => { mockMember = true; });
   const names = () => { const tab = ref.getRootState().routes.find((r) => r.name === 'ClientsStack'); return tab?.state?.routes.map((r) => r.name); };
   it.each(PAGES.filter(([, page]) => page !== 'InviteCodes'))('%s, %s: once however fast it is tapped, and Back from it leads to the client list', async (tab, page, params) => {
@@ -105,7 +105,7 @@ describe('a member of a team (COACH-WORDS-M): "Codes" opens the Codes page of Cl
     expect(here().tab).toBe('ClientsStack');
   });
 
-  it.each(['CoachInvites', 'BulkInvite'])('Codes, %s, "Codes": the Codes page the member came from, not a second one', async (page) => {
+  it.each(['CoachInvites', 'BulkInvite'])('Codes, %s, "Invite codes": the page the member came from, not a second one', async (page) => {
     const view = await mount();
     await act(async () => ref.navigate('ClientsStack', { screen: 'InviteCodes', initial: false }));
     await act(async () => ref.navigate(page));

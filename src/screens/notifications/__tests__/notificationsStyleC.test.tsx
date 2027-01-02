@@ -20,7 +20,7 @@ jest.mock('../../../services/pushTapRouter', () => ({ routeInAppNotification: je
 jest.mock('../../../lib/consultation/report', () => ({ reportUnexpected: jest.fn() }));
 jest.mock('../../../lib/userCache', () => ({ readUserCacheSync: () => ({ id: 'coach-a', role: 'coach' }) }));
 jest.mock('../../../services/notificationsApi', () => ({
-  KIND_PREFS_PREFIX: { message: 'message', milestone: 'milestone' },
+  KIND_PREFS_PREFIX: { message: 'message', check_in: 'nudge_missed_checkin' },
   fetchNotifications: jest.fn(),
   fetchUnreadCount: jest.fn(),
   markNotificationRead: jest.fn(),
@@ -50,7 +50,7 @@ const load = (items: unknown[], unread = 0) => {
 const PREFS = {
   muteAll: false,
   quietHours: { enabled: true, startTime: '21:00', endTime: '08:00' },
-  channels: { message: { push: true, email: false, in_app: true }, milestone: { push: true, email: true, in_app: true } },
+  channels: { message: { push: true, email: false, in_app: true }, check_in: { push: true, email: true, in_app: true } },
 };
 
 const textSize = (fontScale: number) =>

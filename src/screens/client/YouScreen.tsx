@@ -1,11 +1,11 @@
 /**
  * YouScreen — the You tab home, MOCK-C9 Style C slice 1 (C9-S1), behind featureFlags.youTabV2 (off: MoreScreen).
  * Masthead (week ring, name, Edit = today's Profile), Your coach or Join a coach (the existing CoachCodeSheet),
- * then Your plan (Your path, with the Copilot switch on), Account, Settings, Health and devices and Support (today's
- * More rows until their homes ship), Sign out.
- * Coachless clients get every row; only Roman needs a coach (owner 10-17). Detail: src/screens/client/README.md.
+ * then every row under its own heading (YOU-HEADINGS): Your plan (led by Your path, with the Copilot switch on), Your progress,
+ * Account, Settings, Health and devices, Guidance and community, Sign out. Roman has no row here: his door is on Home.
+ * Coachless clients get every row. Detail: src/screens/client/README.md.
  */
-import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useReducer, useRef } from 'react';
 import { Alert, Image, Platform, Pressable, StatusBar, StyleSheet, Text, View, useWindowDimensions, type ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
@@ -23,9 +23,6 @@ import { useStatusBarBand } from '../../components/StatusBarBand';
 import { messageCoachLabel } from '../../components/home/HomeHeaderActions';
 import { useCoachChatClosed } from '../../hooks/useCoachChatClosed';
 import { useNextWindow } from '../../hooks/useNextWindow';
-import RomanAvatar from '../../components/roman/RomanAvatar';
-import RomanDisclosure from '../../components/roman/RomanDisclosure';
-import { ROMAN_DISCLOSURE } from '../../components/roman/romanVoice';
 import TourTip from '../../components/tour/TourTip';
 import TutorialTarget from '../../components/tutorial/TutorialTarget';
 import { YOUR_PLANS_COPY, planPrice } from '../../components/purchase/YourPlansPanel';
@@ -43,7 +40,6 @@ import { layout, radius, schemeCard, typography, type SemanticTokens } from '../
 import {
   moreItems,
   NEW_ROW,
-  ROMAN_MORE_ITEM,
   WEARABLE_MORE_ITEMS,
   planMoreItems,
   showsWearableRows,
@@ -52,6 +48,7 @@ import {
 import { LearnDoor } from './learn/LearnParts';
 import { assignmentDay, dayStart } from '../../utils/workout/workoutDay';
 import { nameOrNull } from '../../utils/userName';
+import { appVersionLine } from '../../utils/appVersion';
 
 export const YOU_COPY = {
   title: 'You',
@@ -64,6 +61,8 @@ export const YOU_COPY = {
   tryAgain: 'Try again',
   loading: 'Loading your account',
   enterCode: 'Enter a coach code',
+  yourPlan: 'Your plan', // More's
+  yourProgress: 'Your progress',
   account: 'Account',
   yourPlans: 'Your plans',
   active: 'Active',
@@ -71,9 +70,9 @@ export const YOU_COPY = {
   notifications: 'Notifications',
   notificationsDetail: 'Coach messages, reminders and quiet hours',
   healthAndDevices: 'Health and devices',
-  support: 'Support',
+  community: 'Guidance and community', // More's
   signOut: 'Sign out',
-  version: 'TGP Fitness v1.0.0',
+  version: appVersionLine(),
 } as const;
 
 /** Monday 00:00 of the week that holds `now`, on this phone's clock. */
@@ -225,7 +224,7 @@ export default function YouScreen() {
         style={({ pressed }) => [styles.identityText, pressed && styles.pressed]}
       >
         <View style={styles.fill}>
-          {name ? <Text style={styles.name}>{name}</Text> : null}
+          {name ? <Text style={styles.name} maxFontSizeMultiplier={1.6}>{name}</Text> : null}
           {weekDone ? (
             <Text style={styles.weekLine} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
               {`${YOU_COPY.thisWeek} · ${weekDone}`}
@@ -292,36 +291,33 @@ export default function YouScreen() {
   }
 
   // `highlight`: style A's new row (GOAL 01 .lrow.new, More's NEW_ROW), only for Your path (Opus B-878R3-1, Sol B-878-E).
-  const row = (key: string, icon: RowIcon | 'roman', label: string, onPress: () => void, opts: {
+  const row = (key: string, icon: RowIcon, label: string, onPress: () => void, opts: {
     detail?: string | null; tag?: string | null; hint?: string; first?: boolean; highlight?: boolean;
   } = {}) => (
     <Pressable
       key={key}
       onPress={() => { void HapticService.selection(); onPress(); }}
       accessibilityRole="button"
-      accessibilityLabel={[label, opts.detail, opts.tag, icon === 'roman' && ROMAN_DISCLOSURE].filter(Boolean).join(', ')}
+      accessibilityLabel={[label, opts.detail, opts.tag].filter(Boolean).join(', ')}
       accessibilityHint={opts.hint}
       testID={`you-row-${key}`}
       style={({ pressed }) => [styles.row, !opts.first && styles.rowLine, opts.highlight && styles.rowNew, pressed && styles.pressed]}
     >
-      {opts.highlight && icon !== 'roman' ? (
+      {opts.highlight ? (
         <View style={styles.rowNewIcon} testID="you-row-new-icon"><Ionicons name={icon} size={20} color={NEW_ROW.icon} /></View>
       ) : (
-        <View style={styles.rowIcon}>
-          {icon === 'roman' ? <RomanAvatar crop="neutral" size={28} /> : <Ionicons name={icon} size={22} color={sc.accentText} />}
-        </View>
+        <View style={styles.rowIcon}><Ionicons name={icon} size={22} color={sc.accentText} /></View>
       )}
       <View style={styles.fill}>
         <Text style={opts.highlight ? styles.rowNewLabel : styles.rowLabel}>{label}</Text>
         {opts.detail ? <Text style={opts.highlight ? styles.rowNewDetail : styles.rowDetail}>{opts.detail}</Text> : null}
-        {icon === 'roman' ? <RomanDisclosure style={styles.what} /> : null}
       </View>
       {opts.tag ? <Text style={styles.tag}>{opts.tag}</Text> : null}
       <Ionicons name="chevron-forward" size={20} color={sc.textMuted} />
     </Pressable>
   );
   const itemRow = (item: MoreItem, i: number) => {
-    const r = row(item.target.screen, item.isRoman ? 'roman' : item.icon, item.label, () => open(item), {
+    const r = row(item.target.screen, item.icon, item.label, () => open(item), {
       detail: item.description, hint: item.a11yHint, first: i === 0, highlight: item.highlight,
     });
     // #LEARN-COACHLESS op 1 (kept by Learn A): with learnHub on, Learn waits for the coach's guidelines or a lesson.
@@ -337,16 +333,12 @@ export default function YouScreen() {
 
   // #SLEEP-PLACE op 2: with healthPages on, the first row is Sleep and recovery (More's own row).
   const health = showsWearableRows() ? WEARABLE_MORE_ITEMS : [];
-  // Owner #180-2 op 1 (GOAL 01, "You > Your plan > Your path"): Your path, the one highlighted row, leads a Your plan
-  // group (More's title) above Account. Today's other More rows stay in Support until their homes ship; Profile's home
-  // is Edit above (Sol B-878-E).
-  const plan = planMoreItems();
-  const yourPlan = plan.filter((item) => item.highlight);
-  const kept = [
-    ...(featureFlags.romanChat ? [ROMAN_MORE_ITEM] : []),
-    ...plan.filter((item) => !item.highlight),
-    ...moreItems().filter((item) => item.target.screen !== 'ProfileMain'),
-  ];
+  // YOU-HEADINGS: More's rows, each under its own heading, in this order. Your path leads Your plan (owner #180-2 op 1). Profile's
+  // home is Edit above (Sol B-878-E). Roman's is Home. Community stays: it is the one way to the team's wins, which the Community
+  // tab does not hold.
+  const all = [...planMoreItems(), ...moreItems()];
+  const rows = (screens: string[], above = 0) => screens.flatMap((name) => all.filter((item) => item.target.screen === name))
+    .map((item, i) => itemRow(item, i + above));
 
   return (
     <Screen edges={[]} scrollRef={pageArea} testID="you-screen" contentStyle={styles.screenContent}>
@@ -360,14 +352,15 @@ export default function YouScreen() {
       <View style={styles.body}>
         <TourTip id="you" page={pageArea} style={{ marginBottom: 16 }} />
         {coachCard}
-        {yourPlan.length > 0 ? section(yourPlan[0].section, yourPlan.map(itemRow)) : null}
-        {section(YOU_COPY.account, row('plans', 'ticket-outline', YOU_COPY.yourPlans, () => navigation.navigate('ClientPackages'), {
+        {section(YOU_COPY.yourPlan, rows(['Copilot', 'ClientDailyMealPlan', 'ClientMacros', 'ExerciseLibrary']))}
+        {section(YOU_COPY.yourProgress, rows(['Progress', 'FoodWeek', 'Habits', 'Timeline', 'Fast', 'Report']))}
+        {section(YOU_COPY.account, [row('plans', 'ticket-outline', YOU_COPY.yourPlans, () => navigation.navigate('ClientPackages'), {
           detail: charge?.line, tag: charge?.tag, first: true,
-        }))}
-        {section(YOU_COPY.settings, row('notifications', 'notifications-outline', YOU_COPY.notifications,
-          () => navigation.navigate('NotificationSettings'), { detail: YOU_COPY.notificationsDetail, first: true }))}
+        }), ...rows(['Membership'], 1)])}
+        {section(YOU_COPY.settings, [row('notifications', 'notifications-outline', YOU_COPY.notifications,
+          () => navigation.navigate('NotificationSettings'), { detail: YOU_COPY.notificationsDetail, first: true }), ...rows(['Settings', 'Widgets'], 1)])}
         {health.length > 0 ? section(YOU_COPY.healthAndDevices, health.map(itemRow)) : null}
-        {section(YOU_COPY.support, kept.map(itemRow))}
+        {section(YOU_COPY.community, rows(['Community', 'Learn']))}
         <View style={styles.signOut}><SignOutButton onPress={() => { void handleSignOut(); }} /></View>
         <Text style={styles.version}>{YOU_COPY.version}</Text>
       </View>
@@ -444,7 +437,6 @@ const makeStyles = (sc: SemanticTokens) => StyleSheet.create({
   rowIcon: { width: 28, alignItems: 'center' },
   rowLabel: { ...typography.bodyMd, color: sc.textPrimary },
   rowDetail: { ...typography.bodySmall, color: sc.textMuted, marginTop: 2 },
-  what: { marginTop: 2 },
   // Style A's .lrow.new as More draws it: leaf tint, 62 high, 11/16 in, 14 to a 36 forest tile, 16/500 over 13.5 grey.
   rowNew: { minHeight: 62, paddingVertical: 11, gap: 14, backgroundColor: NEW_ROW.bg },
   rowNewIcon: { width: 36, height: 36, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center', backgroundColor: NEW_ROW.tile },

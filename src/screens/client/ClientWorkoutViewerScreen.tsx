@@ -42,7 +42,7 @@ import type { SemanticTokens } from '../../theme/tokens';
 import { formatPlanType } from '../../utils/workout/formatPlanType';
 import { assignmentPrescription } from '../../utils/workout/assignmentPrescription';
 import { drawnPlanName } from '../../utils/workout/planDisplayName';
-import { countWord } from '../../utils/workout/exerciseUnit';
+import { setsLine } from '../../utils/workout/exerciseUnit';
 import { readsBW } from '../../utils/workout/bodyWeight';
 import { assignmentDay, dayStart } from '../../utils/workout/workoutDay';
 import { getTodayString } from '../../utils/date';
@@ -149,12 +149,12 @@ export default function ClientWorkoutViewerScreen({ route }: { route?: { params?
   );
 }
 
-/** Main's line for one prescribed exercise (FIX-928-BW, #197-E10: a body-weight exercise reads "BW prescribed", never "0 lb"). */
+/** Main's line for one prescribed exercise (FIX-928-BW, #197-E10: a body-weight exercise reads "body weight", never "0 lb"). */
 function prescriptionText(exercise: AssignmentExercise, bodyWeight: Record<string, boolean> | undefined): string {
   const load = exercise.weight_lbs !== null
-    ? ` · ${readsBW(bodyWeight?.[exercise.exercise_external_id], exercise.weight_lbs) ? 'BW' : `${exercise.weight_lbs} lb`} prescribed`
+    ? ` · ${readsBW(bodyWeight?.[exercise.exercise_external_id], exercise.weight_lbs) ? 'body weight' : `${exercise.weight_lbs} lb prescribed`}`
     : '';
-  return `${exercise.sets} sets × ${exercise.reps_or_duration_seconds} ${countWord(exercise)}${load}`;
+  return `${setsLine(exercise)}${load}`;
 }
 
 /** The prescription and its exercise names, as the detail screen shows and starts them (K3FIX-SNAPSHOT). */

@@ -1,4 +1,4 @@
-// COACH-INSETS-A-134 follow-up (agent 134, B08 B29): Risk board, sub-coach detail and Business profile
+// COACH-INSETS-A-134 follow-up (agent 134, B08 B29): sub-coach detail and Business profile
 // hide the native header, so when they are pushed they draw their own Back (iOS has no hardware back):
 // the same arrow-back and place as the other coach detail screens, first under the Screen top, 44 pt
 // target. With nothing below them (a resume or deep link) there is no dead Back. The page gutters of the
@@ -19,9 +19,6 @@ jest.mock('@react-navigation/native', () => ({
   useRoute: () => ({ params: { subCoachId: 's1' } }),
 }));
 jest.mock('../../../hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ id: 'coach-1', role: 'coach' }) }));
-jest.mock('../../../services/ptmApi', () => ({
-  ptmApi: { getMyRiskBoard: jest.fn(async () => ({ data: { items: [], next_cursor: null } })), getRiskBoard: jest.fn() },
-}));
 const mockGetSubCoach = jest.fn();
 jest.mock('../../../api/subCoachApi', () => ({
   subCoachApi: { getSubCoach: (...a: unknown[]) => mockGetSubCoach(...a), revokeSubCoach: jest.fn() },
@@ -31,7 +28,6 @@ jest.mock('../../../api/coachTeamApi', () => ({
   coachTeamApi: { getProfile: () => mockGetProfile(), upsertProfile: jest.fn() },
 }));
 
-import RiskBoardScreen from '../RiskBoardScreen';
 import SubCoachDetailScreen from '../SubCoachDetailScreen';
 import CoachTeamProfileScreen from '../CoachTeamProfileScreen';
 
@@ -79,21 +75,6 @@ beforeEach(() => {
 });
 
 describe.each(DEVICES)('pushed coach screens on $name', (d) => {
-  it('Risk board: Back first under the Screen top', async () => {
-    const v = await mount(<RiskBoardScreen />, d);
-    expect(flat(await v.findByTestId('risk-board')).paddingTop).toBe(d.insets.top + layout.statusBarGap);
-    expect(v.getByText('Risk Board')).toBeTruthy();
-    await expectBack(v, 'risk-board-back');
-  });
-
-  it('Risk board opened with nothing below it: no Back, title where the tab titles sit', async () => {
-    mockCanGoBack = false;
-    const v = await mount(<RiskBoardScreen />, d);
-    await v.findByTestId('risk-board');
-    expect(v.queryByTestId('risk-board-back')).toBeNull();
-    expect(v.getByText('Risk Board')).toBeTruthy();
-  });
-
   it('sub-coach detail: Back on the loaded page', async () => {
     mockGetSubCoach.mockResolvedValue({ data: DETAIL });
     const v = await mount(<SubCoachDetailScreen />, d);
@@ -147,11 +128,11 @@ const ROOT = path.join(__dirname, '..');
 const GUTTERS: Array<[string, string[]]> = [
   ['AIWorkoutDraftScreen.tsx', ['header', 'scrollContent', 'footer']],
   ['ClientInsightScreen.tsx', ['header', 'scrollContent', 'footer']],
-  ['CoachInboxV2.tsx', ['header', 'searchContainer', 'listContent']],
-  ['MessagesScreen.tsx', ['header', 'searchContainer', 'listContent']],
+  ['InboxTop.tsx', ['top']], // the green top of both lists (INBOX-LOOK)
+  ['CoachInboxV2.tsx', ['listContent']],
+  ['MessagesScreen.tsx', ['listContent']],
   // Its box to write in is the client's own (COACH-CHAT-BOX-M, boxB in StyleBThread): 16 from the edge on both sides of the chat.
   ['ClientMessagesScreen.tsx', ['chatHeader', 'chatList', 'errorBanner']],
-  ['RiskBoardScreen.tsx', ['header', 'filterRow', 'listContent']],
   ['client-detail/styles.ts', ['header', 'tabRow', 'scrollContent']],
 ];
 const block = (src: string, key: string) => {
@@ -177,8 +158,8 @@ describe('page gutters are layout.gutter (24 pt), never 16 or 20', () => {
     expect(block(team, 'modalOverlay')).toMatch(/padding:\s*layout\.gutter/);
   });
 
-  it('the three pushed screens show Back only when there is a screen to go back to', () => {
-    for (const file of ['RiskBoardScreen.tsx', 'SubCoachDetailScreen.tsx', 'CoachTeamProfileScreen.tsx']) {
+  it('the two pushed screens show Back only when there is a screen to go back to', () => {
+    for (const file of ['SubCoachDetailScreen.tsx', 'CoachTeamProfileScreen.tsx']) {
       const src = fs.readFileSync(path.join(ROOT, file), 'utf8');
       expect(src).toMatch(/const back = navigation\.canGoBack\(\) \?/);
       expect(src).toContain('name="arrow-back" size={24}');

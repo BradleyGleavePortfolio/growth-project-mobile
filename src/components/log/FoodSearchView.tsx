@@ -6,6 +6,7 @@ import {
   FlatList,
   ActivityIndicator,
   Image,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, gold, layout, radius, typography } from '../../theme/tokens';
@@ -22,7 +23,6 @@ import { formatPortion } from '../../utils/log/quickLog';
 import { calcMacros } from '../../utils/log/macros';
 import { labelServingFacts } from '../../utils/log/labelServing';
 import { SheetGlyph } from './AddSheetGlyphs';
-import DayTools from './day/DayTools';
 import KeptPhotoRow from './day/KeptPhotoRow';
 import { MealArt } from '../../screens/client/mealplan/planStyleC';
 import type { PlanMealSheet } from '../../screens/client/mealplan/planMeal';
@@ -63,11 +63,11 @@ interface Props {
 
   onSelectFood: (food: SearchResult) => void;
   /**
-   * Quick add; "Not found? Quick add it" passes the typed words as its name, every other way in passes nothing. Absent
+   * The form for typing a food's numbers; "Not found? Enter manually" passes the typed words as its name, every other way in passes nothing. Absent
    * (MEAL-FOODS-BASE-M, a page that is not a day): neither stands here, and no line of this list names them.
    */
   onEnterManualMode?: (name?: string) => void;
-  /** MEAL-FOODS-BASE-M: what Recent and Frequent say with no food on them. A page without Quick add passes them. */
+  /** MEAL-FOODS-BASE-M: what Recent and Frequent say with no food on them. A page without the form passes them. */
   emptyWords?: { title: string; line: string };
   /** PLAN-SWAPS-M (R4): the plan meal's Something else: the coach's swaps over the search field, the footnote under it. */
   planMeal?: PlanMealSheet;
@@ -77,7 +77,7 @@ interface Props {
   repeatMealTitle?: string;
   onRepeatMeal?: () => void;
   saving?: boolean;
-  /** MEAL-PHOTO-M: opens the photo chooser; absent (Android, R3), Quick add has the whole row. */
+  /** MEAL-PHOTO-M: opens the photo chooser; absent on Android (R3). */
   onMealPhoto?: () => void;
   /** KITCHEN-DOOR-M (R3): the Saved meals tab, only in a sheet with no plan or usual-meal link. */
   saved?: SavedPart;
@@ -86,11 +86,11 @@ interface Props {
 const shownNumber = (value: number) => Number.isFinite(value) ? String(Math.round(value)) : '—';
 
 // STYLEC-916 (C2 C_add): one portion and protein line, and the calories of that same portion.
-// A food from the log shows the portion logged last time; any other food shows its nutrition basis.
+// A food from the log shows the portion logged last time; any other food the portion its page opens on.
 export function foodRowFacts(item: SearchResult): { line: string; kcal: string } {
   let portion = item.nutrient_basis === 'PER_SERVING' ? (item.serving_size || '1 serving') : '100 g';
   let { calories, protein } = item;
-  // FOOD-SEARCH-M: a label serving the server sent shows as its default pick logs it (one serving, labelServing.ts).
+  // FOOD-SEARCH-M, FOOD-FIRST: a serving of its own shows as its default pick logs it (one serving, labelServing.ts).
   const label = labelServingFacts(item);
   if (label) ({ portion, calories, protein } = label);
   if (item.last_quantity && item.last_quantity > 0 && item.last_unit) {
@@ -177,6 +177,7 @@ export default function FoodSearchView({
 }: Props) {
   const { semanticColors: sc } = useTheme();
   const styles = makeStyles(sc);
+  const largeLetters = useWindowDimensions().fontScale > 1.3;
   const browseList = recentTab === 'recent' ? recentFoods : frequentFoods;
   const showList = searchQuery.length >= 2 ? searchResults : browseList;
   const showEmpty =
@@ -187,13 +188,13 @@ export default function FoodSearchView({
   // KITCHEN-DOOR-M: with Saved meals chosen and no search typed, the tab replaces the whole list (rows, header, empty line).
   const savedOn = !!saved && recentTab === 'saved' && !searchingNow;
   // FOOD-SEARCH-M (WS1, WS2): "Not found?" only once the search has answered; a failed, offline or unanswered search
-  // keeps "Enter manually". It opens Quick add named with the typed words (a string, never the press event).
+  // keeps "Enter manually". It opens the form named with the typed words (a string, never the press event).
   const answered = searchingNow && !searching && !searchError;
-  const quickAddIt = onEnterManualMode && (() => onEnterManualMode(searchQuery.trim()));
+  const typeIt = onEnterManualMode && (() => onEnterManualMode(searchQuery.trim()));
   const corrected = searchingNow && !showEmpty ? correctedQuery?.trim() : '';
   // Under answered rows; with no results it is the empty state's own action, so it shows once.
-  const footerLink = !quickAddIt || !searchingNow || (answered && showEmpty) ? null : answered ? (
-    <TextLink label="Not found? Quick add it" tone="accent" onPress={quickAddIt} style={styles.manualLink} />
+  const footerLink = !typeIt || !searchingNow || (answered && showEmpty) ? null : answered ? (
+    <TextLink label="Not found? Enter manually" tone="accent" onPress={typeIt} style={styles.manualLink} />
   ) : (
     <TextLink label="Enter manually" tone="accent" onPress={() => onEnterManualMode?.()} style={styles.manualLink} />
   );
@@ -232,22 +233,14 @@ export default function FoodSearchView({
           ))}
         </View>
       ) : null}
-      {!searchingNow && onEnterManualMode ? (
-        // C_add.html :121 .c-big2, in the drawing's order: Photo of a meal first (MEAL-PHOTO-M), Quick add last (REFINE-968's
-        // words and bolt). FOOD-C2-MATCH-M: they share the width; the drawn barcode tile between them is not offered yet.
-        <DayTools testID="food-tools" style={styles.tools} tools={[
-          ...(onMealPhoto ? [{ label: 'Photo of a meal', glyph: 'camera' as const, onPress: onMealPhoto,
-            hint: 'Take or choose a photo to keep with the next food you add' }] : []),
-          { label: 'Quick add', glyph: 'bolt', onPress: () => onEnterManualMode(), spoken: 'Quick add, enter a food manually' },
-        ]} />
-      ) : null}
-      {onMealPhoto ? <KeptPhotoRow alone={searchingNow} /> : null}
-      <View style={[styles.searchBar, (searchingNow || !onEnterManualMode) && styles.searchBarAlone]} testID="food-search-line">
+      {onMealPhoto ? <KeptPhotoRow /> : null}
+      <View style={styles.searchBar} testID="food-search-line">
         <SheetGlyph name="search" size={22} color={sc.textMuted} />
         <TextInput
           ref={searchBox}
           style={styles.searchInput}
           placeholder="Search foods..."
+          accessibilityLabel="Search foods"
           placeholderTextColor={sc.textMuted}
           value={searchQuery}
           onChangeText={onSearchChange}
@@ -263,6 +256,15 @@ export default function FoodSearchView({
       {planMeal ? <Text style={styles.footnote} testID="food-search-footnote">{planMeal.footnote}</Text> : null}
       {corrected ? <Text style={styles.footnote} testID="food-search-corrected">Showing results for "{corrected}"</Text> : null}
 
+      {/* LAST-MENDS-3: search stands first, as on Food (FirstDay); the other ways are links under it, by the names they have there. */}
+      {!searchingNow && onEnterManualMode ? (
+        <View style={styles.otherWays} testID="food-tools">
+          <TextLink label="Enter manually" tone="accent" onPress={() => onEnterManualMode()} />
+          {onMealPhoto ? <TextLink label="Photo of a meal" tone="accent" onPress={onMealPhoto}
+            accessibilityHint="Take or choose a photo to keep with the next food you add" /> : null}
+        </View>
+      ) : null}
+
       {searchError && (
         <View style={styles.searchErrorBanner} accessibilityRole="alert" testID="food-search-error">
           <Ionicons name="information-circle-outline" size={16} color={colors.graphite} />
@@ -277,8 +279,8 @@ export default function FoodSearchView({
       )}
 
       {searchQuery.length < 2 && repeatMeal && repeatMeal.entries.length > 0 && onRepeatMeal ? (
-        <View style={styles.repeatCard}>
-          <View style={styles.repeatText}>
+        <View style={[styles.repeatCard, largeLetters && styles.repeatCardLarge]}>
+          <View style={largeLetters ? null : styles.repeatText}>
             <Text style={styles.repeatTitle}>{repeatMealTitle}</Text>
             <Text style={styles.repeatSubtitle} numberOfLines={2}>
               {repeatMeal.entries.map((e) => e.name).join(', ')} · {Math.round(repeatMeal.calories)} kcal
@@ -355,12 +357,12 @@ export default function FoodSearchView({
               {browseUnavailable ? (
                 <>
                   <Text style={styles.emptyStateTitle}>Recent foods could not load</Text>
-                  <Text style={styles.emptyStateSubtitle}>{quickAddIt ? 'Check the connection, or tap Quick add to save this food now.' : 'Check your connection.'}</Text>
+                  <Text style={styles.emptyStateSubtitle}>{typeIt ? 'Check the connection, or tap Enter manually to save this food now.' : 'Check your connection.'}</Text>
                 </>
               ) : (
                 <>
                   <Text style={styles.emptyStateTitle}>{emptyWords?.title ?? (recentTab === 'recent' ? 'No foods logged in the last 7 days' : 'No frequent foods yet')}</Text>
-                  <Text style={styles.emptyStateSubtitle}>{emptyWords?.line ?? 'Search for a food above or enter its label details manually.'}</Text>
+                  <Text style={styles.emptyStateSubtitle}>{emptyWords?.line ?? 'Search for a food above, or tap Enter manually.'}</Text>
                 </>
               )}
             </View>
@@ -369,13 +371,13 @@ export default function FoodSearchView({
               {underSearch && !searchError ? null : <Text style={styles.emptyStateTitle}>{searchError ? 'Search unavailable' : 'No results found'}</Text>}
               {searchError ? (
                 <>
-                  {quickAddIt ? <Text style={styles.emptyStateSubtitle}>Check the connection and retry, or enter food details manually below.</Text> : null}
+                  {typeIt ? <Text style={styles.emptyStateSubtitle}>Check the connection and retry, or tap Enter manually below.</Text> : null}
                   <HapticPressable intent="light" style={styles.retryButton} onPress={onRetrySearch}>
                     <Text style={styles.retryText}>Try again</Text>
                   </HapticPressable>
                 </>
-              ) : quickAddIt ? (
-                <TextLink label="Not found? Quick add it" tone="accent" onPress={quickAddIt} />
+              ) : typeIt ? (
+                <TextLink label="Not found? Enter manually" tone="accent" onPress={typeIt} />
               ) : null}
             </View>
           ) : null,
@@ -410,6 +412,7 @@ const makeStyles = (sc: ReturnType<typeof useTheme>['semanticColors']) => StyleS
     backgroundColor: sc.bgSurface,
     gap: 12,
   },
+  repeatCardLarge: { flexDirection: 'column', alignItems: 'stretch' }, // the button goes under its text
   repeatText: { flex: 1 },
   repeatTitle: { ...typography.h3, color: sc.textPrimary },
   repeatSubtitle: { fontSize: 13, lineHeight: 19, color: colors.graphite, marginTop: 2, fontVariant: ['tabular-nums'] },
@@ -429,19 +432,19 @@ const makeStyles = (sc: ReturnType<typeof useTheme>['semanticColors']) => StyleS
   modalBody: {
     flex: 1,
   },
-  // C_add.html :121 (.c-big2): 12 above and below the tools.
-  tools: { marginHorizontal: layout.gutter, marginTop: 12, marginBottom: 12 },
+  // As under the search box of Food: side by side while they fit, else one under the other.
+  otherWays: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, marginHorizontal: layout.gutter - 4, marginTop: 4 }, // a link has 4 of its own room on each side
   // :112 (.c-search): gap 10, a 1.5 pt ink underline, at least 50 tall.
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
     marginHorizontal: layout.gutter,
+    marginTop: 12,
     gap: 10,
     minHeight: 50,
     borderBottomWidth: 1.5,
     borderBottomColor: sc.textPrimary,
   },
-  searchBarAlone: { marginTop: 12 },
   searchInput: {
     minHeight: 44, fontFamily: 'Inter_400Regular',
     flex: 1,

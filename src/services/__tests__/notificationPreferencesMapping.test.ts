@@ -34,9 +34,13 @@ const ROW = {
   milestone_push: true,
   milestone_inapp: false,
   milestone_email: true,
-  missed_checkin_push: true,
-  missed_checkin_inapp: true,
-  missed_checkin_email: false,
+  // No sender on the server reads these three: the answers under them are not the page's.
+  missed_checkin_push: false,
+  missed_checkin_inapp: false,
+  missed_checkin_email: true,
+  nudge_missed_checkin_push: true,
+  nudge_missed_checkin_inapp: true,
+  nudge_missed_checkin_email: false,
   build_week_push: true,
   build_week_inapp: true,
   build_week_email: true,
@@ -71,6 +75,12 @@ describe('reading the backend row', () => {
     expect(prefs.channels.build_week).toEqual({ push: true, in_app: true, email: true });
     expect(preferencesFromBackend(null).muteAll).toBe(false);
   });
+
+  it('a missing email column of check-in reminders and direct messages reads as off, as the server has them', () => {
+    const { channels } = preferencesFromBackend({});
+    expect(channels.check_in).toEqual({ push: true, in_app: true, email: false });
+    expect(channels.message).toEqual({ push: true, in_app: true, email: false });
+  });
 });
 
 describe('saving', () => {
@@ -101,7 +111,7 @@ describe('saving', () => {
           check_in: { push: false, in_app: true, email: true },
         } as never,
       }),
-    ).toEqual({ missed_checkin_push: false, missed_checkin_inapp: true, missed_checkin_email: true });
+    ).toEqual({ nudge_missed_checkin_push: false, nudge_missed_checkin_inapp: true, nudge_missed_checkin_email: true });
   });
 
   it('a rejected save is passed to the screen (it restores the switch)', async () => {

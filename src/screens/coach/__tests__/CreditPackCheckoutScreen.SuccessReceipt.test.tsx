@@ -176,10 +176,17 @@ const RETURN_SUCCESS_DEEP_LINK =
   'com.growthproject.app://checkout/success?session_id=cs_test_abc';
 
 async function driveToSuccessPhase() {
-  // Tap the first pack option (1000c).
-  await act(async () => {
-    fireEvent.press(screen.getByTestId('pack-option-first'));
-  });
+  if (featureFlags.coachAiCredits) {
+    // REFINE-3-3: a tap on a price only chooses, the one button pays.
+    await fireEvent.press(screen.getByLabelText('$10 pack'));
+    expect(mockCreateCheckout).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Buy $10' }));
+  } else {
+    // Tap the first pack option (1000c).
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('pack-option-first'));
+    });
+  }
   // mintCheckout calls createCheckout. Flush microtasks enough for the
   // promise resolution AND the setPhase callback inside to settle.
   await act(async () => {
@@ -213,8 +220,12 @@ async function driveToSuccessPhase() {
 // Tests
 // ---------------------------------------------------------------------------
 
-describe('CreditPackCheckoutScreen — SuccessReceipt (R3 doctrine fix)', () => {
+describe.each([
+  ['a tap on a price pays', false],
+  ['choose first, one button pays', true],
+])('CreditPackCheckoutScreen — SuccessReceipt (R3 doctrine fix), %s', (_page, chooseFirst) => {
   beforeEach(() => {
+    jest.replaceProperty(featureFlags, 'coachAiCredits', chooseFirst);
     // Real timers by default; the auto-dismiss test (c) opts into fake
     // timers in-test. Real timers let the SuccessReceipt's 1800ms
     // setTimeout(onDone) schedule without interfering with the

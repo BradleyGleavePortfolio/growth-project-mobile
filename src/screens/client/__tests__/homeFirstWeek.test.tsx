@@ -197,11 +197,25 @@ describe("4: before the doctor's OK", () => {
     expect(await screen.findByText(LINE)).toBeTruthy();
   });
 
-  it.each<[string, () => void, string]>([
+  it('PHYSICIAN-OFFLINE: started anew without a signal it still stands, in the same words over the same button', async () => {
+    mockState.mockResolvedValue(YES);
+    const page = await render(<HomeScreen />);
+    await screen.findByText(LINE);
+    await page.unmount();
+    mockState.mockRejectedValue(new Error('offline'));
+    const again = await render(<HomeScreen />);
+    await screen.findByLabelText(START);
+    await settle();
+    expect(order(again, [LINE, 'home-continue-cta', OK])).toEqual([LINE, 'home-continue-cta', OK]);
+    expect(inOutline()).toEqual(OUTLINE);
+  });
+
+  const MEAL = /^Log (breakfast|lunch|dinner)$/; // by the clock (HOME-NEXT-STEP)
+  it.each<[string, () => void, string | RegExp]>([
     ['every health answer was no', () => undefined, START],
     ['the server holds no answers', () => { mockState.mockResolvedValue({ answers: null, completed: true }); }, START],
-    ['there is no workout yet', () => { mockState.mockResolvedValue(YES); mockAssignments.mockResolvedValue([]); }, 'Log a meal'],
-    ['the workout is done for today', () => { mockState.mockResolvedValue(YES); mockAssignments.mockResolvedValue([]); mockHistory.mockResolvedValue({ data: [{ id: 'w1', date: getTodayString(), exercises: [] }] }); }, 'Open Train'],
+    ['there is no workout yet', () => { mockState.mockResolvedValue(YES); mockAssignments.mockResolvedValue([]); }, MEAL],
+    ['the workout is done for today', () => { mockState.mockResolvedValue(YES); mockAssignments.mockResolvedValue([]); mockHistory.mockResolvedValue({ data: [{ id: 'w1', date: getTodayString(), exercises: [] }] }); }, MEAL],
   ])('does not stand there when %s', async (_why, arrange, button) => {
     arrange();
     await render(<HomeScreen />);

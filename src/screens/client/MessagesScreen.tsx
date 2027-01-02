@@ -56,6 +56,7 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useNextWindow } from '../../hooks/useNextWindow';
 import { HapticService } from '../../ui/haptics/haptics.service';
 import { usePhotoGone } from '../../components/messaging/ChatPhotos';
+import { ChatPhotoPlus, ChatPhotoTray, useChatPhotoTray } from '../../components/messaging/ChatPhotoAdd';
 import { StyleBBubble, StyleBDayMark, StyleBFirstCard, StyleBHeader, StyleBLoading, StyleBQueued, arrowB, boxB, boxHeightB, boxHintB, dayB } from '../../components/messaging/StyleBThread';
 import { KeyboardAvoidingView } from '../../ui/layout/KeyboardAvoidingView';
 import { useChatFoot } from '../../navigation/chatTabBar';
@@ -63,8 +64,8 @@ import { useNewestInView } from '../../ui/layout/keepInView';
 import { useReadOnScreen } from '../../hooks/useReadOnScreen';
 import { useToday } from '../../hooks/useToday';
 import { THREAD_PAGE, forNextStart, mergeById, newestFrom, olderAfter, withAnswer, withNewestPage } from '../../components/messaging/threadPage';
-import { useMessageOutbox } from '../../hooks/useMessageOutbox';
-import { drainOutbox, isTransient, outboxOn, sendViaOutbox, settleOutbox, takeBackRefused, type OutboxEvent } from '../../services/messageOutbox';
+import { useMessageOutbox, useOwnPhotos } from '../../hooks/useMessageOutbox';
+import { drainOutbox, isTransient, outboxOn, readOutbox, refusal, removeFromOutbox, sendingKey, sendPhotosViaOutbox, sendViaOutbox, settleOutbox, takeBackRefused, type OutboxEvent } from '../../services/messageOutbox';
 import { useScreenAreaKeyboardOffset } from '../../ui/layout/ScreenArea';
 import { nameOrNull, YOUR_COACH } from '../../utils/userName';
 
@@ -230,6 +231,8 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   // Only fetched when the mobile flag is on, so the network call never fires in
   // the default-OFF state.
   const [coachReviewedAt, setCoachReviewedAt] = useState<string | null>(null);
+  // CHAT-PHOTO-M: up to three photos for the next message.
+  const tray = useChatPhotoTray(currentUser?.id, 'client:coach', closed || noCoach);
   const flatListRef = useRef<FlatList<Message>>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const me = useRef({ onScreen: false }).current;
@@ -450,9 +453,12 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
     }, [load, inFront, showNewest, currentUser?.id, thread.enabled]),
   );
 
+  const canSend = !sending && !tray.making && (!!inputText.trim() || tray.photos.length > 0);
   const handleSend = async () => {
     const text = inputText.trim();
-    if (!text || sending) return;
+    if (!canSend) return;
+    const photos = tray.take();
+    if (tray.photos.length && !photos.length) return; // the second of two fast taps: the first one took them
     setSending(true);
     Keyboard.dismiss();
     const reply = replyTarget;
@@ -463,7 +469,8 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
       setReplyTarget(null);
       setSending(false);
       toNewest();
-      void sendViaOutbox(currentUser.id, text, reply?.id ?? null);
+      if (photos.length) void sendPhotosViaOutbox(currentUser.id, { body: text, photos, replyToId: reply?.id ?? null });
+      else void sendViaOutbox(currentUser.id, text, reply?.id ?? null);
       return;
     }
     if (thread.enabled) {
@@ -582,6 +589,13 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   // The outbox (services/messageOutbox; Style B: every send, SHARE-B: a card in either style): rows not on the server yet
   // sit under the thread. The first that failed holds the ones after it; offline they wait for the signal, which the
   // app-level drain sends thread open or not.
+  /** One that was refused for good leaves the line: its words go back to the box, its photos go with their files. */
+  const takeBack = (uid: string, key: string): boolean => {
+    const back = takeBackRefused(uid, key);
+    if (back) setInputText((t) => (t && back.body ? `${t}\n${back.body}` : t || back.body)); // a card has no text to put back
+    if (back?.photos) Alert.alert('Message not sent', "This photo can't be sent. Choose another one.");
+    return !!back;
+  };
   const onOutbox = (ev: OutboxEvent) => {
     const answers = openChats[openChats.length - 1] === me;
     if (ev.type !== 'sent' && !answers) return;
@@ -596,8 +610,12 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
       }); // its row was on the page already: the reader stays
     } else if (ev.error.code === 'NO_COACH_ASSIGNED') setNoCoach(true);
     else if (close(ev.error)) return; // the message waits in the outbox, on this phone
-    else if (!isTransient(ev.error)) thread.report('Message not sent', ev.error);
-    else if (online) {
+    else if (!isTransient(ev.error)) {
+      const uid = currentUser?.id;
+      const refusedPhotos = uid && ev.error.code?.startsWith('messaging.photo.') && refusal(ev.error) === 'permanent' && readOutbox(uid).filter((i) => i.refused && i.photos).pop();
+      if (refusedPhotos) takeBack(uid, refusedPhotos.key);
+      else thread.report('Message not sent', ev.error);
+    } else if (online) {
       void HapticService.error(); // once per failure while online
       if (ev.manual) Alert.alert('Message not sent', ev.error.userMessage);
     }
@@ -606,21 +624,24 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   // A tap sends from the head again; on a message the server can never accept, it takes the text back to the composer.
   const retryOutbox = (key?: string | null) => {
     const uid = currentUser?.id;
-    const back = uid && key ? takeBackRefused(uid, key) : undefined;
-    if (back) setInputText((t) => (t && back.body ? `${t}\n${back.body}` : t || back.body)); // a card has no text to put back
-    else if (uid) void drainOutbox(uid, true);
+    if (uid && !(key && takeBack(uid, key))) void drainOutbox(uid, true);
   };
+  const withOwn = useOwnPhotos(currentUser?.id, outboxItems, messages);
   const shown = useMemo(() => {
     let held = false;
     const rows = outboxItems.map((i): Message => {
-      const state = i.failed ? 'failed' : online && !held ? 'sending' : 'waiting';
+      const n = i.photos?.length ?? 0;
+      const goes = n > 0 && sendingKey(currentUser?.id ?? '') === i.key; // also one that failed and goes again
+      const state = goes ? 'sending' : i.failed ? 'failed' : online && !held ? 'sending' : 'waiting';
       held ||= !!i.failed && !i.refused;
-      const card = i.card && { card_type: 'share', snapshot: i.card }; // SHARE-B: a waiting Send to {coach}
-      const row = normalizeMessage({ id: `pending_${i.key}`, sender_id: currentUser?.id, body: i.body, client_message_id: i.key, created_at: i.createdAt, card }, currentUser?.id);
+      const card = i.photos ? { card_type: 'photo', snapshot: { photos: i.photos.map(({ width, height }) => ({ url: null, width, height })), words: !!i.body } }
+        : i.card && { card_type: 'share', snapshot: i.card }; // SHARE-B: a waiting Send to {coach}
+      const body = i.body || (n > 1 ? `${n} photos` : n ? 'Photo' : ''); // as the server names photos without words
+      const row = normalizeMessage({ id: `pending_${i.key}`, sender_id: currentUser?.id, body, client_message_id: i.key, created_at: i.createdAt, card }, currentUser?.id);
       return { ...row, pending: true, parent_message_id: i.replyToId, outbox: state };
     });
-    return rows.length ? [...messages, ...rows] : messages;
-  }, [messages, outboxItems, online, currentUser?.id]);
+    return (rows.length ? [...messages, ...rows] : messages).map(withOwn);
+  }, [messages, outboxItems, online, withOwn, currentUser?.id]);
 
   // Offline is the calm state the mockup draws: no load error while offline, and one reload when the signal returns.
   const wasOnline = useRef(online);
@@ -800,7 +821,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
   if (noCoach) {
     return (
       <>
-      {/* MESSAGES-NO-COACH-C-M: MOCK-C3 B_coachless, the Messages list's own page and green coach card. */}
+      {/* MESSAGES-NO-COACH-C-M: MOCK-C3 B_coachless, its page and green coach card. */}
       <Screen edges={foot > 0 ? ['top', 'bottom'] : ['top']} header={<ScreenTopBar onBack={() => navigation.goBack()} backLabel="Go back" />} testID="messages-no-coach">
         <Headline level="h1" style={styles.noCoachTitle}>Messages</Headline>
         {/* Owner 2026-10-01 13:28: a client without a coach is a complete
@@ -1020,7 +1041,7 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
                 <StyleBBubble
                   message={bubbleMsg}
                   isMe={isMe}
-                  state={item.outbox === 'failed' || item.outbox === 'waiting' ? item.outbox : 'sent'}
+                  state={item.outbox && (item.outbox !== 'sending' || item.v2?.photos) ? item.outbox : 'sent'}
                   groupEnd={showTimestamp}
                   readAt={item.id === lastReadId ? item.read_at : null}
                   showSent={index === lastClientMsgIdx && !item.pending && !item.read_at}
@@ -1067,8 +1088,10 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
 
       {closed ? <ConversationClosedLine by={by} name={coachName} style={{ paddingBottom: foot > 0 ? 12 + foot : 36 }} testID="messages-closed" /> : !open ? null : <>
       <ReplyComposer target={replyTarget} onCancel={() => setReplyTarget(null)} />
+      <ChatPhotoTray tray={tray} />
 
       <View style={[styleB ? boxB.bar : styles.inputBar, foot > 0 && { paddingBottom: 8 + foot }]}>
+        {styleB && thread.enabled ? <ChatPhotoPlus tray={tray} /> : null}
         <TextInput
           style={styleB ? [boxB.field, boxHeightB(phone)] : styles.chatInput}
           placeholder={replyTarget ? 'Reply…' : 'Type a message...'}
@@ -1080,15 +1103,15 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
           accessibilityLabel="Message text"
         />
         <TouchableOpacity
-          style={[styleB ? boxB.send : styles.sendBtn, (!inputText.trim() || sending) && (styleB ? boxB.sendOff : styles.sendBtnDisabled)]}
+          style={[styleB ? boxB.send : styles.sendBtn, !canSend && (styleB ? boxB.sendOff : styles.sendBtnDisabled)]}
           onPress={handleSend}
-          disabled={!inputText.trim() || sending}
+          disabled={!canSend}
           accessibilityRole="button"
           accessibilityLabel="Send message"
-          accessibilityState={{ disabled: !inputText.trim() || sending, busy: sending }}
+          accessibilityState={{ disabled: !canSend, busy: sending }}
         >
-          {styleB ? <Ionicons {...arrowB(!!inputText.trim() && !sending)} /> : (
-            <Ionicons name="send-outline" size={20} color={inputText.trim() && !sending ? colors.textOnPrimary : colors.textOnDisabled} />
+          {styleB ? <Ionicons {...arrowB(canSend)} /> : (
+            <Ionicons name="send-outline" size={20} color={canSend ? colors.textOnPrimary : colors.textOnDisabled} />
           )}
         </TouchableOpacity>
       </View>
@@ -1108,6 +1131,10 @@ function ClientThread({ currentUser }: { currentUser: CurrentUser | null }) {
             if (styleB || actionTarget?.outbox) retryOutbox(key); // SHARE-B: an outbox card replays through the outbox
             else if (key) void sendV2(m.body, key, actionTarget?.parent_message_id ?? null, m.id);
           }}
+          onRemove={actionTarget?.v2?.photos && (actionTarget.outbox === 'failed' || actionTarget.outbox === 'waiting') ? (m) => {
+            const [uid, key] = [currentUser?.id, m.v2?.client_message_id];
+            if (uid && key) removeFromOutbox(uid, key);
+          } : undefined}
           muteOpen={muteMenu}
           onMuteClose={() => setMuteMenu(false)}
         />

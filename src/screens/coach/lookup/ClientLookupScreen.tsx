@@ -26,6 +26,7 @@ import { coachApi } from '../../../services/api';
 import { ROSTER_PAGE_SIZE, useCoachStore } from '../../../store/coachStore';
 import { rememberUnreadCounts } from '../../../store/closedClientsStore';
 import { NOT_READ, dropUnsent, markDone, nextInOrder, sendDone, undoDone, useWaiting } from '../../../store/doneMarksStore';
+import { NUDGED_TODAY, markNudged, useNudgedToday } from '../../../store/nudgedTodayStore';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { colors as palette, layout, radius, spacing, typography } from '../../../theme/tokens';
 import { Overline, useScreenInsets } from '../../../ui';
@@ -73,8 +74,6 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   const { width, height, fontScale, scale } = useWindowDimensions();
   const me = useCurrentUser();
   const coachId = me?.id;
-  // S-REACH, as on today's list: head coaches and the owner read the risk board; it answers 403 to other roles, so no pill.
-  const canSeeRiskBoard = me?.role === 'coach' || me?.role === 'owner';
   const { clients, isLoading, loadError, filterStatus, loadClients, setFilterStatus } = useCoachStore();
   const [query, setQuery] = useState('');
   const [chip, setChip] = useState<LookupFilter | 'ended' | null>(null);
@@ -242,7 +241,8 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   // that pair, so this visit's list holds the pair closed until the next read (a stale 'open' must not reopen it).
   const onRefused = useCallback((id: string) => setClosedIds((p) => (p ? { coach: p.coach, ids: new Set(p.ids).add(id) } : p)), []);
   // FIX-933R4: a row's form that the pair closes under says why itself; over the peek, the peek's line says it.
-  const nudge = useLookupNudge(colors, pairOf, onRefused, peek != null);
+  const nudge = useLookupNudge(colors, pairOf, onRefused, peek != null, (id) => void markNudged(coachId, id));
+  const nudged = useNudgedToday(coachId);
   const endedPage = useMemo(
     () => (ended && ended.coach === coachId && blockList.known ? withoutBlocked(ended.page, blockList.blockedIds) : null),
     [ended, coachId, blockList.known, blockList.blockedIds],
@@ -308,8 +308,9 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   // From 15 up each row is its own white card; under 15 the rows share one, with a thin line over all but the first (`k` 0).
   // Large text on a narrow phone, or a very long surname: the buttons go under the name, at the right, so a name keeps its whole words.
   const buttonsUnder = (name: string) => 52 + Math.max(84, ...name.split(' ').map((w) => 9 * w.length)) * fontScale + (searchFirst ? 88 : 42 + 62 * fontScale) > width - 2 * layout.gutter - 26;
-  const clientRow = (c: RosterClient, r: LookupReason, trailing: React.ReactNode, messaged?: string | null, parts?: LineParts, k = 0) => {
+  const clientRow = (c: RosterClient, r: LookupReason, trailing: React.ReactNode, wrote?: string | null, parts?: LineParts, k = 0) => {
     const name = rosterDisplayName(c);
+    const messaged = nudged.has(c.id) ? NUDGED_TODAY : wrote;
     const under = !!trailing && buttonsUnder(name);
     return (
       <View key={c.id} style={[s.row, under && s.rowUnder, searchFirst ? s.rowCard : k > 0 && s.rowLine]}>
@@ -372,12 +373,6 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
             <View style={s.titleRow}>
               <Text style={s.title} maxFontSizeMultiplier={2.3} accessibilityRole="header">Clients</Text>
               <View style={s.titleActions}>
-                {canSeeRiskBoard ? (
-                  <HapticPressable intent="light" style={s.riskPill} onPress={() => navigation.navigate('RiskBoard')} accessibilityRole="button" accessibilityLabel="Clients at risk" accessibilityHint="Opens the clients who may need a check-in, sorted by risk" testID="lookup-risk">
-                    <Ionicons name="pulse-outline" size={16} color={sem.textOnAccent} />
-                    <Text style={[s.inviteText, s.riskText]}>At risk</Text>
-                  </HapticPressable>
-                ) : null}
                 <HapticPressable intent="light" style={s.invite} onPress={() => navigation.navigate('InviteCodes')} accessibilityRole="button" accessibilityLabel="Invite" testID="lookup-invite">
                   <Ionicons name="person-add-outline" size={16} color={colors.primary} />
                   <Text style={s.inviteText}>Invite</Text>
@@ -556,7 +551,8 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
   const overlays = (
     <>
       {peek ? null : nudge.modal}
-      <ClientPeekSheet client={peek} onClose={() => setPeek(null)} onOpen={openTarget} onNudge={nudge.open} pair={peekPair}>
+      <ClientPeekSheet client={peek} onClose={() => setPeek(null)} onOpen={openTarget} onNudge={nudge.open} pair={peekPair}
+        unread={peek && closedKnown ? unread[peek.id] : undefined}>
         {peek ? nudge.modal : null}
       </ClientPeekSheet>
       <HomeSheet list={null} ask={ask} onCloseList={() => setAsk(null)} onCloseAsk={() => setAsk(null)} onSent={() => void loadSide()} />
@@ -579,6 +575,7 @@ export default function ClientLookupScreen({ navigation, route }: Props) {
           areas={areasOf(waiting)}
           routine={routine}
           rosterCount={roster.length}
+          nudged={nudged}
           loading={archived || isLoading || !blockKnown || alerts.state === 'loading' || unreadState === 'loading'}
           error={loadError || (unreadState === 'error' ? 'Clients did not load. Check the connection and try again.' : null)}
           alertsFailed={alerts.state === 'error'}
@@ -649,8 +646,6 @@ const makeStyles = ({ colors, semanticColors: sem, colorScheme }: ReturnType<typ
     titleActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, maxWidth: '100%' },
     invite: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: layout.touchMin, paddingHorizontal: spacing.md, borderRadius: radius.chip, backgroundColor: sem.textOnAccent },
     inviteText: { ...typography.bodySmall, fontFamily: 'Inter_500Medium', color: colors.primary },
-    riskPill: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: layout.touchMin, paddingHorizontal: spacing.md, borderRadius: radius.chip, borderWidth: 1, borderColor: sem.data.frameOnDark },
-    riskText: { color: sem.textOnAccent },
     // The count and, at the right under the pills, Broadcasts, as far below them (8) as they are apart. Like the title's
     // row, the button wraps under the count when large text leaves no room beside it.
     countRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10 },

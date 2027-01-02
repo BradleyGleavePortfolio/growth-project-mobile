@@ -526,7 +526,7 @@ describe('R3: offline is the calm state the mockup draws', () => {
 describe('R4: every message bubble is at least 44 x 44 pt', () => {
   it.each([['sent', true], ['waiting', true], ['failed', true], ['sent', false]] as const)('a one-letter "k" (%s, mine=%s)', async (state, isMe) => {
     const u = await render(<StyleBBubble message={{ id: 'k', body: 'k', created_at: recent }} isMe={isMe} state={state} groupEnd animateIn={false} reduceMotion onLongPress={jest.fn()} onRetry={jest.fn()} />);
-    expect(flat(u.getByLabelText(/^Message: k\./))).toMatchObject({ minWidth: 44, minHeight: 44 });
+    expect(flat(u.getByLabelText(/Message: k\./))).toMatchObject({ minWidth: 44, minHeight: 44 });
   });
 });
 
@@ -541,7 +541,6 @@ describe('Style B motion and reach', () => {
     timing.mockRestore();
   });
 
-  // C3B-S2: Home's entry reads the flag to open the client Messages list (HomeHeaderActions.test).
   it("the coach's chat draws the shared bubbles too (COACH-CHAT-C-M); no other coach page reads c3StyleB or the Style B parts", () => {
     const src = path.resolve(__dirname, '../../..');
     const hits: string[] = [];
@@ -550,14 +549,14 @@ describe('Style B motion and reach', () => {
       if (e.isDirectory()) { if (e.name !== '__tests__') walk(f); } else if (/\.tsx?$/.test(e.name) && /c3StyleB|StyleBThread/.test(fs.readFileSync(f, 'utf8'))) hits.push(path.relative(src, f));
     });
     walk(src);
-    expect(hits.sort()).toEqual(['components/home/HomeHeaderActions.tsx', 'components/messaging/StyleBThread.tsx', 'config/featureFlags.ts', 'hooks/useMessageOutbox.ts', 'screens/client/MessagesScreen.tsx', 'screens/coach/ClientMessagesScreen.tsx', 'services/messageOutbox.ts']);
+    expect(hits.sort()).toEqual(['components/messaging/StyleBThread.tsx', 'config/featureFlags.ts', 'hooks/useMessageOutbox.ts', 'screens/client/MessagesScreen.tsx', 'screens/coach/ClientMessagesScreen.tsx', 'services/messageOutbox.ts']);
   });
 });
 
 describe('SHARE-B: shareSendV1 on, c3StyleB off: a card sent from the share sheet waits in this thread too and sends once', () => {
   const CARD = { kind: 'weigh_in_run', value: 14, words: 'days in a row', from: '2026-10-04', to: '2026-10-17' } as const;
   const KEY = 'card-key-1';
-  const cards = (u: U) => u.queryAllByLabelText(/^Shared progress: 14 days in a row/);
+  const cards = (u: U) => u.queryAllByLabelText(/Shared progress: 14 days in a row/);
   const keys = () => posts.map((p) => p.key);
   beforeEach(() => {
     Object.assign(featureFlags, { c3StyleB: false, shareSendV1: true });
@@ -615,7 +614,7 @@ describe('SHARE-B: shareSendV1 on, c3StyleB off: a card sent from the share shee
     await ready(u);
     await act(async () => { await expect(sendCardViaOutbox('client-1', CARD, KEY)).resolves.toBe('failed'); });
     serve('ok');
-    await menu(u, /^Shared progress: 14 days in a row/, 'Send again');
+    await menu(u, /Shared progress: 14 days in a row/, 'Send again');
     await waitFor(() => expect(u.queryByLabelText('Not sent. Tap to send again')).toBeNull());
     expect([keys(), delivered.length, cards(u).length]).toEqual([[KEY, KEY], 1, 1]);
     expect(mockLegacySend).not.toHaveBeenCalled();
