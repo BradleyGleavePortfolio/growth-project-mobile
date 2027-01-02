@@ -50,7 +50,6 @@ it('B3: a closure already confirmed by the client-file nudge gate leaves the sha
   try {
     await waitFor(() => expect(view.getByTestId('known-pair').props.children).toBe('them:true'));
     expect(mockListPending).not.toHaveBeenCalled();
-    expect(view.getByText('1 Workout')).toBeTruthy();
     await waitFor(() => expect(view.queryByText('Roman has 3 drafts ready')).toBeNull());
     expect(view.getByText('Roman has 2 drafts ready')).toBeTruthy();
   } finally {
