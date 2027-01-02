@@ -1,0 +1,12 @@
+src/services/__tests__/sentryPrivacy.test.ts
+src/services/__tests__/sentry.payload.test.ts
+src/services/__tests__/sentry.privacy.test.ts
+src/services/__tests__/sentry.composition.test.ts
+src/services/__tests__/sentry.referenceTag.seam.test.ts
+src/services/__tests__/sentry.withoutPii.seam.test.ts
+src/services/__tests__/sentry.withoutPii.test.ts
+src/services/__tests__/sentryScrub.test.ts
+src/services/__tests__/otaUpdateTags.canary.test.ts
+src/hooks/__tests__/usePhysicianOk.send.test.tsx
+src/screens/client/__tests__/physicianEveryDoor.test.tsx
+src/services/__tests__/authActions.test.ts
