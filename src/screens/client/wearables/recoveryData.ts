@@ -235,8 +235,8 @@ const minuteOfDay = (at: number) => { const time = new Date(at); return time.get
 /**
  * SLEEP-TIMES: Apple Health and Health Connect send no onset and no wake time. There a night is its SLEEP_TOTAL_MIN, which
  * begins when the person falls asleep and ends when they wake. Two parts less than two hours apart are one night, as in the
- * Apple Health reader. A nap is under three hours, or not the longest sleep that ends on its day. The total of a whole day
- * (midnight to midnight) holds no times.
+ * Apple Health reader. A nap is under three hours, or less than eight hours awake from a longer sleep. The total of a whole
+ * day (midnight to midnight) holds no times.
  */
 function nightsOf(data: WearableSamplesResponse | undefined): { from: number; to: number }[] {
   const nights: { from: number; to: number }[] = [];
@@ -251,8 +251,8 @@ function nightsOf(data: WearableSamplesResponse | undefined): { from: number; to
     else nights.push(part);
   }
   const long = (night: { from: number; to: number }) => night.to - night.from;
-  const day = (night: { to: number }) => new Date(night.to).toDateString();
-  return nights.filter((night) => long(night) >= 3 * HOUR_MS && !nights.some((other) => day(other) === day(night) && long(other) > long(night)));
+  return nights.filter((night) => long(night) >= 3 * HOUR_MS
+    && !nights.some((other) => long(other) > long(night) && Math.max(other.from - night.to, night.from - other.to) < 8 * HOUR_MS));
 }
 
 /**

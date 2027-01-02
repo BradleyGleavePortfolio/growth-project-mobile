@@ -286,6 +286,11 @@ describe('sleepConsistency', () => {
       .toEqual({ bedtimeSpreadMin: 20, wakeSpreadMin: 20, nights: 3 });
   });
 
+  it('who wakes around midnight loses no night', () => {
+    expect(sleepConsistency(asleep(['01T16:00', '01T23:50'], ['02T16:20', '03T00:10'], ['03T16:10', '03T23:55'])))
+      .toEqual({ bedtimeSpreadMin: 20, wakeSpreadMin: 20, nights: 3 });
+  });
+
   it('the total of a whole day holds no times', () => {
     const day = resp([{
       metric: 'SLEEP_TOTAL_MIN', unit: 'min', provider_used: 'HEALTH_CONNECT', sample_count: 1,
